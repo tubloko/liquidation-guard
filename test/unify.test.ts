@@ -30,3 +30,17 @@ describe("unified rows", () => {
     expect(v.burnMethod).toBe("instant");
   });
 });
+
+import { measuredRates } from "../lib/risk-core/carryWindow";
+
+describe("measured carry window", () => {
+  const cur = { SOL: { cum: 1_000_000n, t: 10_000n } };
+  it("prefers the snapshot sample when 5 min..3 h older", () => {
+    const r = measuredRates(cur, { SOL: { cum: 1_000_000n - 14_828n, t: 10_000n - 3600n } }, { SOL: cur.SOL });
+    expect(r.SOL).toEqual({ rate: 14_828, windowMin: 60 });
+  });
+  it("falls back to the session sample; none when both windows are too short or too long", () => {
+    expect(measuredRates(cur, { SOL: { cum: 0n, t: -100_000n } }, { SOL: { cum: 1_000_000n - 1_000n, t: 10_000n - 600n } }).SOL?.windowMin).toBe(10);
+    expect(measuredRates(cur, {}, { SOL: { cum: 999_990n, t: 9_990n } }).SOL).toBeUndefined();
+  });
+});
