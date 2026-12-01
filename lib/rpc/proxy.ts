@@ -1,7 +1,11 @@
 // Allow-listed JSON-RPC forwarding, used by app/api/rpc/route.ts. Pure (fetch is injected) so it is unit-tested.
-// Rules: read methods only; single requests only (no batches); upstream chain = SOLANA_RPC_URL (optional,
+// Rules: read methods, plus simulateTransaction / sendTransaction ONLY for a transaction that passes the add-collateral
+// structural allow-list (lib/tx/structural.ts), so this endpoint can never relay any other transaction;
+// single requests only (no batches); upstream chain = SOLANA_RPC_URL (optional,
 // server-side) then the public endpoint; on 429/403/5xx/network error try the next one. Upstream URLs are
 // never logged or returned.
+import { checkStructure } from "../tx/structural";
+import { parseTransaction } from "../tx/wire";
 
 export const PUBLIC_RPC = "https://api.mainnet-beta.solana.com";
 
@@ -14,11 +18,63 @@ export const ALLOWED_METHODS = new Set([
   "getLatestBlockhash",
   "getSignatureStatuses",
   "getSlot",
-  "simulateTransaction",
+  "simulateTransaction", // add-collateral tx only, sigVerify false (see checkTxParams)
+  "sendTransaction", //     add-collateral tx only, signed (see checkTxParams)
 ]);
 
 export const MAX_BODY_BYTES = 64 * 1024;
 export const MAX_KEYS = 100;
+export const MAX_TX_BYTES = 1232;
+
+const COMMITMENTS = new Set(["processed", "confirmed", "finalized"]);
+const SIM_KEYS = new Set(["encoding", "sigVerify", "replaceRecentBlockhash", "commitment", "accounts"]);
+const SEND_KEYS = new Set(["encoding", "skipPreflight", "preflightCommitment", "maxRetries", "minContextSlot"]);
+
+function b64decode(s: string): Uint8Array {
+  const bin = atob(s);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+/** Validates simulateTransaction / sendTransaction params. Returns an error message or null. */
+export function checkTxParams(method: string, params: unknown): string | null {
+  if (!Array.isArray(params) || params.length !== 2 || typeof params[0] !== "string") return "expected [base64 transaction, config]";
+  const cfg = params[1] as Record<string, unknown>;
+  if (!cfg || typeof cfg !== "object" || Array.isArray(cfg) || cfg.encoding !== "base64") return "config.encoding must be base64";
+  const allowed = method === "simulateTransaction" ? SIM_KEYS : SEND_KEYS;
+  for (const k of Object.keys(cfg)) if (!allowed.has(k)) return `config key not allowed: ${k.slice(0, 30)}`;
+  if (method === "simulateTransaction") {
+    if (cfg.sigVerify !== false) return "sigVerify must be false";
+    if (cfg.replaceRecentBlockhash !== undefined && typeof cfg.replaceRecentBlockhash !== "boolean") return "bad replaceRecentBlockhash";
+    if (cfg.commitment !== undefined && !COMMITMENTS.has(cfg.commitment as string)) return "bad commitment";
+    if (cfg.accounts !== undefined) {
+      const a = cfg.accounts as { encoding?: unknown; addresses?: unknown };
+      if (a.encoding !== "base64" || !Array.isArray(a.addresses) || a.addresses.length > 5 || !a.addresses.every((x) => typeof x === "string" && x.length <= 44))
+        return "bad accounts config";
+    }
+  } else {
+    if (cfg.skipPreflight !== undefined && cfg.skipPreflight !== false) return "skipPreflight is not allowed";
+    if (cfg.preflightCommitment !== undefined && !COMMITMENTS.has(cfg.preflightCommitment as string)) return "bad preflightCommitment";
+    if (cfg.maxRetries !== undefined && !(Number.isInteger(cfg.maxRetries) && (cfg.maxRetries as number) >= 0 && (cfg.maxRetries as number) <= 10)) return "bad maxRetries";
+    if (cfg.minContextSlot !== undefined && !Number.isInteger(cfg.minContextSlot)) return "bad minContextSlot";
+  }
+  let bytes: Uint8Array;
+  try {
+    bytes = b64decode(params[0]);
+  } catch {
+    return "transaction is not base64";
+  }
+  if (bytes.length > MAX_TX_BYTES) return "transaction too large";
+  try {
+    const tx = parseTransaction(bytes);
+    checkStructure(tx.message);
+    if (method === "sendTransaction" && tx.signatures.some((sig) => sig.every((b) => b === 0))) return "transaction is not signed";
+  } catch (e) {
+    return (e as Error).message.slice(0, 200);
+  }
+  return null;
+}
 
 export interface ProxyResult { status: number; body: string; headers: Record<string, string> }
 
@@ -53,6 +109,10 @@ export function validate(raw: string): { ok: true; req: { id: unknown; method: s
   if (!ALLOWED_METHODS.has(req.method)) return { ok: false, res: rpcError(403, req.id, -32601, `method not allowed: ${String(req.method).slice(0, 40)}`) };
   if (req.method === "getMultipleAccounts" && (!Array.isArray(req.params?.[0]) || req.params[0].length > MAX_KEYS))
     return { ok: false, res: rpcError(400, req.id, -32602, `getMultipleAccounts takes 1..${MAX_KEYS} keys`) };
+  if (req.method === "simulateTransaction" || req.method === "sendTransaction") {
+    const err = checkTxParams(req.method, req.params);
+    if (err) return { ok: false, res: rpcError(403, req.id, -32602, `${req.method} refused: ${err}`) };
+  }
   return { ok: true, req: { id: req.id ?? 1, method: req.method, params: req.params ?? [] } };
 }
 
