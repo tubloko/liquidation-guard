@@ -76,6 +76,26 @@ transactions that simulated successfully (`test/fixtures/sp2`).
   total); `.github/workflows/alerts.yml` calls `/api/alerts/run` every 5 min (GitHub runs it every 5–15 min), which
   messages once per crossing (60 min dedupe) and once on recovery. `/status` and `/stop` in the chat.
 
+## Design
+
+Dark by default with a light theme (toggle in the header, stored in the browser), tokens in `app/globals.css`, one small
+component layer in `components/ui/` (no UI kit, no chart library: charts are hand-written SVG drawn 1:1 in CSS px).
+Risk is always colour + icon + text: Safe (≥ 10% from liquidation), Watch (5–10%), Danger (< 5%), Liquidated. Motion
+respects `prefers-reduced-motion`. The what-if chart is itself the slider (a native range input stretched over it), so
+keyboard and screen readers get a real slider.
+
+Screenshots (before / after, desktop 1440 and mobile 375) are in [`docs/screenshots`](docs/screenshots). To retake them
+and run the visual smoke check (uses your installed Chrome through `playwright-core`; it stops at the simulation result
+and never signs):
+
+```bash
+npm run build && npm run start -- --port 3200
+npm run screenshots -- --label after            # add --theme light for the light theme
+```
+
+`/design` is a sample-data reference of the multi-wallet cockpit (watchlist, wallet groups, switch / verify prompts,
+own-RPC setting). It answers 404 unless the server runs with `DESIGN_PREVIEW=1`.
+
 ## Run locally
 
 ```bash
@@ -127,7 +147,7 @@ that branch too, so snapshot commits never trigger a build.
 
 ```
 app/            pages (home, /w/[address] cockpit, /map/[symbol]); api/rpc, api/telegram, api/alerts/run
-components/     wallet/, cockpit/, map/, whatif/, collateral/, alerts/ (ui/ is reserved for the design system)
+components/     wallet/, cockpit/, map/, whatif/, collateral/, alerts/, watchlist/, settings/; ui/ = design system (tokens in app/globals.css)
 lib/risk-core/  pure math: jupiterMath, jupiterCarry, phoenixMath, unify, carryWindow, types
 lib/jupiter/    constants, byte decoders, PDAs, wallet read, prices
 lib/phoenix/    keyless REST client

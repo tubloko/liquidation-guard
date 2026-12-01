@@ -14,7 +14,8 @@
     "test": "vitest run",
     "snapshot": "tsx scripts/snapshot.ts",
     "record-fixtures": "tsx scripts/record-fixtures.ts",
-    "verify-parity": "tsx scripts/verify-parity.ts"
+    "verify-parity": "tsx scripts/verify-parity.ts",
+    "screenshots": "node scripts/screenshots.mjs"
   },
   "dependencies": {
     "@solana/wallet-adapter-base": "0.9.28",
@@ -29,6 +30,7 @@
     "@types/node": "22.20.7",
     "@types/react": "19.2.18",
     "@types/react-dom": "19.2.7",
+    "playwright-core": "1.65.1",
     "tailwindcss": "4.3.5",
     "tsx": "4.19.2",
     "typescript": "5.9.3",
