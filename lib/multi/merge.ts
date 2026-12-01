@@ -19,7 +19,14 @@ export interface WalletData {
   jup?: JupiterWallet;
   phx?: PhoenixAccount;
   funding?: FundingHourlyEvent[];
+  /** Venues whose latest reads failed for a while (loader.venueStale): their rows are shown as Unknown. */
+  stale?: { jup?: boolean; phx?: boolean };
 }
+
+export const STALE_NOTE = "The latest reads of this venue failed: numbers are from an earlier read, so the risk is shown as Unknown until a fresh read succeeds.";
+/** Fail closed: a row from a venue that cannot be read now keeps its old numbers but never a Safe/Watch badge. */
+const failClosed = <T extends UnifiedPosition>(u: T, stale: boolean | undefined): T =>
+  stale ? { ...u, state: "unknown", notes: [...u.notes, STALE_NOTE] } : u;
 
 /** Position ids are scoped by wallet: Phoenix ids ("phx:<sub>:<symbol>") repeat across wallets, Jupiter PDAs do not. */
 export const scopedId = (owner: string, venueId: string) => `${owner}|${venueId}`;
@@ -35,14 +42,14 @@ export interface RowContext {
 export function walletRows(owner: string, d: WalletData, ctx: RowContext, tag?: WalletTag): CockpitRow[] {
   const out: CockpitRow[] = [];
   for (const p of d.jup?.positions ?? []) {
-    const u = unifyJupiter(p, ctx.marks[p.market] ?? null, ctx.rates, d.jup!.source);
+    const u = failClosed(unifyJupiter(p, ctx.marks[p.market] ?? null, ctx.rates, d.jup!.source), d.stale?.jup);
     const map = ctx.maps[p.market];
     const ahead = map && u.markPrice !== null && u.liquidationPrice !== null ? aheadInQueue(map, p.side, u.markPrice, u.liquidationPrice) : null;
     out.push({ ...u, id: scopedId(owner, u.id), venueId: u.id, owner, ahead, wallet: tag });
   }
   for (const p of d.phx?.positions ?? []) {
     const f = d.funding ? lastHourFundingCost(d.funding, p.symbol, p.side, p.size) : null;
-    const u = unifyPhoenix(p, f);
+    const u = failClosed(unifyPhoenix(p, f), d.stale?.phx);
     out.push({ ...u, id: scopedId(owner, u.id), venueId: u.id, owner, ahead: null, wallet: tag });
   }
   return out;
@@ -98,7 +105,10 @@ export interface Totals {
   size: number;
   /** null when no position has a burn figure. */
   burn: number | null;
+  /** Closest row with a known risk (state not "unknown"). */
   closest: CockpitRow | null;
+  /** Rows whose risk is unknown (no liquidation data, no mark, or a failing venue): never counted as safe. */
+  unknown: number;
   wallets: number;
 }
 
@@ -106,6 +116,7 @@ export function totals(rows: CockpitRow[]): Totals {
   const size = rows.reduce((s, r) => s + r.sizeUsd, 0);
   const burns = rows.filter((r) => r.burnPerHourUsd !== null);
   const burn = burns.length ? burns.reduce((s, r) => s + (r.burnPerHourUsd ?? 0), 0) : null;
-  const closest = rows.filter((r) => r.distance !== null).sort(byRisk)[0] ?? null;
-  return { positions: rows.length, size, burn, closest, wallets: new Set(rows.map((r) => r.owner)).size };
+  const closest = rows.filter((r) => r.distance !== null && r.state !== "unknown").sort(byRisk)[0] ?? null;
+  const unknown = rows.filter((r) => r.state === "unknown").length;
+  return { positions: rows.length, size, burn, closest, unknown, wallets: new Set(rows.map((r) => r.owner)).size };
 }

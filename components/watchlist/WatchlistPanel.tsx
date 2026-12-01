@@ -128,7 +128,7 @@ export default function WatchlistPanel({
                       {s.pending && <Spinner size={11} className="ml-1 inline" />}
                     </span>
                     {s.closest !== null && s.closest !== undefined && (
-                      <span className="lvl-text w-11 font-semibold" data-level={s.closest <= 0 ? "liquidated" : s.closest < 0.05 ? "danger" : s.closest < 0.1 ? "watch" : "safe"}>
+                      <span className="lvl-text w-11 font-semibold" data-level={s.closest <= 0 ? "liquidated" : s.closest < 0.05 ? "danger" : s.closest < 0.1 ? "watch" : s.unknown ? "unknown" : "safe"}>
                         {fmtPct(s.closest)}
                       </span>
                     )}

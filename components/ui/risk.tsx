@@ -20,7 +20,7 @@ const META: Record<RiskLevel, { label: string; Icon: typeof Alert }> = {
   watch: { label: "Watch", Icon: Eye },
   danger: { label: "Danger", Icon: Alert },
   liquidated: { label: "Liquidated", Icon: XOctagon },
-  unknown: { label: "No data", Icon: Help },
+  unknown: { label: "Unknown", Icon: Help },
 };
 
 export function RiskBadge({ level, label }: { level: RiskLevel; label?: string }) {

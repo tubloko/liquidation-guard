@@ -1,0 +1,110 @@
+// H3: unknown risk is never "safe"; read errors are errors, never "no positions".
+import { describe, expect, it } from "vitest";
+import { parseTraderState, PhoenixHttpError, type PhoenixAccount, type PhoenixPosition } from "../lib/phoenix/client";
+import { unifyPhoenix } from "../lib/risk-core/unify";
+import { evaluate, whatIfFromPhoenix } from "../lib/risk-core/whatIf";
+import { totals, walletRows, STALE_NOTE, type CockpitRow } from "../lib/multi/merge";
+import { venueStale } from "../lib/multi/loader";
+import { readWatched, statusText } from "../lib/alerts/readWallet";
+
+const amt = (v: number, decimals = 6) => ({ value: String(v), decimals, ui: "" });
+function trader(margin: Record<string, unknown> | undefined, extra: Record<string, unknown> = {}) {
+  return {
+    authority: "A",
+    slot: 1,
+    snapshot: {
+      subaccounts: [
+        {
+          subaccountIndex: 0,
+          collateral: "1000000000",
+          positions: [{ symbol: "SOL", entryPriceUsd: "100", virtualQuotePositionLots: "-1000000000", basePositionLots: "10" }],
+          margin,
+          ...extra,
+        },
+      ],
+    },
+  };
+}
+const posMargin = (liq: number | null) => ({
+  effectiveCollateral: amt(1_000_000_000),
+  maintenanceMargin: amt(50_000_000),
+  riskState: "healthy",
+  positions: { SOL: { positionValue: amt(1_000_000_000), maintenanceMargin: amt(50_000_000), ...(liq === null ? {} : { liquidationPrice: amt(liq) }) } },
+});
+
+describe("Phoenix liquidation kind", () => {
+  it("positive price -> price; distance-based state", () => {
+    const p = parseTraderState(trader(posMargin(50_000_000)), "A").positions[0];
+    expect(p.liqKind).toBe("price");
+    expect(unifyPhoenix(p, null).state).toBe("safe"); // mark 100, liq 50 -> 50% away
+  });
+  it("explicit negative value on a healthy subaccount -> none -> Safe", () => {
+    const p = parseTraderState(trader(posMargin(-1)), "A").positions[0];
+    expect(p.liqKind).toBe("none");
+    expect(unifyPhoenix(p, null).state).toBe("safe");
+  });
+  it("missing margin block -> Unknown, not Safe", () => {
+    const p = parseTraderState(trader(undefined), "A").positions[0];
+    expect(p.liqKind).toBe("unknown");
+    const u = unifyPhoenix(p, null);
+    expect(u.state).toBe("unknown");
+    expect(u.distance).toBeNull();
+  });
+  it("missing liquidationPrice for the position -> Unknown", () => {
+    expect(unifyPhoenix(parseTraderState(trader(posMargin(null)), "A").positions[0], null).state).toBe("unknown");
+  });
+  it("marginError -> Unknown with the API's message in the notes", () => {
+    const u = unifyPhoenix(parseTraderState(trader(posMargin(-1), { marginError: "oracle stale" }), "A").positions[0], null);
+    expect(u.state).toBe("unknown");
+    expect(u.notes.join(" ")).toMatch(/oracle stale/);
+  });
+  it("negative value but non-healthy risk state -> Unknown", () => {
+    const m = { ...posMargin(-1), riskState: "unhealthy" };
+    const u = unifyPhoenix(parseTraderState(trader(m), "A").positions[0], null);
+    expect(u.state).toBe("unknown");
+    expect(u.notes.join(" ")).toMatch(/unhealthy/);
+  });
+  it("what-if slider: unknown stays unknown at every price", () => {
+    const p = parseTraderState(trader(undefined), "A").positions[0] as PhoenixPosition;
+    const w = whatIfFromPhoenix({ ...p, markPriceUsd: 100 })!;
+    expect(evaluate(w, 0).state).toBe("unknown");
+    expect(evaluate(w, -0.5).state).toBe("unknown");
+  });
+});
+
+describe("cockpit totals and stale venues", () => {
+  const row = (state: CockpitRow["state"], distance: number | null): CockpitRow =>
+    ({ id: Math.random().toString(), state, distance, sizeUsd: 1, burnPerHourUsd: null, owner: "o" }) as CockpitRow;
+  it("unknown rows are counted, and never chosen as the 'closest' (safe) row", () => {
+    const t = totals([row("safe", 0.5), row("unknown", 0.01), row("unknown", null)]);
+    expect(t.unknown).toBe(2);
+    expect(t.closest?.distance).toBe(0.5);
+  });
+  it("a venue failing for > 60 s turns its rows Unknown (numbers kept, note added)", () => {
+    expect(venueStale({ data: {}, error: "x", at: 0 }, 61_000)).toBe(true);
+    expect(venueStale({ data: {}, error: "x", at: 0 }, 30_000)).toBe(false);
+    expect(venueStale({ data: {}, at: 0 }, 999_999)).toBe(false);
+    const phx: PhoenixAccount = parseTraderState(trader(posMargin(50_000_000)), "A");
+    const rows = walletRows("A", { phx, stale: { phx: true } }, { marks: {}, rates: {}, maps: {} });
+    expect(rows[0].state).toBe("unknown");
+    expect(rows[0].notes).toContain(STALE_NOTE);
+  });
+});
+
+describe("Telegram path: read errors are errors", () => {
+  const ok = { jupiter: async () => ({ positions: [] }) as any, marks: async () => ({}), phoenix: async () => null };
+  it("all venues fine and empty -> 'no open positions'", async () => {
+    expect(await statusText("WalletAAAA1111", ok)).toMatch(/no open Jupiter Perps or Phoenix positions/);
+  });
+  it("a failing venue -> 'could not read', never 'no positions'", async () => {
+    const deps = { ...ok, jupiter: async () => { throw new Error("rpc 429"); } };
+    const r = await readWatched("W", deps);
+    expect(r.errors[0]).toMatch(/Jupiter Perps: rpc 429/);
+    const t = await statusText("WalletAAAA1111", deps);
+    expect(t).toMatch(/could not read Jupiter Perps/);
+    expect(t).not.toMatch(/no open/);
+  });
+  it("PhoenixHttpError is exported for the 404 = no account rule", () => {
+    expect(new PhoenixHttpError(404, null, "u").status).toBe(404);
+  });
+});

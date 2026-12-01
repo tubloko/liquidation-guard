@@ -3,7 +3,10 @@
 // threshold + hysteresis, so a distance hovering around the line does not notify on every refresh.
 export const HYSTERESIS = 0.005; // 0.5 percentage points
 
-export interface Watched { id: string; label: string; distance: number | null; liquidated?: boolean }
+export interface Watched { id: string; label: string; distance: number | null; liquidated?: boolean; unknown?: boolean }
+/** A wallet read: positions that could be read, plus venues that could not (errors are never "no positions"). */
+export interface ReadResult { items: Watched[]; errors: string[] }
+export const asReadResult = (r: Watched[] | ReadResult): ReadResult => (Array.isArray(r) ? { items: r, errors: [] } : r);
 export interface AlertEvent { id: string; label: string; kind: "below" | "recovered"; distance: number | null }
 
 /** `armed` holds ids currently BELOW (already alerted). Returns events and the next set. Unknown distances are ignored. */

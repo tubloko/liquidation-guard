@@ -70,7 +70,9 @@ export function unifyPhoenix(p: PhoenixPosition, funding: { costUsdH: number } |
   const mark = p.markPriceUsd;
   const d = distance(p.side, mark, p.liquidationPriceUsd);
   const notes: string[] = ["Liquidation price from Phoenix trader state (equal to the program's Hawkeye value in spike SP3)."];
-  if (p.liquidationPriceUsd === null) notes.push("No positive price liquidates this subaccount on this market alone.");
+  if (p.riskNote) notes.push(p.riskNote);
+  if (p.liqKind === "none") notes.push("No positive price liquidates this subaccount on this market alone.");
+  if (p.liqKind === "unknown") notes.push("Liquidation risk unknown: shown as Unknown, never as Safe.");
   if (funding) notes.push("Carry = funding paid (+) or received (−) in the last settled hour.");
   return {
     id: `phx:${p.subaccountIndex}:${p.symbol}`,
@@ -83,8 +85,9 @@ export function unifyPhoenix(p: PhoenixPosition, funding: { costUsdH: number } |
     markPrice: mark,
     pnlUsd: pnlUsd(p.side, p.notionalUsd === 0 ? 0 : Math.abs(p.size) * p.entryPriceUsd, p.entryPriceUsd, mark),
     liquidationPrice: p.liquidationPriceUsd,
-    distance: p.liquidationPriceUsd === null ? null : d,
-    state: p.liquidationPriceUsd === null ? "safe" : riskState(d),
+    distance: p.liqKind === "price" ? d : null,
+    // Fail closed: only an explicit "no liquidation price" from a healthy subaccount is Safe without a distance.
+    state: p.liqKind === "none" ? "safe" : p.liqKind === "unknown" ? "unknown" : riskState(d),
     burnPerHourUsd: funding ? funding.costUsdH : null,
     burnMethod: funding ? "last-hour" : "none",
     notes,

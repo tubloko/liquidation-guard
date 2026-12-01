@@ -29,8 +29,10 @@ export interface WhatIfPosition {
   sizeUsd: number;
   entry: number;
   mark: number;
-  /** Liquidation price at the current state; null = no positive price liquidates it. */
+  /** Liquidation price at the current state; null = no positive price liquidates it (or unknown, see liqUnknown). */
   liq: number | null;
+  /** The venue could not say whether / where it liquidates: state is "unknown" at every price, never "safe". */
+  liqUnknown?: boolean;
   model: WhatIfModel;
 }
 
@@ -81,7 +83,7 @@ export function evaluate(p: WhatIfPosition, move: number): WhatIfResult {
   }
   const liquidated = isLiquidatedAt(p.side, p.liq, price);
   const distance = distanceAt(p.side, price, p.liq);
-  const state: RiskState = liquidated ? "liquidated" : p.liq === null ? "safe" : riskState(distance);
+  const state: RiskState = liquidated ? "liquidated" : p.liq === null ? (p.liqUnknown ? "unknown" : "safe") : riskState(distance);
   return { id: p.id, price, pnlUsd: pnl, bufferUsd: buffer, distance, state, liquidated };
 }
 
@@ -160,6 +162,7 @@ export function whatIfFromPhoenix(p: PhoenixPosition): WhatIfPosition | null {
     entry: p.entryPriceUsd,
     mark: p.markPriceUsd,
     liq: p.liquidationPriceUsd,
+    liqUnknown: p.liqKind === "unknown",
     model: { kind: "phoenix", inputs: p.mathInputs },
   };
 }

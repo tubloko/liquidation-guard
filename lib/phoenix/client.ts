@@ -22,8 +22,16 @@ export interface PhoenixPosition {
   markPriceUsd: number | null; // positionValue / size
   notionalUsd: number;
   maintenanceMarginUsd: number;
-  /** API value; null = no positive liquidation price. */
+  /** API value; null = no positive liquidation price OR unknown: see `liqKind`. */
   liquidationPriceUsd: number | null;
+  /**
+   * "price": the API gave a positive liquidation price. "none": the API explicitly says no positive price liquidates it
+   * (negative value) and the subaccount is healthy. "unknown": margin block missing, marginError set, or a non-healthy
+   * risk state without a price. Only "none" may be shown as safe without a distance (fail closed).
+   */
+  liqKind: "price" | "none" | "unknown";
+  /** Why the risk is unknown / the API's own warning (marginError, riskState), for the row notes. */
+  riskNote?: string;
   /** Our closed form from the same margin block (cross-check / what-if). */
   liquidationPriceLocalUsd: number | null;
   mathInputs: PositionMarginInputs;
@@ -116,6 +124,19 @@ export function parseTraderState(raw: any, authority: string, upnlFactors?: Reco
       const size = entry > 0 ? (sign * Math.abs(virtualQuoteUsd)) / entry : 0;
       const liq = pm?.liquidationPrice;
       const apiLiq = liq == null ? null : Number(liq.value) < 0 ? null : usd(liq);
+      const healthy = mg?.riskState === "healthy";
+      const liqKind: PhoenixPosition["liqKind"] = s.marginError || liq == null || !Number.isFinite(Number(liq.value))
+        ? "unknown"
+        : Number(liq.value) < 0
+          ? healthy ? "none" : "unknown"
+          : "price";
+      const riskNote = s.marginError
+        ? `Phoenix margin error: ${String(s.marginError).slice(0, 120)}`
+        : liq == null
+          ? "Phoenix returned no margin data for this position."
+          : mg?.riskState && !healthy
+            ? `Phoenix risk state: ${mg.riskState}`
+            : undefined;
       const mathInputs = inputsFromApiMargin({
         q: size,
         entry,
@@ -136,7 +157,9 @@ export function parseTraderState(raw: any, authority: string, upnlFactors?: Reco
         markPriceUsd: size !== 0 && pm ? positionValue / size : null,
         notionalUsd: Math.abs(positionValue),
         maintenanceMarginUsd: usd(pm?.maintenanceMargin),
-        liquidationPriceUsd: apiLiq,
+        liquidationPriceUsd: liqKind === "price" ? apiLiq : null,
+        liqKind,
+        riskNote,
         liquidationPriceLocalUsd: pm ? liquidationPrice(mathInputs) : null,
         mathInputs,
       });

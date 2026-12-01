@@ -31,7 +31,9 @@ interface Props {
 
 export default function WalletGroup({ wallet, summary: s, children, defaultOpen = true, onConnect, connectSlot, notice, footer, onSwitch, onAlert, onRetry }: Props) {
   const [open, setOpen] = useState(defaultOpen);
-  const level = s.closest === null || s.closest === undefined ? undefined : s.closest <= 0 ? "liquidated" : s.closest < 0.05 ? "danger" : s.closest < 0.1 ? "watch" : "safe";
+  const known = s.closest === null || s.closest === undefined ? undefined : s.closest <= 0 ? "liquidated" : s.closest < 0.05 ? "danger" : s.closest < 0.1 ? "watch" : "safe";
+  // Fail closed: a wallet with any unknown row is never shown as safe.
+  const level = s.unknown && (!known || known === "safe") ? "unknown" : known;
   // Skeleton only while nothing at all arrived: once one venue answered its rows show (the other is "pending").
   const busy = (s.load === "loading" || s.load === "queued") && s.positions === undefined;
   return (

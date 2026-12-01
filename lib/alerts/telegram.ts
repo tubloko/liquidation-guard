@@ -1,7 +1,7 @@
 // S1 Telegram alerts: deep-link payload, webhook command handling and the scheduled evaluation. All I/O is injected
 // (store, Telegram sender, position reader) so it is unit-tested with fakes. Enabled only when the server env has
 // TELEGRAM_BOT_TOKEN + UPSTASH_REDIS_REST_URL/TOKEN (+ TELEGRAM_WEBHOOK_SECRET, CRON_SECRET); see README "Telegram alerts".
-import { detectCrossings, type Watched } from "./crossing";
+import { asReadResult, detectCrossings, type ReadResult, type Watched } from "./crossing";
 
 export const MAX_WALLETS_PER_CHAT = 3;
 export const MAX_SUBSCRIPTIONS = 300;
@@ -96,15 +96,18 @@ const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 export async function runAlerts(deps: {
   store: Store;
   send: Send;
-  read: (wallet: string) => Promise<Watched[]>;
+  read: (wallet: string) => Promise<Watched[] | ReadResult>;
 }): Promise<{ subs: number; sent: number; errors: number }> {
   const subs = await listSubs(deps.store);
-  const cache = new Map<string, Promise<Watched[]>>();
+  const cache = new Map<string, Promise<ReadResult>>();
   let sent = 0, errors = 0;
   for (const s of subs) {
     try {
-      if (!cache.has(s.wallet)) cache.set(s.wallet, deps.read(s.wallet));
-      const items = await cache.get(s.wallet)!;
+      if (!cache.has(s.wallet)) cache.set(s.wallet, deps.read(s.wallet).then(asReadResult));
+      const { items, errors: readErrors } = await cache.get(s.wallet)!;
+      // A venue that could not be read is an error for this run (positions there are unknown, not absent); the
+      // positions that were read are still checked. Unknown distances keep their alert state (detectCrossings).
+      if (readErrors.length) errors++;
       const armedKey = `armed:${s.chatId}:${s.wallet}`;
       const armed = new Set<string>(JSON.parse((await deps.store.get(armedKey)) ?? "[]"));
       const { events, next } = detectCrossings(items, s.threshold, armed);

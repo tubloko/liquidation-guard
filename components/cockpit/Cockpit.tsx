@@ -18,7 +18,7 @@ import { fetchMapIndex, fetchMarketMap } from "@/lib/data/fetchMap";
 import { measuredRates } from "@/lib/risk-core/carryWindow";
 import type { CumSample } from "@/lib/risk-core/jupiterCarry";
 import { mergeWallets, ownerOf, totals, venueIdOf, type CockpitRow } from "@/lib/multi/merge";
-import { walletSummary } from "@/lib/multi/loader";
+import { venueStale, walletSummary } from "@/lib/multi/loader";
 import { accessFor, nextStep, viaFor } from "@/lib/watchlist/access";
 import type { WalletSummary, WalletTag } from "@/lib/watchlist/types";
 import { SUPPORTED_COLLATERAL } from "@/lib/tx/flow";
@@ -114,7 +114,11 @@ export default function Cockpit({ initial = null }: { initial?: string | null })
   const all = useMemo(
     () =>
       mergeWallets(
-        addresses.map((a) => ({ address: a, data: multi.state[a] && { jup: multi.state[a].jup.data, phx: multi.state[a].phx.data, funding: multi.state[a].funding }, tag: tags[a] })),
+        addresses.map((a) => {
+          const st = multi.state[a];
+          const now = Date.now();
+          return { address: a, data: st && { jup: st.jup.data, phx: st.phx.data, funding: st.funding, stale: { jup: venueStale(st.jup, now), phx: venueStale(st.phx, now) } }, tag: tags[a] };
+        }),
         { marks: marks.data ?? {}, rates, maps: maps.data ?? {} },
       ),
     [addresses, multi.state, tags, marks.data, rates, maps.data],
@@ -137,7 +141,9 @@ export default function Cockpit({ initial = null }: { initial?: string | null })
   const shown = only ? [only] : addresses;
   const anyData = shown.some((a) => summaries[a]?.positions !== undefined);
   const loadingFirst = rows.length === 0 && !anyData && shown.some((a) => summaries[a]?.load !== "error");
-  const closestLevel = t.closest ? riskLevel(t.closest.state, t.closest.distance) : undefined;
+  // Fail closed: unknown rows are never "safe"; with any unknown row a Safe headline becomes Unknown.
+  const knownLevel = t.closest ? riskLevel(t.closest.state, t.closest.distance) : undefined;
+  const closestLevel = t.unknown > 0 && (!knownLevel || knownLevel === "safe") ? "unknown" : knownLevel;
 
   // Alerts: one setting for every watched wallet + one per wallet (inline in its block).
   const alertItems = useCallback(
@@ -145,7 +151,7 @@ export default function Cockpit({ initial = null }: { initial?: string | null })
       rs.map((r) => ({
         id: r.id,
         label: `${r.venue === "jupiter" ? "Jupiter" : "Phoenix"} ${r.market} ${r.side}${withWallet && r.wallet ? ` · ${walletName(r.wallet)}` : ""}`,
-        distance: r.distance,
+        distance: r.state === "unknown" ? null : r.distance, // unknown keeps the alert state, never "recovered"
         liquidated: r.state === "liquidated",
       })),
     [],
@@ -333,7 +339,7 @@ export default function Cockpit({ initial = null }: { initial?: string | null })
         <Stat
           label="Closest to liquidation"
           value={loadingFirst ? null : t.closest ? fmtPct(t.closest.distance) : "—"}
-          sub={t.closest ? `${t.closest.market} ${t.closest.side}${!only && t.closest.wallet ? ` · ${walletName(t.closest.wallet)}` : ""}` : undefined}
+          sub={[t.closest ? `${t.closest.market} ${t.closest.side}${!only && t.closest.wallet ? ` · ${walletName(t.closest.wallet)}` : ""}` : "", t.unknown ? `${t.unknown} unknown` : ""].filter(Boolean).join(" · ") || undefined}
           state={t.closest?.state}
           level={closestLevel}
           badge={closestLevel ? <RiskBadge level={closestLevel} /> : undefined}

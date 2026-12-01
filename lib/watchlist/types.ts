@@ -41,6 +41,8 @@ export interface WalletSummary {
   sizeUsd?: number;
   /** Closest distance to liquidation among its positions (fraction), null when none. */
   closest?: number | null;
+  /** Positions whose risk is unknown (never counted as safe). */
+  unknown?: number;
   burnPerHourUsd?: number | null;
   updatedAt?: number;
   /** Venue still loading while the other one already answered (rows are shown), e.g. "Phoenix". */

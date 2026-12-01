@@ -150,6 +150,11 @@ export class MultiWalletLoader {
   }
 }
 
+/** A venue whose last read failed and whose good data is older than `maxAgeMs`: its rows must show Unknown. */
+export function venueStale(v: VenueState<unknown>, now: number, maxAgeMs = 60_000): boolean {
+  return !!v.error && v.data !== undefined && now - (v.at ?? 0) > maxAgeMs;
+}
+
 /** Per-wallet load state for the watchlist and the wallet blocks. */
 export function walletLoad(s: WalletState): { load: WalletLoad; error?: string; pending?: string } {
   const hasJ = s.jup.data !== undefined, hasP = s.phx.data !== undefined;
@@ -176,6 +181,7 @@ export function walletSummary(s: WalletState, rows: CockpitRow[]): WalletSummary
     positions: l.load === "queued" || l.load === "loading" || l.load === "error" ? undefined : t.positions,
     sizeUsd: t.size,
     closest: t.closest?.distance ?? null,
+    unknown: t.unknown,
     burnPerHourUsd: t.burn,
     updatedAt: ats.length ? Math.min(...ats) : undefined,
   };

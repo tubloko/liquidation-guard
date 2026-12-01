@@ -127,3 +127,17 @@ describe("alert routes", () => {
     }
   });
 });
+
+describe("H3: Telegram worker treats read errors as errors", () => {
+  it("a venue that could not be read counts as an error; positions that were read are still checked", async () => {
+    const store = fakeStore();
+    const sent: string[] = [];
+    const send = async (_c: string, t: string) => void sent.push(t);
+    await handleUpdate(upd(9, `/start ${startPayload(W1, 20)}`), { store, send });
+    sent.length = 0;
+    const read = async () => ({ items: [{ id: "jup:x", label: "Jupiter SOL long", distance: 0.05 }], errors: ["Phoenix: HTTP 500"] });
+    const r = await runAlerts({ store, send, read });
+    expect(r.errors).toBe(1);
+    expect(r.sent).toBe(1);
+  });
+});
