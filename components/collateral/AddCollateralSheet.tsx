@@ -33,16 +33,18 @@ interface Props {
   onClose: () => void;
   onDone: () => void;
   /**
-   * Multi-wallet seam: the owner as a known wallet. When its access is "verified" (yours, but the extension is on
+   * Multi-wallet seam: the owner as a known wallet. When its access is "mine" (connected before, but the extension is on
    * another account) the sheet shows "Switch to <label> in <extension>" and the sign button appears by itself once
    * the extension reports the owner account; the amount and the simulation are kept.
    */
   ownerTag?: WalletTag;
+  /** Mine, held by another installed extension: switch the adapter to it (the amount and the simulation are kept). */
+  onSwitchWallet?: () => void;
 }
 
 type Phase = { k: "edit" } | { k: "preparing" } | { k: "ready"; p: Prepared } | { k: "error"; msg: string } | { k: "signing"; p: Prepared } | { k: "sent"; sig: string; p: Prepared; ev: TrackEvent };
 
-export default function AddCollateralSheet({ owner, position, custody, collateralCustody, mark, collateralPrice, onClose, onDone, ownerTag }: Props) {
+export default function AddCollateralSheet({ owner, position, custody, collateralCustody, mark, collateralPrice, onClose, onDone, ownerTag, onSwitchWallet }: Props) {
   const { publicKey, connected, sendTransaction } = useWallet();
   const { connection } = useConnection();
   const col = SUPPORTED_COLLATERAL[collateralCustody.mint];
@@ -52,6 +54,13 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
   const ctrl = useRef<AbortController | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const isOwner = connected && publicKey?.toBase58() === owner;
+  // Set while the footer asks to switch accounts; when the adapter then reports the owner, the sign button appears
+  // in place with a short "switched" note (nothing re-entered).
+  const [waitedForSwitch, setWaitedForSwitch] = useState(false);
+  const mustSwitch = !isOwner && ownerTag?.access === "mine";
+  useEffect(() => {
+    if (mustSwitch) setWaitedForSwitch(true);
+  }, [mustSwitch]);
 
   useEffect(() => {
     input.current?.focus();
@@ -304,11 +313,23 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
                 Prepared {Math.round((now - phase.p.preparedAt) / 1000)} s ago: re-check
               </button>
             ) : isOwner ? (
-              <button className="btn btn-primary btn-lg w-full" onClick={() => sign(phase.p)}>
-                <Lock size={16} /> Sign in wallet
-              </button>
-            ) : ownerTag?.access === "verified" ? (
-              <SwitchPrompt wallet={ownerTag} state={connected ? "wrong-account" : "waiting"} currentAddress={publicKey?.toBase58()} />
+              <div className="flex flex-col gap-2">
+                {waitedForSwitch && ownerTag && <SwitchPrompt wallet={ownerTag} state="switched" />}
+                <button className="btn btn-primary btn-lg w-full" onClick={() => sign(phase.p)}>
+                  <Lock size={16} /> Sign in wallet
+                </button>
+              </div>
+            ) : mustSwitch && ownerTag ? (
+              <div className="flex flex-col gap-2">
+                <SwitchPrompt wallet={ownerTag} state={connected ? "wrong-account" : "waiting"} currentAddress={publicKey?.toBase58()} />
+                {onSwitchWallet ? (
+                  <button className="btn self-start" onClick={onSwitchWallet}>
+                    Open {ownerTag.via ?? "that wallet"}
+                  </button>
+                ) : (
+                  !connected && <ConnectButton navigate={false} variant="default" label={`Connect ${ownerTag.via ?? "your wallet"}`} shortLabel="Connect" />
+                )}
+              </div>
             ) : (
               <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
                 <span className="flex items-center gap-2 text-muted">

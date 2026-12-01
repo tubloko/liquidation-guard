@@ -2,14 +2,16 @@
 // Prompts for owning several wallets. A browser wallet extension exposes ONE active account to a site at a time and
 // only that account can sign, so the UI makes the three states explicit and never shows a dead control:
 //   Active     -> act now.
-//   Verified   -> <SwitchPrompt>: "Switch to <label> in Phantom"; the flow continues by itself when the extension
+//   Mine       -> <SwitchPrompt>: "Switch to <label> in Phantom"; the flow continues by itself when the extension
 //                 reports the new account (accountChanged). Nothing is reloaded or re-entered.
 //   Watch-only -> <ConnectToAct>: connect the owner wallet (public key only).
-// <VerifyPrompt> proves a connected wallet is yours once with a free message signature (no transaction, no fee).
+// "Mine" needs no signature: an account becomes mine when the wallet adapter exposes it here (connect or switch).
+// The wallet adapter holds ONE extension connection at a time, so <Connections> shows the live one and lets the
+// user switch to another installed extension (it disconnects the first).
 // Presentation only: the parent passes state and callbacks.
 import type { WalletTag } from "@/lib/watchlist/types";
 import { shortAddr } from "@/lib/format";
-import { Alert, CheckCircle, Lock, Plus, Shield, Spinner, Swap, Wallet } from "@/components/ui/icons";
+import { Alert, CheckCircle, Shield, Spinner, Swap, Wallet } from "@/components/ui/icons";
 import { WalletDot, walletName } from "@/components/watchlist/WalletChip";
 
 export type SwitchState = "waiting" | "wrong-account" | "switched";
@@ -57,48 +59,6 @@ export function SwitchPrompt({ wallet, state = "waiting", currentAddress, onCanc
   );
 }
 
-export function VerifyPrompt({ wallet, busy = false, error, onVerify, onSkip }: {
-  wallet: Pick<WalletTag, "address" | "label" | "color" | "via">;
-  busy?: boolean;
-  error?: string;
-  onVerify: () => void;
-  onSkip?: () => void;
-}) {
-  return (
-    <div className="tile flex flex-col gap-3 p-4">
-      <div className="flex items-start gap-3">
-        <span className="mt-0.5 text-accent">
-          <Shield size={20} />
-        </span>
-        <div className="min-w-0 text-sm">
-          <p className="flex flex-wrap items-center gap-x-1.5 font-semibold">
-            Mark <WalletDot color={wallet.color} /> <span className={wallet.label ? "" : "num"}>{walletName(wallet)}</span> as yours
-          </p>
-          <p className="mt-1 text-[13px] leading-relaxed text-muted">
-            Sign a short text message once to prove you hold this wallet. It is free and it is <b className="text-ink">not a transaction</b>: nothing
-            moves and nothing is sent to the chain. The result is remembered in this browser only.
-          </p>
-        </div>
-      </div>
-      {error && (
-        <p role="alert" className="flex items-center gap-1.5 text-[13px] text-danger">
-          <Alert size={13} /> {error}
-        </p>
-      )}
-      <div className="flex flex-wrap items-center gap-2">
-        <button className="btn btn-primary" onClick={onVerify} disabled={busy}>
-          {busy ? <Spinner size={14} /> : <Lock size={14} />} {busy ? `Check ${wallet.via ?? "your wallet"}…` : "Verify with a free signature"}
-        </button>
-        {onSkip && (
-          <button className="btn btn-ghost" onClick={onSkip} disabled={busy}>
-            Keep as watch-only
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
-
 /** Watch-only wallet: one clear button instead of disabled controls. */
 export function ConnectToAct({ onConnect, label = "Connect this wallet to act", small = false }: { onConnect: () => void; label?: string; small?: boolean }) {
   return (
@@ -116,18 +76,21 @@ export interface LiveConnection {
   address: string;
   label?: string;
   color?: string;
-  verified?: boolean;
+  /** Seen connected in this browser before (it is in the "mine" list). */
+  mine?: boolean;
 }
 
-/** Every extension connected right now, each with its one active account. */
-export function Connections({ connections, onConnectAnother, onDisconnect }: {
+/** The live extension connection (one at a time) and buttons to switch to another installed extension. */
+export function Connections({ connections, others = [], onUse, onDisconnect }: {
   connections: LiveConnection[];
-  onConnectAnother?: () => void;
+  /** Other installed extensions the user can switch to. */
+  others?: { name: string; icon?: string }[];
+  onUse?: (name: string) => void;
   onDisconnect?: (name: string) => void;
 }) {
   return (
-    <section aria-label="Connected wallets" className="flex flex-wrap items-center gap-2">
-      <span className="eyebrow mr-1">Live connections</span>
+    <section aria-label="Connected wallet" className="flex flex-wrap items-center gap-2">
+      <span className="eyebrow mr-1">Live connection</span>
       {connections.length === 0 && <span className="text-xs text-muted">No wallet connected: everything is read-only.</span>}
       {connections.map((c) => (
         <span key={c.name} className="tile inline-flex h-9 items-center gap-2 pl-2 pr-1 text-[13px]" title={c.address}>
@@ -138,7 +101,7 @@ export function Connections({ connections, onConnectAnother, onDisconnect }: {
             {c.color && <WalletDot color={c.color} />}
             <span className={c.label ? "" : "num"}>{c.label || shortAddr(c.address)}</span>
           </span>
-          {c.verified && <Shield size={13} className="text-safe" aria-label="verified" />}
+          {c.mine && <Shield size={13} className="text-safe" aria-label="mine" />}
           {onDisconnect && (
             <button className="btn btn-ghost btn-sm !min-h-7 px-2" onClick={() => onDisconnect(c.name)}>
               Disconnect
@@ -146,11 +109,13 @@ export function Connections({ connections, onConnectAnother, onDisconnect }: {
           )}
         </span>
       ))}
-      {onConnectAnother && (
-        <button className="btn btn-sm" onClick={onConnectAnother}>
-          <Plus size={13} /> Connect {connections.length ? "another" : "a wallet"}
-        </button>
-      )}
+      {onUse &&
+        others.map((o) => (
+          <button key={o.name} className="btn btn-sm" onClick={() => onUse(o.name)} title={connections.length ? `Disconnects ${connections[0].name} and connects ${o.name}: one extension at a time` : `Connect ${o.name}`}>
+            {o.icon ? <img src={o.icon} alt="" width={14} height={14} className="rounded" /> : <Wallet size={13} />}
+            {connections.length ? `Switch to ${o.name}` : `Connect ${o.name}`}
+          </button>
+        ))}
     </section>
   );
 }

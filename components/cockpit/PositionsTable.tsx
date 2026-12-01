@@ -4,7 +4,7 @@
 //
 // Multi-wallet seam: a row may carry `wallet` (chip + access). Actions follow the wallet's access:
 //   active   -> "Add collateral" (can sign now)
-//   verified -> "Add collateral" (the sheet asks to switch the extension to that account, then continues)
+//   mine     -> "Add collateral" (the sheet asks to switch the extension to that account, then continues)
 //   watch    -> "Preview add" (simulation only; signing needs the owner to connect)
 import type { UnifiedPosition } from "@/lib/risk-core/types";
 import type { SideSum } from "@/lib/data/queries";
@@ -58,7 +58,7 @@ function Actions({ r, onAdd, canAdd, access, onAlert, full = false }: { r: Row; 
             className={`btn btn-sm btn-primary ${full ? "flex-1" : ""}`}
             onClick={() => onAdd!(r.id)}
             disabled={!ok}
-            title={ok ? (a === "verified" ? "Add collateral: you will be asked to switch to this wallet to sign" : "Add collateral to this position") : "Needs on-chain data and SOL/USDC/USDT collateral"}
+            title={ok ? (a === "mine" ? "Add collateral: you will be asked to switch to this wallet to sign" : "Add collateral to this position") : "Needs on-chain data and SOL/USDC/USDT collateral"}
           >
             <Plus size={13} /> Add collateral
           </button>

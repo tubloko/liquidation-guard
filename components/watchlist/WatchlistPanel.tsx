@@ -22,7 +22,7 @@ interface Props {
   /** Per-wallet load state + numbers. Absent = no numbers shown (link mode). */
   summaries?: Record<string, WalletSummary>;
   access?: (address: string) => WalletAccess;
-  /** Extension holding an active / verified wallet, e.g. "Phantom". */
+  /** Extension holding an active / mine wallet, e.g. "Phantom". */
   via?: (address: string) => string | undefined;
   onAdd: (addresses: string[]) => void;
   onRemove: (address: string) => void;

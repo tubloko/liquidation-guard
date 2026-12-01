@@ -5,7 +5,7 @@
 import { useState } from "react";
 import type { WalletSummary, WalletTag } from "@/lib/watchlist/types";
 import { fmtAge, fmtPct, fmtUsd, shortAddr } from "@/lib/format";
-import { Alert, Bell, Chevron, Reset, Swap } from "@/components/ui/icons";
+import { Alert, Bell, Chevron, Reset, Spinner, Swap } from "@/components/ui/icons";
 import { AccessBadge, WalletDot, walletName } from "@/components/watchlist/WalletChip";
 import { ConnectToAct } from "@/components/wallet/WalletPrompts";
 
@@ -14,19 +14,26 @@ interface Props {
   summary: WalletSummary;
   children?: React.ReactNode;
   defaultOpen?: boolean;
-  /** watch-only: connect the owner wallet. */
+  /** watch-only: connect the owner wallet (a simple button). */
   onConnect?: () => void;
-  /** verified but not active: ask the extension to switch to it. */
+  /** watch-only: a ready-made connect control instead of `onConnect` (e.g. the wallet menu). */
+  connectSlot?: React.ReactNode;
+  /** Shown at the top of the open block (e.g. the "switch to this account" prompt). */
+  notice?: React.ReactNode;
+  /** Shown under the positions (e.g. this wallet's alert settings). */
+  footer?: React.ReactNode;
+  /** mine but not active: ask the extension to switch to it. */
   onSwitch?: () => void;
   /** Open the alert control scoped to this wallet. */
   onAlert?: () => void;
   onRetry?: () => void;
 }
 
-export default function WalletGroup({ wallet, summary: s, children, defaultOpen = true, onConnect, onSwitch, onAlert, onRetry }: Props) {
+export default function WalletGroup({ wallet, summary: s, children, defaultOpen = true, onConnect, connectSlot, notice, footer, onSwitch, onAlert, onRetry }: Props) {
   const [open, setOpen] = useState(defaultOpen);
   const level = s.closest === null || s.closest === undefined ? undefined : s.closest <= 0 ? "liquidated" : s.closest < 0.05 ? "danger" : s.closest < 0.1 ? "watch" : "safe";
-  const busy = s.load === "loading" || s.load === "queued";
+  // Skeleton only while nothing at all arrived: once one venue answered its rows show (the other is "pending").
+  const busy = (s.load === "loading" || s.load === "queued") && s.positions === undefined;
   return (
     <section className="card overflow-hidden" aria-label={`Wallet ${walletName(wallet)}`} data-load={s.load}>
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-3 sm:px-4">
@@ -66,13 +73,24 @@ export default function WalletGroup({ wallet, summary: s, children, defaultOpen 
         </dl>
 
         <div className="ml-auto flex items-center gap-1.5">
-          {s.load === "stale" && s.updatedAt && (
-            <span className="badge" data-level="watch" title={s.error}>
-              <Alert size={12} /> {fmtAge(Date.now() - s.updatedAt)} old
+          {s.pending && (
+            <span className="badge" data-level="unknown" role="status">
+              <Spinner size={11} /> {s.pending} loading
             </span>
           )}
-          {wallet.access === "watch" && onConnect && <ConnectToAct onConnect={onConnect} small />}
-          {wallet.access === "verified" && onSwitch && (
+          {s.load === "stale" && (
+            <span className="badge" data-level="watch" title={s.error}>
+              <Alert size={12} /> {s.error?.startsWith("Phoenix") && !s.error.includes("Jupiter") ? "Phoenix failed" : s.error?.startsWith("Jupiter") && !s.error.includes("Phoenix") ? "Jupiter failed" : "partly failed"}
+              {s.updatedAt ? ` · ${fmtAge(Date.now() - s.updatedAt)} old` : ""}
+            </span>
+          )}
+          {s.load === "stale" && onRetry && (
+            <button className="btn btn-sm btn-ghost btn-icon !w-[30px]" onClick={onRetry} aria-label="Retry this wallet" title={s.error}>
+              <Reset size={13} />
+            </button>
+          )}
+          {wallet.access === "watch" && (connectSlot ?? (onConnect && <ConnectToAct onConnect={onConnect} small />))}
+          {wallet.access === "mine" && onSwitch && (
             <button className="btn btn-sm" onClick={onSwitch} title={`Ask ${wallet.via ?? "the wallet"} to switch to this account`}>
               <Swap size={13} /> Switch to sign
             </button>
@@ -86,7 +104,8 @@ export default function WalletGroup({ wallet, summary: s, children, defaultOpen 
       </header>
 
       {open && (
-        <div className="border-t border-line bg-bg/40 p-2 sm:p-3">
+        <div className="flex flex-col gap-2 border-t border-line bg-bg/40 p-2 sm:p-3">
+          {notice}
           {busy ? (
             <div className="flex flex-col gap-2" role="status">
               <span className="sr-only">Loading {walletName(wallet)}…</span>
@@ -105,10 +124,11 @@ export default function WalletGroup({ wallet, summary: s, children, defaultOpen 
               )}
             </div>
           ) : !s.positions ? (
-            <p className="px-2 py-3 text-sm text-muted">No open Jupiter Perps or Phoenix positions.</p>
+            <p className="px-2 py-3 text-sm text-muted">No open Jupiter Perps or Phoenix positions{s.pending ? ` on the venues read so far (${s.pending} still loading)` : ""}.</p>
           ) : (
             children
           )}
+          {footer}
         </div>
       )}
     </section>

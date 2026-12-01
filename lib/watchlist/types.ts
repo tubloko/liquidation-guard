@@ -1,11 +1,13 @@
 // Multi-wallet view model shared by the watchlist UI and the cockpit. Pure types: no I/O.
 /**
  * What the user can do with a wallet right now:
- *  - active:   the account currently exposed by a connected extension. Can sign now.
- *  - verified: proven once with a free signMessage and remembered as "yours"; the extension must switch to it to sign.
- *  - watch:    a pasted address. Read-only until its owner connects.
+ *  - active: the account currently exposed by the connected extension. Can sign now.
+ *  - mine:   an account this browser has seen connected through the wallet adapter at least once (remembered in
+ *            localStorage, lib/watchlist/access.ts). No signMessage: the proof is the connection itself. The
+ *            extension must switch to it before anything can be signed.
+ *  - watch:  a pasted address. Read-only until its owner connects.
  */
-export type WalletAccess = "active" | "verified" | "watch";
+export type WalletAccess = "active" | "mine" | "watch";
 
 /** Per-wallet fetch state (each wallet loads and fails independently; rows appear as they arrive). */
 export type WalletLoad = "queued" | "loading" | "ready" | "stale" | "error";
@@ -27,7 +29,7 @@ export interface WalletTag {
   label?: string;
   color: string;
   access: WalletAccess;
-  /** Extension that holds the wallet when access is active/verified, e.g. "Phantom". */
+  /** Extension that holds the wallet when access is active/mine, e.g. "Phantom". */
   via?: string;
 }
 
@@ -41,4 +43,6 @@ export interface WalletSummary {
   closest?: number | null;
   burnPerHourUsd?: number | null;
   updatedAt?: number;
+  /** Venue still loading while the other one already answered (rows are shown), e.g. "Phoenix". */
+  pending?: string;
 }

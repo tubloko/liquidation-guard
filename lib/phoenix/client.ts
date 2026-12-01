@@ -58,15 +58,16 @@ export class PhoenixHttpError extends Error {
 }
 
 // The API answers 429 with `retry-after: 2` after a burst of ~20 requests per IP (measured 2026-12-01);
-// sequential ~1-2 req/s is fine. Retry 429 up to 3 times honouring retry-after.
-async function getJson<T>(path: string, init?: RequestInit, base = PHOENIX_API): Promise<T> {
+// sequential ~1-2 req/s is fine. Retry 429 up to `retries` (default 3) times honouring retry-after; the multi-wallet
+// queue (lib/multi/queue.ts) passes 0 and does the backoff itself, globally.
+async function getJson<T>(path: string, init?: RequestInit, base = PHOENIX_API, retries = 3): Promise<T> {
   const url = `${base}${path}`;
   for (let attempt = 0; ; attempt++) {
     const r = await fetch(url, init);
     if (r.ok) return (await r.json()) as T;
     const ra = r.headers.get("retry-after");
     const retryAfterS = ra ? Number(ra) : null;
-    if (r.status !== 429 || attempt >= 3) throw new PhoenixHttpError(r.status, retryAfterS, url);
+    if (r.status !== 429 || attempt >= retries) throw new PhoenixHttpError(r.status, retryAfterS, url);
     await new Promise((res) => setTimeout(res, 1000 * (retryAfterS ?? 2) + Math.random() * 500));
   }
 }
@@ -81,9 +82,9 @@ export async function fetchUpnlFactors(): Promise<Record<string, number>> {
 
 export async function fetchPhoenixAccount(
   authority: string,
-  opts: { upnlFactors?: Record<string, number>; signal?: AbortSignal } = {},
+  opts: { upnlFactors?: Record<string, number>; signal?: AbortSignal; retries?: number } = {},
 ): Promise<PhoenixAccount> {
-  const raw = await getJson<any>(`/v1/trader/state/${encodeURIComponent(authority)}`, { signal: opts.signal, cache: "no-store" });
+  const raw = await getJson<any>(`/v1/trader/state/${encodeURIComponent(authority)}`, { signal: opts.signal, cache: "no-store" }, PHOENIX_API, opts.retries);
   return parseTraderState(raw, authority, opts.upnlFactors);
 }
 
@@ -194,9 +195,9 @@ export interface FundingHourlyEvent {
 }
 
 /** Hourly funding the wallet actually paid/received (keyless). Newest first. */
-export async function fetchFundingHourly(authority: string, signal?: AbortSignal): Promise<FundingHourlyEvent[]> {
+export async function fetchFundingHourly(authority: string, signal?: AbortSignal, retries?: number): Promise<FundingHourlyEvent[]> {
   try {
-    const j = await getJson<{ events?: FundingHourlyEvent[] }>(`/v1/users/${encodeURIComponent(authority)}/funding-hourly`, { signal, cache: "no-store" });
+    const j = await getJson<{ events?: FundingHourlyEvent[] }>(`/v1/users/${encodeURIComponent(authority)}/funding-hourly`, { signal, cache: "no-store" }, PHOENIX_API, retries);
     return j.events ?? [];
   } catch (e) {
     if (e instanceof PhoenixHttpError && e.status === 404) return []; // "User not found": no Phoenix history

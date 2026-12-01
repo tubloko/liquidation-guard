@@ -1,7 +1,7 @@
 "use client";
 // SAMPLE DATA ONLY. Shows how the multi-wallet pieces compose, so the implementer can wire real data into the same
 // props: WatchlistPanel (filter mode) -> totals -> WhatIfPanel with `tags` -> one WalletGroup per wallet with its
-// PositionsTable -> prompts (verify / switch) -> RPC settings. Served only with DESIGN_PREVIEW=1.
+// PositionsTable -> switch prompts -> RPC settings. The real wiring is components/cockpit/Cockpit.tsx. Served only with DESIGN_PREVIEW=1.
 import { useMemo, useState } from "react";
 import type { UnifiedPosition } from "@/lib/risk-core/types";
 import { riskState } from "@/lib/risk-core/types";
@@ -15,7 +15,7 @@ import WalletGroup from "@/components/cockpit/WalletGroup";
 import WatchlistPanel from "@/components/watchlist/WatchlistPanel";
 import WhatIfPanel from "@/components/whatif/WhatIfPanel";
 import InTabAlerts from "@/components/alerts/InTabAlerts";
-import { Connections, SwitchPrompt, VerifyPrompt } from "@/components/wallet/WalletPrompts";
+import { Connections, SwitchPrompt } from "@/components/wallet/WalletPrompts";
 import { RpcSettingsButton } from "@/components/settings/RpcSettings";
 import { RiskBadge, riskLevel } from "@/components/ui/risk";
 import { Alert, Flame } from "@/components/ui/icons";
@@ -26,7 +26,7 @@ const MARK = 73.2;
 
 const NAMED: { label?: string; group?: string; access: WalletAccess; via?: string }[] = [
   { label: "Main", group: "Mine", access: "active", via: "Phantom" },
-  { label: "Hedge", group: "Mine", access: "verified", via: "Phantom" },
+  { label: "Hedge", group: "Mine", access: "mine", via: "Phantom" },
   { label: "Solflare vault", group: "Mine", access: "active", via: "Solflare" },
   { label: "Whale #1", group: "Watching", access: "watch" },
   { group: "Watching", access: "watch" },
@@ -116,10 +116,10 @@ export default function MultiWalletPreview() {
 
       <Connections
         connections={[
-          { name: "Phantom", address: wallets[0].address, label: "Main", color: wallets[0].color, verified: true },
-          { name: "Solflare", address: wallets[2].address, label: "Solflare vault", color: wallets[2].color, verified: true },
+          { name: "Phantom", address: wallets[0].address, label: "Main", color: wallets[0].color, mine: true },
         ]}
-        onConnectAnother={() => {}}
+        others={[{ name: "Solflare" }]}
+        onUse={() => {}}
         onDisconnect={() => {}}
       />
 
@@ -174,13 +174,16 @@ export default function MultiWalletPreview() {
 
       <section className="grid gap-3 lg:grid-cols-2" aria-label="Wallet prompts">
         <div className="flex flex-col gap-2">
-          <p className="eyebrow">Acting on a verified wallet that is not active</p>
+          <p className="eyebrow">Acting on a wallet of yours that is not active</p>
           <SwitchPrompt wallet={tagOf(wallets[1], 1)} state="wrong-account" currentAddress={wallets[0].address} onCancel={() => {}} />
           <SwitchPrompt wallet={tagOf(wallets[1], 1)} state="switched" />
         </div>
         <div className="flex flex-col gap-2">
-          <p className="eyebrow">First connection of a wallet</p>
-          <VerifyPrompt wallet={{ ...tagOf(wallets[3], 3), via: "Backpack" }} onVerify={() => {}} onSkip={() => {}} />
+          <p className="eyebrow">Mine = connected here before</p>
+          <p className="tile p-4 text-sm text-muted">
+            Every account your wallet extension exposes to this site is remembered in this browser as yours. No message signing: the connection is
+            the proof, and signing is only ever offered for the account the extension is on right now.
+          </p>
         </div>
       </section>
 

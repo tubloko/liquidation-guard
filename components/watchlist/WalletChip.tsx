@@ -1,4 +1,4 @@
-// Wallet identity chip (colour dot + label or short address) and the access badge (Active / Verified / Watch-only).
+// Wallet identity chip (colour dot + label or short address) and the access badge (Active / Mine / Watch-only).
 import type { WalletAccess, WalletTag } from "@/lib/watchlist/types";
 import { shortAddr } from "@/lib/format";
 import { CheckCircle, Eye, Shield } from "@/components/ui/icons";
@@ -23,7 +23,7 @@ export function WalletChip({ wallet, className = "" }: { wallet: Pick<WalletTag,
 
 const ACCESS: Record<WalletAccess, { label: string; hint: string; level: string; Icon: typeof Eye }> = {
   active: { label: "Active", hint: "Connected now: can sign", level: "safe", Icon: CheckCircle },
-  verified: { label: "Verified", hint: "Yours: switch to it in the wallet to sign", level: "watch", Icon: Shield },
+  mine: { label: "Mine", hint: "Connected before in this browser: switch to it in the wallet to sign", level: "watch", Icon: Shield },
   watch: { label: "Watch-only", hint: "Read-only until its owner connects", level: "unknown", Icon: Eye },
 };
 
