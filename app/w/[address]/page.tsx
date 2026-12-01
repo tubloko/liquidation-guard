@@ -1,24 +1,34 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import Cockpit from "@/components/cockpit/Cockpit";
 import AddressInput from "@/components/wallet/AddressInput";
 import { isValidAddress } from "@/lib/jupiter/pdas";
 import { shortAddr } from "@/lib/format";
+import { XOctagon } from "@/components/ui/icons";
 
 export async function generateMetadata({ params }: { params: Promise<{ address: string }> }): Promise<Metadata> {
   const { address } = await params;
-  return { title: `${shortAddr(address)} — Liquidation Guard` };
+  return {
+    title: isValidAddress(address) ? `Wallet ${shortAddr(address)}` : "Not a valid address",
+    description: "Jupiter Perps and Phoenix positions of this wallet: exact liquidation prices, distance, carry per hour and a what-if price slider.",
+  };
 }
 
 export default async function WalletPage({ params }: { params: Promise<{ address: string }> }) {
   const { address } = await params;
   if (!isValidAddress(address)) {
     return (
-      <div className="flex flex-col gap-3">
-        <h1 className="text-xl font-semibold">Not a valid Solana address</h1>
-        <p className="num break-all text-sm text-[var(--muted)]">{address}</p>
-        <div className="max-w-2xl">
-          <AddressInput />
-        </div>
+      <div className="mx-auto flex max-w-xl flex-col gap-4 py-10">
+        <span className="badge self-start" data-level="danger">
+          <XOctagon size={13} /> Invalid address
+        </span>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Not a valid Solana address</h1>
+        <p className="num break-all rounded-lg bg-surface-2 p-3 text-sm text-muted">{address}</p>
+        <p className="text-sm text-muted">A wallet address is 32–44 characters of letters and digits. Paste it again:</p>
+        <AddressInput />
+        <Link href="/" className="btn btn-ghost self-start">
+          Back to the start
+        </Link>
       </div>
     );
   }

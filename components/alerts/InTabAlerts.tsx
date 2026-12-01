@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { clampThreshold, detectCrossings, type AlertEvent, type Watched } from "@/lib/alerts/crossing";
 import { fmtPct } from "@/lib/format";
+import { Alert, Bell, CheckCircle, Close } from "@/components/ui/icons";
 
 interface Saved { on: boolean; pct: number }
 const key = (a: string) => `lg:alerts:${a}`;
@@ -20,7 +21,11 @@ function save(a: string, s: Saved) {
   } catch {}
 }
 
-export default function InTabAlerts({ address, items }: { address: string; items: Watched[] }) {
+/**
+ * `address` is the storage key of the setting (a wallet, or e.g. "all" for every watched wallet); `scope` is the
+ * wording of what is watched ("any position" by default, "any position in any watched wallet" in the combined cockpit).
+ */
+export default function InTabAlerts({ address, items, scope = "any position" }: { address: string; items: Watched[]; scope?: string }) {
   const [cfg, setCfg] = useState<Saved>({ on: false, pct: 10 });
   const [loaded, setLoaded] = useState(false);
   const [perm, setPerm] = useState<NotificationPermission | "unsupported">("default");
@@ -73,33 +78,44 @@ export default function InTabAlerts({ address, items }: { address: string; items
   };
 
   return (
-    <section aria-label="Alerts" className="flex flex-col gap-2 rounded border border-[var(--border)] p-3 text-sm">
+    <section aria-label="Alerts" className="card flex flex-col gap-3 p-4 text-sm">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 text-[15px] font-semibold tracking-tight">
+          <Bell size={16} className="text-accent" /> Alert in this tab
+        </h2>
+        <span className="badge" data-level={cfg.on ? "safe" : "unknown"}>
+          <span className="live-dot" data-live={cfg.on} /> {cfg.on ? "On" : "Off"}
+        </span>
+      </div>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium">Alert me when any position is closer than</span>
+        <span>Warn me when {scope} is closer than</span>
         <label className="sr-only" htmlFor="alert-pct">Alert threshold in percent</label>
-        <input
-          id="alert-pct"
-          type="number"
-          min={0.5}
-          max={50}
-          step={0.5}
-          className="num w-20 rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1"
-          value={cfg.pct}
-          onChange={(e) => setCfg((c) => ({ ...c, pct: clampThreshold(Number(e.target.value)) }))}
-        />
-        <span>% to liquidation</span>
+        <span className="relative">
+          <input
+            id="alert-pct"
+            type="number"
+            inputMode="decimal"
+            min={0.5}
+            max={50}
+            step={0.5}
+            className="field num !min-h-9 w-[5.2rem] pr-7 text-sm"
+            value={cfg.pct}
+            onChange={(e) => setCfg((c) => ({ ...c, pct: clampThreshold(Number(e.target.value)) }))}
+          />
+          <span className="num pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted">%</span>
+        </span>
+        <span>to liquidation</span>
         {cfg.on ? (
-          <button className="rounded border border-[var(--border)] px-2 py-1 hover:bg-[var(--surface)]" onClick={() => setCfg((c) => ({ ...c, on: false }))}>
+          <button className="btn ml-auto" onClick={() => setCfg((c) => ({ ...c, on: false }))}>
             Turn off
           </button>
         ) : (
-          <button className="rounded bg-[var(--accent)] px-2 py-1 font-medium text-white" onClick={enable}>
+          <button className="btn btn-primary ml-auto" onClick={enable}>
             Turn on
           </button>
         )}
       </div>
-      <p className="text-xs text-[var(--muted)]">
-        {cfg.on ? "On. " : "Off. "}
+      <p className="text-xs leading-relaxed text-faint">
         Checked on every refresh (20 s) while this tab is open; closing the tab stops it.{" "}
         {perm === "granted"
           ? "Browser notifications allowed."
@@ -110,16 +126,25 @@ export default function InTabAlerts({ address, items }: { address: string; items
               : "You will be asked to allow browser notifications."}
       </p>
       {banners.length > 0 && (
-        <ul aria-live="assertive" className="flex flex-col gap-1">
+        <ul aria-live="assertive" className="flex flex-col gap-1.5">
           {banners.map((b) => (
-            <li key={`${b.id}:${b.at}`} data-state={b.kind === "below" ? "risk" : "safe"} className="flex items-start justify-between gap-2 rounded border border-[var(--border)] p-2">
-              <span>
-                <span className="state-text font-semibold">{b.kind === "below" ? "Liquidation risk" : "Recovered"}</span> · {b.label} ·{" "}
-                {b.distance === null ? "at/past liquidation" : `${fmtPct(b.distance)} to liquidation`}{" "}
-                <span className="text-xs text-[var(--muted)]">{new Date(b.at).toLocaleTimeString()}</span>
+            <li
+              key={`${b.id}:${b.at}`}
+              data-state={b.kind === "below" ? "risk" : "safe"}
+              data-level={b.kind === "below" ? "danger" : "safe"}
+              className="rise flex items-start justify-between gap-2 rounded-lg border p-2.5"
+              style={{ borderColor: "color-mix(in srgb, var(--lvl) 40%, transparent)", background: "color-mix(in srgb, var(--lvl) 8%, transparent)" }}
+            >
+              <span className="flex items-start gap-2">
+                <span className="lvl-text mt-0.5">{b.kind === "below" ? <Alert size={15} /> : <CheckCircle size={15} />}</span>
+                <span>
+                  <span className="lvl-text font-semibold">{b.kind === "below" ? "Liquidation risk" : "Recovered"}</span> · {b.label} ·{" "}
+                  <span className="num">{b.distance === null ? "at/past liquidation" : `${fmtPct(b.distance)} to liquidation`}</span>{" "}
+                  <span className="num text-xs text-faint">{new Date(b.at).toLocaleTimeString()}</span>
+                </span>
               </span>
-              <button aria-label="Dismiss" className="px-1" onClick={() => setBanners((x) => x.filter((y) => y !== b))}>
-                ×
+              <button aria-label="Dismiss" className="btn btn-ghost btn-icon !min-h-7 !w-7 shrink-0" onClick={() => setBanners((x) => x.filter((y) => y !== b))}>
+                <Close size={13} />
               </button>
             </li>
           ))}

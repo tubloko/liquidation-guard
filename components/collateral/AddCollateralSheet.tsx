@@ -12,6 +12,12 @@ import { PERPS_PROGRAM_ID } from "@/lib/tx/constants";
 import { SUPPORTED_COLLATERAL, formatUnits, parseAmount, prepareAddCollateral, previewAdd, track, type Prepared, type TrackEvent } from "@/lib/tx/flow";
 import { fmtPct, fmtPrice, fmtUsd, shortAddr } from "@/lib/format";
 import ConnectButton from "../wallet/ConnectButton";
+import type { WalletTag } from "@/lib/watchlist/types";
+import { useTween } from "@/components/ui/hooks";
+import { DistanceBar, riskLevel, SidePill } from "@/components/ui/risk";
+import { riskState } from "@/lib/risk-core/types";
+import { Alert, ArrowRight, Check, CheckCircle, Close, External, Eye, Lock, Shield, Spinner, XOctagon } from "@/components/ui/icons";
+import { SwitchPrompt } from "../wallet/WalletPrompts";
 
 const MAX_AGE_MS = 45_000;
 const explorer = (kind: "tx" | "account", v: string) => `https://solscan.io/${kind}/${v}`;
@@ -26,11 +32,17 @@ interface Props {
   collateralPrice: number;
   onClose: () => void;
   onDone: () => void;
+  /**
+   * Multi-wallet seam: the owner as a known wallet. When its access is "verified" (yours, but the extension is on
+   * another account) the sheet shows "Switch to <label> in <extension>" and the sign button appears by itself once
+   * the extension reports the owner account; the amount and the simulation are kept.
+   */
+  ownerTag?: WalletTag;
 }
 
 type Phase = { k: "edit" } | { k: "preparing" } | { k: "ready"; p: Prepared } | { k: "error"; msg: string } | { k: "signing"; p: Prepared } | { k: "sent"; sig: string; p: Prepared; ev: TrackEvent };
 
-export default function AddCollateralSheet({ owner, position, custody, collateralCustody, mark, collateralPrice, onClose, onDone }: Props) {
+export default function AddCollateralSheet({ owner, position, custody, collateralCustody, mark, collateralPrice, onClose, onDone, ownerTag }: Props) {
   const { publicKey, connected, sendTransaction } = useWallet();
   const { connection } = useConnection();
   const col = SUPPORTED_COLLATERAL[collateralCustody.mint];
@@ -48,6 +60,13 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose, phase.k]);
   useEffect(() => () => ctrl.current?.abort(), []);
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, []);
   useEffect(() => {
     if (phase.k !== "ready") return;
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -101,228 +120,369 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
     }
   };
 
+  // Bring the result into view when the simulation finishes (the sheet is taller than a phone screen).
+  const reviewRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (phase.k === "ready" || phase.k === "error") reviewRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [phase.k]);
+
   const title = `${position.market} ${position.side === "long" ? "Long" : "Short"}`;
   const stale = phase.k === "ready" && now - phase.p.preparedAt > MAX_AGE_MS;
+  const busy = phase.k === "preparing" || phase.k === "signing" || phase.k === "sent";
+  const simFailed = phase.k === "ready" && !phase.p.sim.ok;
+  // Stepper: 1 amount -> 2 simulate -> 3 review -> 4 sign.
+  const step = phase.k === "edit" || phase.k === "error" ? 1 : phase.k === "preparing" ? 2 : phase.k === "ready" ? 3 : 4;
+  const done = phase.k === "sent" && phase.ev.stage === "filled";
+  const distNow = preview?.distBefore ?? (mark > 0 ? (position.side === "long" ? (mark - position.liquidationPrice) / mark : (position.liquidationPrice - mark) / mark) : null);
 
   return (
-    <div className="fixed inset-0 z-20 flex items-end justify-center bg-black/40 sm:items-center" onClick={(e) => e.target === e.currentTarget && phase.k !== "signing" && onClose()}>
-      <div role="dialog" aria-modal="true" aria-labelledby="ac-title" className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t border border-[var(--border)] bg-[var(--bg)] p-4 shadow-xl sm:rounded">
-        <div className="flex items-start justify-between gap-2">
-          <h2 id="ac-title" className="text-lg font-semibold">
-            Add collateral · Jupiter {title}
-          </h2>
-          <button className="rounded px-2 text-xl leading-none hover:bg-[var(--surface)]" onClick={onClose} aria-label="Close" disabled={phase.k === "signing"}>
-            ×
+    <div className="fade-in fixed inset-0 z-40 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4" onClick={(e) => e.target === e.currentTarget && phase.k !== "signing" && onClose()}>
+      <div role="dialog" aria-modal="true" aria-labelledby="ac-title" className="card sheet-in flex max-h-[94dvh] w-full max-w-xl flex-col overflow-hidden rounded-b-none sm:max-h-[90vh] sm:rounded-b-[var(--radius)]">
+        <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-line-strong sm:hidden" aria-hidden />
+        <div className="flex items-start justify-between gap-3 px-4 pt-3 sm:px-5 sm:pt-5">
+          <div className="min-w-0">
+            <p className="eyebrow">Jupiter Perps · the only transaction this app can build</p>
+            <h2 id="ac-title" className="mt-1 flex flex-wrap items-center gap-2 text-lg font-semibold tracking-tight">
+              Add collateral · Jupiter {title}
+              <SidePill side={position.side} />
+            </h2>
+          </div>
+          <button className="btn btn-ghost btn-icon shrink-0" onClick={onClose} aria-label="Close" disabled={phase.k === "signing"}>
+            <Close size={18} />
           </button>
         </div>
-        <p className="mt-1 text-xs text-[var(--muted)]">
-          Deposits {col?.symbol ?? "?"} into this existing position (size unchanged). One Jupiter Perps instruction; Jupiter&apos;s keeper executes it
-          seconds later. <b>Not yet proven on mainnet by our build</b>: the code matches real mainnet transactions byte for byte and passes simulation,
-          but no transaction from this app has landed yet.
-        </p>
 
-        {!col && <p className="mt-3 text-sm text-[var(--liquidated)]">This position&apos;s collateral token is not supported (SOL, USDC, USDT only).</p>}
-        {!position.core && <p className="mt-3 text-sm text-[var(--liquidated)]">Exact on-chain data unavailable (API fallback): cannot build safely.</p>}
+        <ol className="mt-3 grid grid-cols-4 gap-1 px-4 sm:px-5" aria-label="Steps">
+          {(["Amount", "Simulate", "Review", "Sign"] as const).map((name, i) => {
+            const n = i + 1;
+            const failed = n === 2 && simFailed;
+            const complete = !failed && (n < step || (n === 4 && done));
+            const current = n === step && !complete;
+            return (
+              <li key={name} aria-current={current ? "step" : undefined} className="flex flex-col gap-1.5">
+                <span className={`h-1 rounded-full transition-colors ${failed ? "bg-danger" : complete ? "bg-safe" : current ? "bg-accent" : "bg-surface-2"}`} />
+                <span className={`flex items-center gap-1.5 text-[11px] font-medium ${failed ? "text-danger" : current ? "text-ink" : complete ? "text-muted" : "text-faint"}`}>
+                  <span className={`num grid h-4 w-4 place-items-center rounded-full text-[10px] ${failed ? "bg-danger text-bg" : complete ? "bg-safe text-bg" : current ? "bg-accent text-accent-ink" : "bg-surface-2"}`}>
+                    {failed ? "!" : complete ? <Check size={10} strokeWidth={3} /> : n}
+                  </span>
+                  {name}
+                  {current && n === 2 && <Spinner size={11} />}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
 
-        {col && position.core && (
-          <>
-            <div className="mt-4 flex flex-col gap-1">
-              <label htmlFor="ac-amount" className="text-sm font-medium">
-                Amount ({col.symbol})
-              </label>
-              <div className="flex gap-2">
-                <input
-                  id="ac-amount"
-                  ref={input}
-                  inputMode="decimal"
-                  autoComplete="off"
-                  className="num min-w-0 flex-1 rounded border border-[var(--border)] bg-[var(--bg)] px-3 py-2"
-                  placeholder={col.symbol === "SOL" ? "0.1" : "10"}
-                  value={text}
-                  onChange={(e) => {
-                    setText(e.target.value);
-                    if (phase.k !== "edit" && phase.k !== "preparing") setPhase({ k: "edit" });
-                  }}
-                  aria-invalid={text !== "" && amount === null}
-                  disabled={phase.k === "signing" || phase.k === "sent"}
-                />
-                <button
-                  className="rounded bg-[var(--accent)] px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
-                  onClick={prepare}
-                  disabled={!amount || amount <= 0n || phase.k === "preparing" || phase.k === "signing" || phase.k === "sent"}
-                >
-                  {phase.k === "preparing" ? "Checking…" : "Check & simulate"}
-                </button>
-              </div>
-              {text !== "" && amount === null && <p className="text-xs text-[var(--liquidated)]">Enter a number with at most {col.decimals} decimals.</p>}
-            </div>
-
-            <dl className="num mt-4 grid grid-cols-[auto_1fr_1fr] gap-x-3 gap-y-1 text-sm" aria-label="Preview">
-              <dt />
-              <dd className="text-right text-xs text-[var(--muted)]">now</dd>
-              <dd className="text-right text-xs text-[var(--muted)]">after (≈)</dd>
-              <dt className="text-[var(--muted)]">Liquidation price</dt>
-              <dd className="text-right">{fmtPrice(position.liquidationPrice)}</dd>
-              <dd className="text-right font-semibold">{preview ? fmtPrice(preview.liqAfter) : "—"}</dd>
-              <dt className="text-[var(--muted)]">Distance</dt>
-              <dd className="text-right">{preview ? fmtPct(preview.distBefore) : "—"}</dd>
-              <dd className="text-right font-semibold">{preview ? fmtPct(preview.distAfter) : "—"}</dd>
-              <dt className="text-[var(--muted)]">Collateral</dt>
-              <dd className="text-right">{fmtUsd(position.collateralUsd)}</dd>
-              <dd className="text-right">{preview ? fmtUsd(preview.collateralAfterUsd) : "—"}</dd>
-              <dt className="text-[var(--muted)]">Leverage</dt>
-              <dd className="text-right">{(position.sizeUsd / position.collateralUsd).toFixed(2)}×</dd>
-              <dd className="text-right">{preview ? `${preview.leverageAfter.toFixed(2)}×` : "—"}</dd>
-            </dl>
-            <p className="mt-1 text-xs text-[var(--muted)]">
-              ≈: the keeper credits {col.symbol} at the oracle price when it executes{col.symbol === "SOL" ? ` (preview uses ${fmtPrice(collateralPrice)})` : " (≈ $1)"}.
-            </p>
-          </>
-        )}
-
-        {phase.k === "error" && (
-          <p role="alert" className="mt-3 rounded border border-[var(--liquidated)] p-2 text-sm text-[var(--liquidated)]">
-            {phase.msg}
+        <div className="flex-1 overflow-y-auto px-4 pb-4 pt-4 sm:px-5 sm:pb-5">
+          <p className="text-[13px] leading-relaxed text-muted">
+            Deposits {col?.symbol ?? "?"} into this existing position (size unchanged). One Jupiter Perps instruction; Jupiter&apos;s keeper executes it
+            seconds later.
           </p>
-        )}
+          <p className="mt-2 flex items-start gap-2 rounded-lg bg-surface-2 p-2.5 text-xs leading-relaxed text-muted">
+            <Alert size={14} className="mt-0.5 shrink-0 text-watch" />
+            <span>
+              <b className="text-ink">Not yet proven on mainnet by our build</b>: the code matches real mainnet transactions byte for byte and passes
+              simulation, but no transaction from this app has landed yet.
+            </span>
+          </p>
 
-        {(phase.k === "ready" || phase.k === "signing" || phase.k === "sent") && <Review p={phase.p} position={position} symbol={col!.symbol} decimals={col!.decimals} />}
+          {!col && (
+            <p className="mt-3 flex items-center gap-2 text-sm text-danger">
+              <XOctagon size={15} /> This position&apos;s collateral token is not supported (SOL, USDC, USDT only).
+            </p>
+          )}
+          {!position.core && (
+            <p className="mt-3 flex items-center gap-2 text-sm text-danger">
+              <XOctagon size={15} /> Exact on-chain data unavailable (API fallback): cannot build safely.
+            </p>
+          )}
 
-        {phase.k === "ready" && (
-          <div className="mt-4 flex flex-col gap-2">
-            {!phase.p.sim.ok ? (
-              <p className="text-sm text-[var(--liquidated)]">Simulation failed, so signing is not offered: {phase.p.sim.error}</p>
+          {col && position.core && (
+            <>
+              <div className="mt-4 flex flex-col gap-1.5">
+                <label htmlFor="ac-amount" className="text-sm font-medium">
+                  Amount ({col.symbol})
+                </label>
+                <div className="flex gap-2">
+                  <div className="relative min-w-0 flex-1">
+                    <input
+                      id="ac-amount"
+                      ref={input}
+                      inputMode="decimal"
+                      autoComplete="off"
+                      className="field num pr-24 text-lg"
+                      placeholder={col.symbol === "SOL" ? "0.1" : "10"}
+                      value={text}
+                      onChange={(e) => {
+                        setText(e.target.value);
+                        if (phase.k !== "edit" && phase.k !== "preparing") setPhase({ k: "edit" });
+                      }}
+                      aria-invalid={text !== "" && amount === null}
+                      disabled={phase.k === "signing" || phase.k === "sent"}
+                    />
+                    <span className="num pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted">
+                      {preview ? `≈ ${fmtUsd(preview.addedUsd)}` : col.symbol}
+                    </span>
+                  </div>
+                  <button className="btn btn-primary btn-lg shrink-0" onClick={prepare} disabled={!amount || amount <= 0n || busy}>
+                    {phase.k === "preparing" ? (
+                      <>
+                        <Spinner size={15} /> Checking…
+                      </>
+                    ) : (
+                      "Check & simulate"
+                    )}
+                  </button>
+                </div>
+                {text !== "" && amount === null && <p className="text-xs text-danger">Enter a number with at most {col.decimals} decimals.</p>}
+              </div>
+
+              <section aria-label="Preview" className="tile mt-4 p-3.5">
+                <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+                  <Side title="Now" liq={position.liquidationPrice} dist={distNow} />
+                  <ArrowRight size={18} className={preview ? "text-accent" : "text-faint"} />
+                  <Side title="After (≈)" liq={preview?.liqAfter ?? null} dist={preview?.distAfter ?? null} strong />
+                </div>
+                <dl className="num mt-3 grid grid-cols-[1fr_auto_auto] gap-x-4 gap-y-1 border-t border-line pt-3 text-[13px]">
+                  <dt className="font-sans text-muted">Liquidation price</dt>
+                  <dd className="text-right text-muted">{fmtPrice(position.liquidationPrice)}</dd>
+                  <dd className="text-right font-semibold">{preview ? fmtPrice(preview.liqAfter) : "—"}</dd>
+                  <dt className="font-sans text-muted">Distance</dt>
+                  <dd className="text-right text-muted">{preview ? fmtPct(preview.distBefore) : fmtPct(distNow)}</dd>
+                  <dd className="text-right font-semibold">{preview ? fmtPct(preview.distAfter) : "—"}</dd>
+                  <dt className="font-sans text-muted">Collateral</dt>
+                  <dd className="text-right text-muted">{fmtUsd(position.collateralUsd)}</dd>
+                  <dd className="text-right">{preview ? fmtUsd(preview.collateralAfterUsd) : "—"}</dd>
+                  <dt className="font-sans text-muted">Leverage</dt>
+                  <dd className="text-right text-muted">{(position.sizeUsd / position.collateralUsd).toFixed(2)}×</dd>
+                  <dd className="text-right">{preview ? `${preview.leverageAfter.toFixed(2)}×` : "—"}</dd>
+                </dl>
+                <p className="mt-2 text-[11px] leading-relaxed text-faint">
+                  ≈: the keeper credits {col.symbol} at the oracle price when it executes{col.symbol === "SOL" ? ` (preview uses ${fmtPrice(collateralPrice)})` : " (≈ $1)"}.
+                </p>
+              </section>
+            </>
+          )}
+
+          {phase.k === "preparing" && (
+            <ul className="mt-4 flex flex-col gap-1.5 text-[13px] text-muted" role="status">
+              {["Reading the position fresh from chain", "Building the transaction", "Checking every instruction and account (guard)", "Simulating on mainnet"].map((t) => (
+                <li key={t} className="flex items-center gap-2">
+                  <Spinner size={13} /> {t}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div ref={reviewRef} className="scroll-mt-2" />
+          {phase.k === "error" && (
+            <p role="alert" className="mt-4 flex items-start gap-2 rounded-lg border border-danger/50 bg-danger/10 p-3 text-sm text-danger">
+              <Alert size={16} className="mt-0.5 shrink-0" />
+              <span>{phase.msg}</span>
+            </p>
+          )}
+
+          {(phase.k === "ready" || phase.k === "signing" || phase.k === "sent") && (
+            <Review p={phase.p} position={position} symbol={col!.symbol} decimals={col!.decimals} title={title} liqAfter={preview?.liqAfter ?? null} />
+          )}
+          {phase.k === "sent" && <Status sig={phase.sig} ev={phase.ev} p={phase.p} />}
+        </div>
+
+        {(phase.k === "ready" || phase.k === "signing") && (
+          <div className="shrink-0 border-t border-line bg-surface px-4 py-3 sm:px-5">
+            {phase.k === "signing" ? (
+              <p className="flex items-center gap-2 text-sm">
+                <Spinner size={15} /> Waiting for your wallet… check the wallet window (it shows its own simulation too).
+              </p>
+            ) : !phase.p.sim.ok ? (
+              <p className="flex items-start gap-2 text-sm text-danger">
+                <XOctagon size={16} className="mt-0.5 shrink-0" />
+                <span>Simulation failed, so signing is not offered: {phase.p.sim.error}</span>
+              </p>
             ) : stale ? (
-              <button className="rounded border border-[var(--border)] px-3 py-2 text-sm" onClick={prepare}>
+              <button className="btn btn-lg w-full" onClick={prepare}>
                 Prepared {Math.round((now - phase.p.preparedAt) / 1000)} s ago: re-check
               </button>
             ) : isOwner ? (
-              <button className="rounded bg-[var(--accent)] px-3 py-2 font-medium text-white" onClick={() => sign(phase.p)}>
-                Sign in wallet
+              <button className="btn btn-primary btn-lg w-full" onClick={() => sign(phase.p)}>
+                <Lock size={16} /> Sign in wallet
               </button>
+            ) : ownerTag?.access === "verified" ? (
+              <SwitchPrompt wallet={ownerTag} state={connected ? "wrong-account" : "waiting"} currentAddress={publicKey?.toBase58()} />
             ) : (
-              <div className="flex flex-wrap items-center gap-2 text-sm">
-                <span className="text-[var(--muted)]">
+              <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+                <span className="flex items-center gap-2 text-muted">
+                  <Eye size={15} className="shrink-0" />
                   {connected ? "The connected wallet does not own this position." : "Preview only. Connect the owner wallet to sign:"}
                 </span>
-                {!connected && <ConnectButton navigate={false} />}
+                {!connected && <ConnectButton navigate={false} label="Connect this wallet to act" shortLabel="Connect to act" />}
               </div>
             )}
           </div>
         )}
-        {phase.k === "signing" && <p className="mt-3 text-sm">Waiting for your wallet… check the wallet window (it shows its own simulation too).</p>}
-        {phase.k === "sent" && <Status sig={phase.sig} ev={phase.ev} p={phase.p} />}
       </div>
     </div>
   );
 }
 
-function Review({ p, position, symbol, decimals }: { p: Prepared; position: JupiterPosition; symbol: string; decimals: number }) {
+/** One side of the before/after picture: liquidation price + the distance gauge. */
+function Side({ title, liq, dist, strong = false }: { title: string; liq: number | null; dist: number | null; strong?: boolean }) {
+  const d = useTween(dist);
+  const level = dist === null ? "unknown" : riskLevel(riskState(dist), dist);
+  return (
+    <div className="min-w-0" data-level={level}>
+      <div className="text-[11px] uppercase tracking-wider text-faint">{title}</div>
+      <div className={`num truncate text-xl tracking-tight ${strong ? "font-semibold" : "text-muted"}`}>{liq === null ? "—" : fmtPrice(liq)}</div>
+      <div className="mt-1.5 flex items-center gap-2">
+        <DistanceBar distance={d} level={level} className="flex-1" />
+        <span className={`num w-12 text-right text-xs ${strong ? "lvl-text font-semibold" : "text-muted"}`}>{fmtPct(d)}</span>
+      </div>
+    </div>
+  );
+}
+
+function Review({ p, position, symbol, decimals, title, liqAfter }: { p: Prepared; position: JupiterPosition; symbol: string; decimals: number; title: string; liqAfter: number | null }) {
   const g = p.guard;
   const lamports = (v: bigint) => `${formatUnits(v, 9)} SOL`;
+  const amount = `${formatUnits(g.params.collateralTokenDelta, decimals)} ${symbol}`;
   return (
-    <section aria-label="What you sign" className="mt-4 rounded border border-[var(--border)] p-3 text-sm">
-      <h3 className="font-semibold">What you sign</h3>
-      <ul className="mt-1 flex flex-col gap-0.5 text-xs text-[var(--muted)]">
-        <li>✓ Fresh position read · ✓ Instruction allow-list (guard) passed · {p.sim.ok ? "✓ Simulation succeeded" : "✗ Simulation failed"}</li>
-      </ul>
-      <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-        <dt className="text-[var(--muted)]">Program</dt>
-        <dd>
-          Jupiter Perps <span className="num break-all text-xs">{PERPS_PROGRAM_ID}</span>
-        </dd>
-        <dt className="text-[var(--muted)]">Instruction</dt>
-        <dd>createIncreasePositionMarketRequest · size change 0 (collateral only) · no swap</dd>
-        <dt className="text-[var(--muted)]">Position</dt>
-        <dd>
-          <a className="num underline" href={explorer("account", position.pubkey)} target="_blank" rel="noreferrer">
-            {shortAddr(position.pubkey)}
-          </a>{" "}
-          ({position.market} {position.side})
-        </dd>
-        <dt className="text-[var(--muted)]">Amount</dt>
-        <dd className="num font-semibold">
-          {formatUnits(g.params.collateralTokenDelta, decimals)} {symbol}
-        </dd>
-        <dt className="text-[var(--muted)]">Funds go to</dt>
-        <dd>
-          the request escrow{" "}
-          <a className="num underline" href={explorer("account", g.positionRequestAta)} target="_blank" rel="noreferrer">
-            {shortAddr(g.positionRequestAta)}
-          </a>{" "}
-          (owned by request {shortAddr(g.positionRequest)}) until Jupiter&apos;s keeper executes; if it rejects, the keeper returns them.
-        </dd>
-        <dt className="text-[var(--muted)]">Price bound</dt>
-        <dd className="num">
-          {position.side === "long" ? "max" : "min"} {fmtPrice(Number(g.params.priceSlippage) / 1e6)}
-        </dd>
-        <dt className="text-[var(--muted)]">Network fee</dt>
-        <dd className="num">
-          ≤ {lamports(p.sim.feeLamports)} · {p.sim.unitsConsumed?.toLocaleString() ?? "?"} CU used (limit {g.cuLimit.toLocaleString()})
-        </dd>
-        <dt className="text-[var(--muted)]">Rent</dt>
-        <dd>≈ 0.0037 SOL for the request accounts, refunded to you when the keeper closes the request</dd>
-        {g.path === "sol" && (
-          <>
-            <dt className="text-[var(--muted)]">wSOL</dt>
-            <dd>SOL is wrapped in your own wSOL account and that account is closed afterwards (any wSOL you held there comes back as SOL).</dd>
-          </>
-        )}
-      </dl>
-      <details className="mt-2">
-        <summary className="cursor-pointer text-xs text-[var(--muted)]">Raw transaction</summary>
-        <ol className="num mt-1 list-decimal pl-5 text-xs">
-          {g.message.instructions.map((ix, i) => (
-            <li key={i} className="break-all">
-              {g.kinds[i].kind} · {ix.programId}
-              <ul className="pl-3 text-[var(--muted)]">
-                {ix.accounts.map((a, j) => (
-                  <li key={j}>
-                    {a.pubkey}
-                    {a.isSigner ? " (signer)" : ""}
-                    {a.isWritable ? " (writable)" : ""}
-                  </li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ol>
-        <p className="num mt-1 break-all text-xs text-[var(--muted)]">base64: {p.base64}</p>
-        {!p.sim.ok && (
-          <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap text-xs">{p.sim.logs.slice(-12).join("\n")}</pre>
-        )}
-      </details>
+    <section aria-label="What you sign" className="mt-4 overflow-hidden rounded-xl border border-line">
+      <div data-level={p.sim.ok ? "safe" : "danger"} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-3"
+        style={{ background: "color-mix(in srgb, var(--lvl) 10%, transparent)" }}>
+        <span className="lvl-text flex items-center gap-2 text-[15px] font-semibold">
+          {p.sim.ok ? <CheckCircle size={18} /> : <XOctagon size={18} />}
+          {p.sim.ok ? "Simulation succeeded" : "Simulation failed"}
+        </span>
+        <span className="num text-xs text-muted">
+          {p.sim.unitsConsumed?.toLocaleString() ?? "?"} CU · fee ≤ {lamports(p.sim.feeLamports)}
+        </span>
+      </div>
+      <div className="p-3.5 text-sm">
+        <h3 className="flex items-center gap-2 font-semibold">
+          <Shield size={15} className="text-accent" /> What you sign
+        </h3>
+        <p className="mt-1.5 leading-relaxed">
+          You deposit <b className="num">{amount}</b> into your <b>{title}</b> on Jupiter Perps. The position size does not change
+          {liqAfter !== null && (
+            <>
+              ; the liquidation price moves to about <b className="num">{fmtPrice(liqAfter)}</b>
+            </>
+          )}
+          . This transaction cannot do anything else.
+        </p>
+        <ul className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+          <li className="flex items-center gap-1.5">
+            <Check size={13} className="text-safe" strokeWidth={2.5} /> Fresh position read
+          </li>
+          <li className="flex items-center gap-1.5">
+            <Check size={13} className="text-safe" strokeWidth={2.5} /> Instruction allow-list (guard) passed
+          </li>
+          <li className="flex items-center gap-1.5">
+            {p.sim.ok ? <Check size={13} className="text-safe" strokeWidth={2.5} /> : <XOctagon size={13} className="text-danger" />}
+            {p.sim.ok ? "Simulation succeeded" : "Simulation failed"}
+          </li>
+        </ul>
+        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 border-t border-line pt-3 text-[13px]">
+          <dt className="text-muted">Program</dt>
+          <dd className="min-w-0">
+            Jupiter Perps <span className="num block break-all text-[11px] text-faint">{PERPS_PROGRAM_ID}</span>
+          </dd>
+          <dt className="text-muted">Instruction</dt>
+          <dd className="min-w-0 break-words">createIncreasePositionMarketRequest · size change 0 (collateral only) · no swap</dd>
+          <dt className="text-muted">Position</dt>
+          <dd>
+            <a className="num inline-flex items-center gap-1 underline decoration-[var(--border-strong)] underline-offset-2" href={explorer("account", position.pubkey)} target="_blank" rel="noreferrer">
+              {shortAddr(position.pubkey)} <External size={11} />
+            </a>{" "}
+            ({position.market} {position.side})
+          </dd>
+          <dt className="text-muted">Amount</dt>
+          <dd className="num font-semibold">{amount}</dd>
+          <dt className="text-muted">Funds go to</dt>
+          <dd>
+            the request escrow{" "}
+            <a className="num underline decoration-[var(--border-strong)] underline-offset-2" href={explorer("account", g.positionRequestAta)} target="_blank" rel="noreferrer">
+              {shortAddr(g.positionRequestAta)}
+            </a>{" "}
+            (owned by request <span className="num">{shortAddr(g.positionRequest)}</span>) until Jupiter&apos;s keeper executes; if it rejects, the keeper returns them.
+          </dd>
+          <dt className="text-muted">Price bound</dt>
+          <dd className="num">
+            {position.side === "long" ? "max" : "min"} {fmtPrice(Number(g.params.priceSlippage) / 1e6)}
+          </dd>
+          <dt className="text-muted">Network fee</dt>
+          <dd className="num">
+            ≤ {lamports(p.sim.feeLamports)} · {p.sim.unitsConsumed?.toLocaleString() ?? "?"} CU used (limit {g.cuLimit.toLocaleString()})
+          </dd>
+          <dt className="text-muted">Rent</dt>
+          <dd>≈ 0.0037 SOL for the request accounts, refunded to you when the keeper closes the request</dd>
+          {g.path === "sol" && (
+            <>
+              <dt className="text-muted">wSOL</dt>
+              <dd>SOL is wrapped in your own wSOL account and that account is closed afterwards (any wSOL you held there comes back as SOL).</dd>
+            </>
+          )}
+        </dl>
+        <details className="mt-3 rounded-lg bg-surface-2 px-3 py-2">
+          <summary className="cursor-pointer text-xs font-medium text-muted">Raw transaction</summary>
+          <ol className="num mt-2 list-decimal pl-5 text-[11px]">
+            {g.message.instructions.map((ix, i) => (
+              <li key={i} className="break-all">
+                {g.kinds[i].kind} · {ix.programId}
+                <ul className="pl-3 text-faint">
+                  {ix.accounts.map((a, j) => (
+                    <li key={j}>
+                      {a.pubkey}
+                      {a.isSigner ? " (signer)" : ""}
+                      {a.isWritable ? " (writable)" : ""}
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ol>
+          <p className="num mt-2 break-all text-[11px] text-faint">base64: {p.base64}</p>
+          {!p.sim.ok && <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap text-[11px]">{p.sim.logs.slice(-12).join("\n")}</pre>}
+        </details>
+      </div>
     </section>
   );
 }
 
 function Status({ sig, ev, p }: { sig: string; ev: TrackEvent; p: Prepared }) {
   const link = (
-    <a className="num underline" href={explorer("tx", sig)} target="_blank" rel="noreferrer">
+    <a className="num underline decoration-[var(--border-strong)] underline-offset-2" href={explorer("tx", sig)} target="_blank" rel="noreferrer">
       {shortAddr(sig)}
     </a>
   );
+  const level = ev.stage === "filled" ? "safe" : ev.stage === "failed" ? "danger" : ev.stage === "pending-timeout" || ev.stage === "returned" ? "watch" : "unknown";
+  const working = ev.stage === "confirming" || ev.stage === "waiting-keeper";
   return (
-    <div role="status" className="mt-4 rounded border border-[var(--border)] p-3 text-sm">
-      {ev.stage === "confirming" && <p>Sent {link}. Waiting for confirmation…</p>}
-      {ev.stage === "failed" && <p className="text-[var(--liquidated)]">Transaction {link} failed on chain: {ev.error}</p>}
-      {ev.stage === "waiting-keeper" && <p>Confirmed {link}. Waiting for Jupiter&apos;s keeper to execute the request (usually seconds)…</p>}
-      {ev.stage === "filled" && (
-        <p data-state="safe">
-          <span className="state-text font-semibold">Done.</span> Collateral {fmtUsd(ev.collateralUsdBefore)} → {fmtUsd(ev.collateralUsdAfter)}. Tx {link}.
-        </p>
-      )}
-      {ev.stage === "returned" && <p>The keeper closed the request without executing it; your tokens and rent were returned. Tx {link}.</p>}
-      {ev.stage === "pending-timeout" && (
-        <p>
-          Request submitted ({link}); Jupiter&apos;s keeper has not executed it within 60 s. Funds are in the request escrow{" "}
-          <a className="underline" href={explorer("account", p.guard.positionRequest)} target="_blank" rel="noreferrer">
-            {shortAddr(p.guard.positionRequest)}
-          </a>{" "}
-          until it does or closes it.
-        </p>
-      )}
+    <div role="status" data-level={level} className="mt-4 flex items-start gap-2.5 rounded-xl border p-3.5 text-sm"
+      style={{ borderColor: "color-mix(in srgb, var(--lvl) 40%, transparent)", background: "color-mix(in srgb, var(--lvl) 8%, transparent)" }}>
+      <span className="lvl-text mt-0.5 shrink-0">
+        {working ? <Spinner size={16} /> : ev.stage === "filled" ? <CheckCircle size={16} /> : ev.stage === "failed" ? <XOctagon size={16} /> : <Alert size={16} />}
+      </span>
+      <div>
+        {ev.stage === "confirming" && <p>Sent {link}. Waiting for confirmation…</p>}
+        {ev.stage === "failed" && <p className="text-danger">Transaction {link} failed on chain: {ev.error}</p>}
+        {ev.stage === "waiting-keeper" && <p>Confirmed {link}. Waiting for Jupiter&apos;s keeper to execute the request (usually seconds)…</p>}
+        {ev.stage === "filled" && (
+          <p data-state="safe">
+            <span className="state-text font-semibold">Done.</span> Collateral <span className="num">{fmtUsd(ev.collateralUsdBefore)} → {fmtUsd(ev.collateralUsdAfter)}</span>. Tx {link}.
+          </p>
+        )}
+        {ev.stage === "returned" && <p>The keeper closed the request without executing it; your tokens and rent were returned. Tx {link}.</p>}
+        {ev.stage === "pending-timeout" && (
+          <p>
+            Request submitted ({link}); Jupiter&apos;s keeper has not executed it within 60 s. Funds are in the request escrow{" "}
+            <a className="num underline" href={explorer("account", p.guard.positionRequest)} target="_blank" rel="noreferrer">
+              {shortAddr(p.guard.positionRequest)}
+            </a>{" "}
+            until it does or closes it.
+          </p>
+        )}
+      </div>
     </div>
   );
 }
-

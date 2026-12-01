@@ -3,6 +3,7 @@
 // t.me/<bot>?start=<wallet>_<threshold bps> subscribes the chat that presses Start. No account, no signature.
 import { useState } from "react";
 import { startPayload } from "@/lib/alerts/telegram";
+import { Bell, External } from "@/components/ui/icons";
 
 const BOT = process.env.NEXT_PUBLIC_TELEGRAM_BOT;
 
@@ -11,23 +12,32 @@ export default function TelegramSubscribe({ address }: { address: string }) {
   if (!BOT) return null;
   const href = `https://t.me/${encodeURIComponent(BOT)}?start=${startPayload(address, pct)}`;
   return (
-    <section aria-label="Telegram alerts" className="flex flex-wrap items-center gap-2 rounded border border-[var(--border)] p-3 text-sm">
-      <span className="font-medium">Telegram alert below</span>
-      <input
-        type="number"
-        aria-label="Telegram alert threshold in percent"
-        min={1}
-        max={50}
-        step={1}
-        className="num w-16 rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1"
-        value={pct}
-        onChange={(e) => setPct(Math.min(50, Math.max(1, Math.round(Number(e.target.value) || 10))))}
-      />
-      <span>%</span>
-      <a className="rounded bg-[var(--accent)] px-2 py-1 font-medium text-white" href={href} target="_blank" rel="noreferrer">
-        Subscribe in Telegram
-      </a>
-      <span className="w-full text-xs text-[var(--muted)]">Checked every 5–15 min by a scheduled job: an early warning, not a guarantee. /stop in the chat unsubscribes.</span>
+    <section aria-label="Telegram alerts" className="card flex flex-col gap-3 p-4 text-sm">
+      <h2 className="flex items-center gap-2 text-[15px] font-semibold tracking-tight">
+        <Bell size={16} className="text-accent" /> Alert in Telegram
+      </h2>
+      <div className="flex flex-wrap items-center gap-2">
+        <span>Message me below</span>
+        <span className="relative">
+          <input
+            type="number"
+            inputMode="numeric"
+            aria-label="Telegram alert threshold in percent"
+            min={1}
+            max={50}
+            step={1}
+            className="field num !min-h-9 w-[4.6rem] pr-7 text-sm"
+            value={pct}
+            onChange={(e) => setPct(Math.min(50, Math.max(1, Math.round(Number(e.target.value) || 10))))}
+          />
+          <span className="num pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted">%</span>
+        </span>
+        <span>to liquidation</span>
+        <a className="btn btn-primary ml-auto" href={href} target="_blank" rel="noreferrer">
+          Subscribe in Telegram <External size={13} />
+        </a>
+      </div>
+      <p className="text-xs leading-relaxed text-faint">Checked every 5–15 min by a scheduled job: an early warning, not a guarantee. /stop in the chat unsubscribes.</p>
     </section>
   );
 }

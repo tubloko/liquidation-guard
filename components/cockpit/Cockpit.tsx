@@ -2,6 +2,8 @@
 // Cockpit: one wallet's Jupiter Perps + Phoenix positions. Each venue loads and fails independently.
 // Refresh: positions every 20 s, Jupiter marks every 10 s, maps every 5 min; paused while the tab is hidden.
 import { useCallback, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useWallet } from "@solana/wallet-adapter-react";
 import { usePolling } from "@/lib/hooks/usePolling";
 import { readJupiterWallet, type JupiterWallet } from "@/lib/jupiter/positions";
 import { fetchMarks } from "@/lib/jupiter/prices";
@@ -22,6 +24,14 @@ import InTabAlerts from "../alerts/InTabAlerts";
 import TelegramSubscribe from "../alerts/TelegramSubscribe";
 import { SUPPORTED_COLLATERAL } from "@/lib/tx/flow";
 import { whatIfFromJupiter, whatIfFromPhoenix, type WhatIfPosition } from "@/lib/risk-core/whatIf";
+import { useWatchlist } from "@/lib/hooks/useWatchlist";
+import type { WalletAccess } from "@/lib/watchlist/types";
+import { useCopy } from "@/components/ui/hooks";
+import { riskLevel, RiskBadge } from "@/components/ui/risk";
+import { Alert, ArrowRight, Check, Copy, External, Flame, Layers, Plus, Search } from "@/components/ui/icons";
+import { AccessBadge, WalletDot } from "@/components/watchlist/WalletChip";
+import WatchlistPanel from "@/components/watchlist/WatchlistPanel";
+import ConnectButton from "@/components/wallet/ConnectButton";
 
 const POSITIONS_MS = 20_000;
 const MARKS_MS = 10_000;
@@ -112,27 +122,86 @@ export default function Cockpit({ address }: { address: string }) {
     ) : null;
   const phxSubs = phx.data?.subaccounts ?? [];
 
+  // Presentation only: who can act on this wallet, watchlist entry, copy feedback.
+  const { connected, publicKey } = useWallet();
+  const access: WalletAccess = connected && publicKey?.toBase58() === address ? "active" : "watch";
+  const watchlist = useWatchlist();
+  const saved = watchlist.wallets.find((w) => w.address === address);
+  const [copied, copy] = useCopy();
+  const loadingFirst = rows.length === 0 && (jup.loading || phx.loading);
+  const closestLevel = totals.closest ? riskLevel(totals.closest.state, totals.closest.distance) : undefined;
+  const toAlerts = useCallback(() => document.getElementById("alerts")?.scrollIntoView({ behavior: "smooth", block: "center" }), []);
+
   return (
-    <div className="flex flex-col gap-6">
-      <section className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold">
-          Wallet <span className="num">{shortAddr(address)}</span>
-        </h1>
-        <p className="num break-all text-xs text-[var(--muted)]">{address}</p>
+    <div className="flex flex-col gap-5 sm:gap-6">
+      <section className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0">
+          <p className="eyebrow">Wallet cockpit</p>
+          <h1 className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-2xl font-semibold tracking-tight sm:text-3xl">
+            {saved && <WalletDot color={saved.color} size={12} />}
+            <span className={saved?.label ? "" : "num"}>{saved?.label || shortAddr(address)}</span>
+            <AccessBadge access={access} />
+          </h1>
+          <div className="mt-1.5 flex items-center gap-1 text-xs text-muted">
+            <span className="num min-w-0 truncate">{address}</span>
+            <button className="btn btn-ghost btn-sm btn-icon !min-h-7 !w-7 shrink-0" onClick={() => copy(address)} aria-label="Copy address" title="Copy address">
+              {copied ? <Check size={13} className="text-safe" /> : <Copy size={13} />}
+            </button>
+            <a className="btn btn-ghost btn-sm btn-icon !min-h-7 !w-7 shrink-0" href={`https://solscan.io/account/${address}`} target="_blank" rel="noreferrer" aria-label="Open in Solscan" title="Open in Solscan">
+              <External size={13} />
+            </a>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {watchlist.loaded && !saved && (
+            <button className="btn" onClick={() => watchlist.add([address])} title="Stored only in this browser">
+              <Plus size={14} /> Add to watchlist
+            </button>
+          )}
+          {access === "watch" &&
+            (connected ? (
+              <span className="max-w-xs text-xs leading-snug text-muted">
+                The connected wallet does not own these positions. Switch the account in your wallet to act on them.
+              </span>
+            ) : (
+              <ConnectButton navigate={false} label="Connect this wallet to act" shortLabel="Connect to act" />
+            ))}
+        </div>
       </section>
 
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Totals">
-        <Stat label="Open positions" value={String(rows.length)} />
-        <Stat label="Total size" value={fmtUsd(totals.size, { compact: true })} />
+      {watchlist.wallets.length > 0 && (
+        <WatchlistPanel
+          wallets={watchlist.wallets}
+          selected={address}
+          hrefFor={(a) => `/w/${a}`}
+          access={(a) => (connected && publicKey?.toBase58() === a ? "active" : "watch")}
+          onAdd={watchlist.add}
+          onRemove={watchlist.remove}
+          onUpdate={watchlist.update}
+          defaultOpen={false}
+        />
+      )}
+
+      <section className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4" aria-label="Totals" aria-busy={loadingFirst}>
+        <Stat label="Open positions" value={loadingFirst ? null : String(rows.length)} sub={loadingFirst ? undefined : "Jupiter Perps + Phoenix"} />
+        <Stat label="Total size" value={loadingFirst ? null : fmtUsd(totals.size, { compact: true })} />
         <Stat
           label="Closest to liquidation"
-          value={totals.closest ? `${fmtPct(totals.closest.distance)} · ${totals.closest.market}` : "—"}
+          value={loadingFirst ? null : totals.closest ? fmtPct(totals.closest.distance) : "—"}
+          sub={totals.closest ? `${totals.closest.market} ${totals.closest.side}` : undefined}
           state={totals.closest?.state}
+          level={closestLevel}
+          badge={closestLevel ? <RiskBadge level={closestLevel} /> : undefined}
         />
-        <Stat label="Carry per hour" value={totals.burn === null ? "—" : fmtUsd(totals.burn, { sign: true })} />
+        <Stat
+          label="Burn per hour"
+          icon={<Flame size={13} />}
+          value={loadingFirst ? null : totals.burn === null ? "—" : fmtUsd(totals.burn, { sign: true })}
+          sub={totals.burn === null ? undefined : totals.burn >= 0 ? "fees + funding you pay" : "net funding you receive"}
+        />
       </section>
 
-      <section className="flex flex-col gap-2 text-sm">
+      <section className="flex flex-col gap-2 sm:flex-row sm:flex-wrap" aria-label="Data sources">
         <VenueStatus
           name="Jupiter Perps"
           state={jup}
@@ -145,25 +214,56 @@ export default function Cockpit({ address }: { address: string }) {
           count={phx.data?.positions.length}
           extra={phxSubs.length ? phxSubs.map((s) => `${s.subaccountIndex === 0 ? "cross" : `isolated #${s.subaccountIndex}`}: ${s.riskTier ?? s.marginError ?? "?"}`).join(" · ") : undefined}
         />
-        {marks.error && !marks.data && <p className="text-[var(--risk)]">Jupiter mark prices unavailable: distances are not shown.</p>}
+        {marks.error && !marks.data && (
+          <p className="tile flex items-center gap-2 px-3 py-2 text-[13px] text-watch">
+            <Alert size={14} /> Jupiter mark prices unavailable: distances are not shown.
+          </p>
+        )}
       </section>
 
       {whatIf.length > 0 && <WhatIfPanel positions={whatIf} maps={maps.data ?? EMPTY} marks={marks.data ?? EMPTY} />}
 
       {rows.length > 0 ? (
-        <PositionsTable rows={rows} onAddCollateral={setAddId} canAdd={canAdd} />
-      ) : jup.loading || phx.loading ? (
-        <p className="text-sm text-[var(--muted)]" data-state="loading">
-          Loading positions…
-        </p>
+        <div className="flex flex-col gap-3">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="text-lg font-semibold tracking-tight">
+              Positions <span className="num ml-1 text-sm font-normal text-muted">{rows.length}</span>
+            </h2>
+            <span className="hidden text-xs text-faint sm:inline">closest to liquidation first · refreshes every {POSITIONS_MS / 1000} s</span>
+          </div>
+          <PositionsTable rows={rows} onAddCollateral={setAddId} canAdd={canAdd} access={access} onAlert={toAlerts} />
+        </div>
+      ) : loadingFirst ? (
+        <div className="flex flex-col gap-3" data-state="loading" role="status">
+          <span className="sr-only">Loading positions…</span>
+          <div className="skeleton h-[248px]" />
+          <div className="skeleton h-[72px]" />
+          <div className="skeleton h-[72px]" />
+        </div>
       ) : (
-        <p className="text-sm text-[var(--muted)]" data-state="empty">
-          No open Jupiter Perps or Phoenix positions for this wallet.
-        </p>
+        <section className="card flex flex-col items-center gap-3 px-6 py-12 text-center" data-state="empty">
+          <span className="grid h-12 w-12 place-items-center rounded-xl bg-surface-2 text-muted ring-1 ring-line">
+            <Search size={22} />
+          </span>
+          <h2 className="text-lg font-semibold tracking-tight">No open Jupiter Perps or Phoenix positions for this wallet.</h2>
+          <p className="max-w-md text-sm text-muted">
+            {jup.error || phx.error
+              ? "At least one venue could not be read (see above), so this may be incomplete. It retries on its own."
+              : "Both venues answered and this wallet has nothing open right now. This page keeps checking every 20 s."}
+          </p>
+          <div className="mt-1 flex flex-wrap justify-center gap-2">
+            <Link href="/" className="btn">
+              Try another wallet
+            </Link>
+            <Link href="/map/SOL" className="btn btn-ghost">
+              <Layers size={14} /> See the market liquidation map <ArrowRight size={13} />
+            </Link>
+          </div>
+        </section>
       )}
 
       {rows.length > 0 && (
-        <div className="flex flex-col gap-2">
+        <div id="alerts" className="flex flex-col gap-3 lg:flex-row [&>*]:flex-1">
           <InTabAlerts address={address} items={watched} />
           <TelegramSubscribe address={address} />
         </div>
@@ -171,7 +271,7 @@ export default function Cockpit({ address }: { address: string }) {
 
       {addSheet}
 
-      <section className="text-xs text-[var(--muted)]">
+      <section className="max-w-3xl text-xs leading-relaxed text-faint">
         <p>
           Jupiter liquidation prices are computed from the position and custody accounts (borrow fee projected to now).
           Phoenix liquidation prices come from Phoenix&apos;s trader state. Distance = how far the mark must move against the
@@ -191,11 +291,20 @@ function summarize(rows: UnifiedPosition[]) {
   return { size, burn, closest };
 }
 
-function Stat({ label, value, state }: { label: string; value: string; state?: string }) {
+export function Stat({ label, value, sub, state, level, badge, icon }: { label: string; value: string | null; sub?: string; state?: string; level?: string; badge?: React.ReactNode; icon?: React.ReactNode }) {
   return (
-    <div className="rounded border border-[var(--border)] bg-[var(--surface)] p-3" data-state={state}>
-      <div className="text-xs text-[var(--muted)]">{label}</div>
-      <div className="num state-text text-lg font-semibold">{value}</div>
+    <div className="tile min-w-0 p-3 sm:p-4" data-state={state} data-level={level}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex items-center gap-1.5 truncate text-xs text-muted">
+          {icon}
+          {label}
+        </span>
+        <span className="hidden sm:inline-flex">{badge}</span>
+      </div>
+      <div className="num lvl-text mt-1.5 truncate text-xl font-semibold tracking-tight sm:text-[1.7rem] sm:leading-8">
+        {value === null ? <span className="skeleton">00000</span> : value}
+      </div>
+      {sub && <div className="mt-0.5 truncate text-[11px] text-faint">{sub}</div>}
     </div>
   );
 }
