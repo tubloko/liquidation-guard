@@ -2,6 +2,7 @@
 PLAN.md
 spikes/
 submission/
+REVIEW-*.md
 
 node_modules/
 .next/
