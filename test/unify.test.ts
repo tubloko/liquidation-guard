@@ -5,7 +5,7 @@ import type { JupiterPosition } from "../lib/jupiter/positions";
 
 const jp: JupiterPosition = {
   pubkey: "P", market: "SOL", collateral: "SOL", side: "long", sizeUsd: 1000, collateralUsd: 100, entryPrice: 100,
-  liquidationPrice: 91, borrowFeeUsd: 1, closeFeeUsd: 0.6, instantBurnUsdH: 0.015, core: null,
+  liquidationPrice: 91, borrowFeeUsd: 1, closeFeeUsd: 0.6, maxLossUsd: 11.6, instantBurnUsdH: 0.015, core: null,
 };
 
 describe("unified rows", () => {

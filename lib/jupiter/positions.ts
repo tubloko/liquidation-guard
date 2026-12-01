@@ -18,6 +18,8 @@ export interface JupiterPosition {
   liquidationPrice: number;
   borrowFeeUsd: number;
   closeFeeUsd: number;
+  /** size/maxLeverage + close fee + borrow fee (USD): equity below this liquidates (what-if slider). */
+  maxLossUsd: number;
   /** ≈ instant carry at current utilisation, USD/h. */
   instantBurnUsdH: number | null;
   /** Exact inputs (chain path only) for what-if / write packages. */
@@ -65,6 +67,7 @@ export function buildJupiterWallet(owner: string, slot: number, data: (Uint8Arra
       pubkey: key.pubkey, market: key.market, collateral: key.collateral, side: p.side,
       sizeUsd: usd(p.sizeUsd), collateralUsd: usd(p.collateralUsd), entryPrice: usd(p.price),
       liquidationPrice: usd(liq.liquidationPrice), borrowFeeUsd: usd(liq.borrowFeeUsd), closeFeeUsd: usd(liq.closeFeeUsd),
+      maxLossUsd: usd(liq.maxLossUsd),
       instantBurnUsdH: usd(instantHourlyCarryUsd(p, cc)),
       core: { side: p.side, price: p.price, sizeUsd: p.sizeUsd, collateralUsd: p.collateralUsd, cumulativeInterestSnapshot: p.cumulativeInterestSnapshot },
     });
@@ -97,20 +100,28 @@ export async function readJupiterWalletApi(owner: string, signal?: AbortSignal):
   const j = (await r.json()) as { dataList?: any[] };
   const positions: JupiterPosition[] = (j.dataList ?? [])
     .filter((x) => MINT_TO_MARKET[x.marketMint])
-    .map((x) => ({
+    .map((x) => {
+      const side: "long" | "short" = x.side === "short" ? "short" : "long";
+      const sizeUsd = Number(x.sizeUsdDelta) / 1e6, collateralUsd = Number(x.collateralUsd) / 1e6;
+      const entryPrice = Number(x.entryPrice), liquidationPrice = Number(x.liquidationPrice);
+      // maxLoss is not in the API: equity at the liquidation price is exactly maxLoss.
+      const pnlAtLiq = entryPrice > 0 ? (sizeUsd * (liquidationPrice - entryPrice)) / entryPrice * (side === "long" ? 1 : -1) : 0;
+      return {
       pubkey: String(x.positionPubkey),
       market: MINT_TO_MARKET[x.marketMint],
       collateral: MINT_TO_COLLATERAL[x.collateralMint] ?? "USDC",
-      side: x.side === "short" ? "short" : "long",
-      sizeUsd: Number(x.sizeUsdDelta) / 1e6,
-      collateralUsd: Number(x.collateralUsd) / 1e6,
-      entryPrice: Number(x.entryPrice),
-      liquidationPrice: Number(x.liquidationPrice),
+      side,
+      sizeUsd,
+      collateralUsd,
+      entryPrice,
+      liquidationPrice,
+      maxLossUsd: collateralUsd + pnlAtLiq,
       borrowFeeUsd: Number(x.borrowFees) / 1e6,
       closeFeeUsd: Number(x.closeFees) / 1e6,
       instantBurnUsdH: null,
       core: null,
-    }));
+      };
+    });
   return { source: "api", slot: null, nowSec: Math.floor(Date.now() / 1000), positions, custodies: {}, samples: {} };
 }
 
