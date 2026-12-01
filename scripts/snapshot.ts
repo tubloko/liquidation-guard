@@ -1,0 +1,146 @@
+// Market liquidation map collector. Run by .github/workflows/snapshot.yml every 10 min (and locally with
+// `npm run snapshot -- --out public/data --no-history` to refresh the bundled fallback).
+//
+// For each market (SOL, ETH, BTC) and each collateral custody it runs one getProgramAccounts with memcmp filters
+// (Position discriminator, custody @72, collateralCustody @104) and dataSlice 152..201, computes every open
+// position's exact liquidation price with the same code the app uses, and writes aggregated price buckets.
+// Output never contains owner or position addresses. Fail-soft: a market that fails keeps its last good file.
+//
+// Env: SOLANA_RPC_URL (optional; never printed). Without it: the public mainnet endpoint, paced.
+import fs from "node:fs";
+import path from "node:path";
+import { CUSTODIES, CUSTODY_SYMBOLS, MARKETS, PERPS_PROGRAM_ID, STABLES, type CustodySymbol, type MarketSymbol } from "../lib/jupiter/constants";
+import { CORE_SLICE, POSITION_DISC_B58, decodeCustody, decodePositionCore, type Custody, type PositionCore } from "../lib/jupiter/layout";
+import { b64ToBytes } from "../lib/jupiter/bytes";
+import { getMultipleAccounts, rpc } from "../lib/rpc/client";
+import { liquidationPrice } from "../lib/risk-core/jupiterMath";
+import { aggregate, type LiqPoint } from "../lib/data/aggregate";
+import { isMapIndex, MAP_SCHEMA, type MapIndex, type MarketMap } from "../lib/data/mapSchema";
+import { fetchMark } from "../lib/jupiter/prices";
+
+const args = process.argv.slice(2);
+const outArg = args.indexOf("--out");
+const OUT = path.resolve(outArg >= 0 ? args[outArg + 1] : "snapshot-out");
+const HISTORY = !args.includes("--no-history");
+const SECRET = process.env.SOLANA_RPC_URL?.trim();
+const RPC = { url: SECRET || "https://api.mainnet-beta.solana.com", minGapMs: SECRET ? 250 : 1200, retries: 5 };
+
+function scrub(m: unknown): string {
+  let s = String((m as { message?: string })?.message ?? m);
+  if (SECRET) s = s.split(SECRET).join("[rpc]");
+  return s.replace(/https?:\/\/[^\s"')]+/g, "[url]").replace(/api[-_]?key=[^\s&"]+/gi, "[key]").slice(0, 300);
+}
+const log = (...a: unknown[]) => console.log(...a.map(scrub));
+
+function readJson(f: string): any {
+  try {
+    return JSON.parse(fs.readFileSync(f, "utf8"));
+  } catch {
+    return null;
+  }
+}
+function writeJson(f: string, obj: unknown) {
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  fs.writeFileSync(f, JSON.stringify(obj) + "\n");
+}
+
+async function scanPair(market: MarketSymbol, collateral: CustodySymbol): Promise<{ cores: PositionCore[]; scanned: number }> {
+  const res: { account: { data: [string, string] } }[] = await rpc(
+    "getProgramAccounts",
+    [
+      PERPS_PROGRAM_ID,
+      {
+        encoding: "base64",
+        commitment: "confirmed",
+        dataSlice: CORE_SLICE,
+        filters: [
+          { memcmp: { offset: 0, bytes: POSITION_DISC_B58 } },
+          { memcmp: { offset: 72, bytes: CUSTODIES[market] } },
+          { memcmp: { offset: 104, bytes: CUSTODIES[collateral] } },
+        ],
+      },
+    ],
+    RPC,
+  );
+  const cores: PositionCore[] = [];
+  for (const a of res) {
+    const c = decodePositionCore(b64ToBytes(a.account.data[0]));
+    if (c.sizeUsd > 0n) cores.push(c);
+  }
+  return { cores, scanned: res.length };
+}
+
+async function main() {
+  const t0 = Date.now();
+  fs.mkdirSync(OUT, { recursive: true });
+  const prevIndex = readJson(path.join(OUT, "index.json"));
+  const index: MapIndex = isMapIndex(prevIndex)
+    ? prevIndex
+    : { schema: MAP_SCHEMA, generatedAt: "", slot: 0, markets: {}, custodySamples: {} };
+
+  const { slot, data } = await getMultipleAccounts(CUSTODY_SYMBOLS.map((s) => CUSTODIES[s]), RPC);
+  const nowSec = BigInt(Math.floor(Date.now() / 1000));
+  const custodies: Partial<Record<CustodySymbol, Custody>> = {};
+  CUSTODY_SYMBOLS.forEach((s, i) => {
+    const d = data[i];
+    if (!d) return;
+    const c = decodeCustody(d);
+    custodies[s] = c;
+    index.custodySamples[s] = { cum: c.fundingRateState.cumulativeInterestRate.toString(), t: Number(c.fundingRateState.lastUpdate) };
+  });
+  const generatedAt = new Date().toISOString();
+  let ok = 0;
+  for (const market of MARKETS) {
+    try {
+      const custody = custodies[market];
+      if (!custody) throw new Error(`custody ${market} missing`);
+      const points: LiqPoint[] = [];
+      let scanned = 0;
+      for (const collateral of [market, ...STABLES] as CustodySymbol[]) {
+        const cc = custodies[collateral];
+        if (!cc) continue;
+        const { cores, scanned: n } = await scanPair(market, collateral);
+        scanned += n;
+        for (const p of cores) {
+          // longs use the market custody as collateral, shorts a stable; skip anything else
+          if ((p.side === "long") !== (collateral === market)) continue;
+          const liq = liquidationPrice(p, custody, cc, { nowSec }).liquidationPrice;
+          points.push({ side: p.side, liq: Number(liq) / 1e6, sizeUsd: Number(p.sizeUsd) / 1e6, collateralUsd: Number(p.collateralUsd) / 1e6 });
+        }
+      }
+      let mark: number;
+      try {
+        mark = await fetchMark(market);
+      } catch {
+        const prev = index.markets[market]?.mark;
+        if (!prev) throw new Error(`no mark price for ${market}`);
+        mark = prev;
+        log(`${market}: mark API failed, reusing previous mark`);
+      }
+      const map: MarketMap = aggregate(market, points, mark, { generatedAt, slot, scannedAccounts: scanned });
+      const file = `map-${market}.json`;
+      writeJson(path.join(OUT, file), map);
+      index.markets[market] = { file, mark, long: map.totals.long, short: map.totals.short };
+      if (HISTORY) {
+        const hf = path.join(OUT, "history", `${market}-${generatedAt.slice(0, 10)}.json`);
+        const rows = readJson(hf) ?? [];
+        rows.push({ t: generatedAt, slot, mark, long: map.totals.long, short: map.totals.short });
+        writeJson(hf, rows);
+      }
+      log(`${market}: ${map.totals.long.n} longs ($${map.totals.long.usd}), ${map.totals.short.n} shorts ($${map.totals.short.usd}); scanned ${scanned}`);
+      ok++;
+    } catch (e) {
+      log(`${market}: FAILED, keeping last good file: ${scrub(e)}`);
+    }
+  }
+  index.generatedAt = generatedAt;
+  index.slot = slot;
+  writeJson(path.join(OUT, "index.json"), index);
+  log(`done: ${ok}/${MARKETS.length} markets in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  if (ok === 0) process.exit(1);
+}
+
+main().catch((e) => {
+  log(`fatal: ${scrub(e)}`);
+  process.exit(1);
+});

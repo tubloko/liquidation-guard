@@ -1,0 +1,70 @@
+name: Market map snapshot
+
+# Every 10 minutes (GitHub may run it late): decode all open Jupiter Perps positions on SOL/BTC/ETH from chain,
+# aggregate their liquidation prices into price buckets (no addresses), and commit the JSON to the `data` branch.
+# The `data` branch carries its own vercel.json with deployments disabled, so these commits never trigger a build.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: snapshot
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Check out the data branch (create it on first run)
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin data >/dev/null; then
+            git fetch --depth 1 origin data
+            git worktree add data-branch origin/data
+            git -C data-branch checkout -B data
+          else
+            git worktree add --detach data-branch
+            git -C data-branch checkout --orphan data
+            git -C data-branch rm -rf --quiet .
+            printf '{\n  "git": { "deploymentEnabled": false }\n}\n' > data-branch/vercel.json
+            printf '# data\n\nMarket liquidation map snapshots written by .github/workflows/snapshot.yml on main.\nAggregated price buckets only; no wallet or position addresses.\n' > data-branch/README.md
+          fi
+
+      - name: Collect (fail-soft per market)
+        env:
+          # Optional secret. Without it the collector uses the public mainnet endpoint, paced.
+          SOLANA_RPC_URL: ${{ secrets.SOLANA_RPC_URL }}
+        run: npx tsx scripts/snapshot.ts --out data-branch
+
+      - name: No addresses in published files
+        run: |
+          if grep -rEl '[1-9A-HJ-NP-Za-km-z]{32,}' data-branch --include='*.json'; then
+            echo "base58 address-like string found in output; refusing to publish" >&2
+            exit 1
+          fi
+
+      - name: Commit and push
+        run: |
+          cd data-branch
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes."
+            exit 0
+          fi
+          git commit --quiet -m "data: snapshot $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push origin data
