@@ -127,7 +127,7 @@ and the RPC button says "fallback".
 ### Alerts
 
 - **In-tab** (no setup): pick a % and turn it on; one notification per crossing (with 0.5 pp hysteresis), banner
-  fallback when notifications are blocked. Works only while the tab is open.
+  fallback when notifications are blocked. Works only while the tab is open and visible (hidden tabs are paused); returning to the tab re-checks at once.
 - **Telegram** (optional, off unless configured): the site shows "Subscribe in Telegram" →
   `t.me/<bot>?start=<wallet>_<bps>`; `/api/telegram` stores the subscription in Upstash Redis (3 wallets per chat, 300
   total); `.github/workflows/alerts.yml` calls `/api/alerts/run` every 5 min (GitHub runs it every 5–15 min), which

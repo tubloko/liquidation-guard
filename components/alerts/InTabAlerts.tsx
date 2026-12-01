@@ -1,6 +1,6 @@
 "use client";
 // M6 in-tab alerts: browser Notification + an in-page banner when any position's distance drops below the chosen %.
-// Threshold and on/off persist in localStorage per wallet. Works only while this tab is open (the UI says so).
+// Threshold and on/off persist in localStorage per wallet. Works only while this tab is open AND visible (browsers pause hidden tabs; the UI says so); a return to the tab re-checks at once (visibilitychange in usePolling / useMultiWallet).
 import { useEffect, useId, useRef, useState } from "react";
 import { clampThreshold, detectCrossings, type AlertEvent, type Watched } from "@/lib/alerts/crossing";
 import { fmtPct } from "@/lib/format";
@@ -117,7 +117,9 @@ export default function InTabAlerts({ address, items, scope = "any position" }: 
         )}
       </div>
       <p className="text-xs leading-relaxed text-faint">
-        Checked on every refresh (20 s) while this tab is open; closing the tab stops it.{" "}
+        <b className="font-medium text-muted">Only while this tab is open and visible:</b> positions are re-read every 20 s while the tab is in
+        front; browsers pause hidden tabs, so nothing is checked while you are on another tab or the window is minimised, and closing the tab
+        stops it. Coming back to the tab re-checks at once.{" "}
         {perm === "granted"
           ? "Browser notifications allowed."
           : perm === "denied"
