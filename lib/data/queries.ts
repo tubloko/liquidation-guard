@@ -24,6 +24,7 @@ export function liquidatedWithin(m: MarketMap, mark: number, pct: number): { lon
 /**
  * Same-side positions that liquidate before one at `liq` as the price moves from `mark` toward it.
  * Counted by bucket: buckets strictly between the position's own bucket and the mark's bucket (mark bucket included).
+ * The one definition of "liquidates before you": used by the positions table and by the what-if slider tile.
  */
 export function aheadInQueue(m: MarketMap, side: "long" | "short", mark: number, liq: number): SideSum {
   const iL = Math.floor((liq - m.start) / m.step);

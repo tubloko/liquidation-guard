@@ -13,7 +13,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MarketMap } from "@/lib/data/mapSchema";
 import {
-  cascade, evaluate, firstToDie, liqMove, liquidationOrder, mapBetween, sliderRange, type WhatIfPosition,
+  cascade, evaluate, firstToDie, liqMove, liquidatesBefore, liquidationOrder, sliderRange, type WhatIfPosition,
 } from "@/lib/risk-core/whatIf";
 import type { WalletTag } from "@/lib/watchlist/types";
 import { fmtAge, fmtPct, fmtPrice, fmtUsd } from "@/lib/format";
@@ -111,9 +111,9 @@ function MarketSlider({ market, positions, map, refMark, tags }: { market: strin
     const casc = move === 0 ? null : cascade(map, jupMark, here);
     let between: { usd: number; n: number; liq: number; beyond: boolean; side: "long" | "short" } | null = null;
     if (focus) {
-      const liqJ = jupMark * (1 + focus.move);
-      const beyond = focus.move < 0 ? here <= liqJ : here >= liqJ;
-      const s = beyond ? mapBetween(map, focus.p.side, jupMark, liqJ) : mapBetween(map, focus.p.side, here, liqJ);
+      const liqJ = focus.p.venue === "jupiter" && focus.p.liq !== null ? focus.p.liq : jupMark * (1 + focus.move);
+      // One definition with the positions table's "Liquidates first" (whatIf.liquidatesBefore -> aheadInQueue).
+      const { beyond, ...s } = liquidatesBefore(map, focus.p.side, jupMark, liqJ, here);
       between = { ...s, liq: liqJ, beyond, side: focus.p.side };
     }
     return { casc, between };

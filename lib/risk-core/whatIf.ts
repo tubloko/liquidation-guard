@@ -13,7 +13,7 @@
 import { marginBuffer, type PositionMarginInputs } from "./phoenixMath";
 import { riskState, type RiskState, type Side, type Venue } from "./types";
 import type { MarketMap } from "../data/mapSchema";
-import { sumInRange, type SideSum } from "../data/queries";
+import { aheadInQueue, sumInRange, type SideSum } from "../data/queries";
 
 export type WhatIfModel =
   | { kind: "jupiter"; collateralUsd: number; maxLossUsd: number; feesUsd: number }
@@ -121,6 +121,17 @@ export function sliderRange(ps: WhatIfPosition[]): number {
 export function mapBetween(m: MarketMap, side: Side, a: number, b: number): SideSum {
   const r = sumInRange(m, Math.min(a, b), Math.max(a, b));
   return side === "long" ? r.long : r.short;
+}
+
+/**
+ * The slider's "Liquidates before you" / "Liquidated with you" figure for a position liquidated at `liq` when the
+ * price is at `price`: same-side open interest liquidated before it, counted by the SAME function as the positions
+ * table (aheadInQueue), starting from `price` (or from the mark once `price` is past `liq`). At price = mark it is
+ * exactly the table's number.
+ */
+export function liquidatesBefore(m: MarketMap, side: Side, mark: number, liq: number, price: number): SideSum & { beyond: boolean } {
+  const beyond = side === "long" ? price <= liq : price >= liq;
+  return { ...aheadInQueue(m, side, beyond ? mark : price, liq), beyond };
 }
 
 /**
