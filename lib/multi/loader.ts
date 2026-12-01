@@ -139,7 +139,7 @@ export class MultiWalletLoader {
       if (q.has(`fund:${a}`)) jobs.push(q.run(`fund:${a}`, () => this.d.funding(a)).catch(() => {}));
       else if (forceFunding || !st.fundingAt || this.now() - st.fundingAt >= every) {
         jobs.push(
-          q.run(`fund:${a}`, () => this.d.funding(a)).then(
+          q.run(`fund:${a}`, () => this.d.funding(a), undefined, { low: true }).then(
             (f) => this.patch(a, (s) => ({ ...s, funding: f, fundingAt: this.now() })),
             () => {}, // funding is optional: the burn column shows "—" without it
           ),

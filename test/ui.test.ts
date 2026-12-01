@@ -42,9 +42,9 @@ describe("watchlist store", () => {
 });
 
 describe("custom RPC", () => {
-  it("accepts https and localhost http only, no credentials", () => {
+  it("accepts https only, no credentials", () => {
     expect(validateRpcUrl(" https://rpc.example.com/key ")).toEqual({ ok: true, url: "https://rpc.example.com/key" });
-    expect(validateRpcUrl("http://localhost:8899").ok).toBe(true);
+    expect(validateRpcUrl("http://localhost:8899").ok).toBe(false);
     expect(validateRpcUrl("http://rpc.example.com").ok).toBe(false);
     expect(validateRpcUrl("https://user:pw@rpc.example.com").ok).toBe(false);
     expect(validateRpcUrl("javascript:alert(1)").ok).toBe(false);
@@ -56,6 +56,10 @@ describe("custom RPC", () => {
   it("tests a connection with getSlot", async () => {
     const ok = (async () => new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: 123 }))) as unknown as typeof fetch;
     expect(await testRpc("https://x", undefined, ok)).toMatchObject({ ok: true, slot: 123 });
+    let n = 0;
+    const capped = (async () => (n++ === 0 ? new Response(JSON.stringify({ result: 5 })) : new Response(JSON.stringify({ error: { message: "A maximum of 10 accounts is allowed" } }), { status: 403 }))) as unknown as typeof fetch;
+    const c = await testRpc("https://x", undefined, capped);
+    expect(c.ok && c.warning).toMatch(/90 accounts.*maximum of 10/);
     const denied = (async () => new Response("no", { status: 403 })) as unknown as typeof fetch;
     expect((await testRpc("https://x", undefined, denied)).ok).toBe(false);
     const down = (async () => { throw new TypeError("failed"); }) as unknown as typeof fetch;

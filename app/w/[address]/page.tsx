@@ -32,5 +32,5 @@ export default async function WalletPage({ params }: { params: Promise<{ address
       </div>
     );
   }
-  return <Cockpit address={address} />;
+  return <Cockpit initial={address} />;
 }

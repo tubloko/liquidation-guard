@@ -102,6 +102,15 @@ describe("Phoenix request queue (<= 1 req/s, 429 backoff, dedupe)", () => {
     for (let i = 1; i < starts.length; i++) expect(starts[i][1] - starts[i - 1][1]).toBeGreaterThanOrEqual(1000);
   });
 
+  it("low-priority tasks (funding) wait behind every normal task (positions)", async () => {
+    const c = fakeClock();
+    const q = new RateQueue({ now: c.now, sleep: c.sleep });
+    const order: string[] = [];
+    const t = (k: string) => async () => void order.push(k);
+    await Promise.all([q.run("phx:A", t("phx:A")), q.run("fund:A", t("fund:A"), undefined, { low: true }), q.run("phx:B", t("phx:B")), q.run("fund:B", t("fund:B"), undefined, { low: true }), q.run("phx:C", t("phx:C"))]);
+    expect(order).toEqual(["phx:A", "phx:B", "phx:C", "fund:A", "fund:B"]);
+  });
+
   it("dedupes identical keys while waiting or running", async () => {
     const c = fakeClock();
     const q = new RateQueue({ now: c.now, sleep: c.sleep });

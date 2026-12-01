@@ -21,6 +21,12 @@ const OUT = fileURLToPath(new URL("../docs/screenshots/", import.meta.url));
 const WALLETS = arg("wallet")
   ? [arg("wallet")]
   : ["8Mtzci2dVHHFe7kVkXFCt9NegD84scFwGLjUp1WRZzoH", "2sw6zoXbTeJzSpf1KVonwPUqtmPuWw7jYH2MUNW625se", "9o7hmuR2DpmuLEK5Xbyf97Ui6xrvqUu8vEXpgbvEDbqF"];
+// Combined cockpit: the examples plus the recorded fixture owners (public wallets with open Jupiter positions).
+const MULTI = [
+  ...WALLETS,
+  "5kQFLSrENo4SZn1r5LUcSBtRFnfKtxtn2zmUaKhZvHym", "A3sUdf2jPEPvp4y6ZsNJVy9NWt9NHRL8sLpL2YNykuK", "AhHdYm4exzexzUdndkUoj9SQUGq3PA1ruFhTQD5LEKQ7",
+  "EzsVdvEdKqD699VE25sndNKuBXBeLC9kv7mvEJTpzsvL", "XLNEqFBK5FwNmxqCNfy1iaJ5GDfNGzKz1NALTpgPnco", "5Lz69BqV6uMgbVMStFPzDphTrWUG367GV191ehKL888Q",
+];
 const VIEWPORTS = [
   { name: "desktop-1440", width: 1440, height: 900, deviceScaleFactor: 1, isMobile: false },
   { name: "mobile-375", width: 375, height: 812, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
@@ -114,6 +120,24 @@ for (const vp of VIEWPORTS) {
   }
   await page.waitForTimeout(1200);
   await snap("map", { fullPage: true });
+
+  // 6. Combined cockpit: the example + fixture wallets in the watchlist (localStorage of this throwaway context).
+  await page.evaluate((list) => {
+    const colors = ["#8fb0ff", "#f0b23e", "#c58cff", "#4cc9f0", "#ff8fb1", "#a3d977", "#ff9f5a", "#9aa5b8"];
+    localStorage.setItem("lg:watchlist:v1", JSON.stringify(list.map((address, i) => ({ address, color: colors[i % 8], addedAt: i }))));
+  }, MULTI);
+  await page.goto(`${BASE}/wallets`, { waitUntil: "domcontentloaded" });
+  try {
+    await page.waitForFunction(
+      (n) => document.querySelectorAll('section[aria-label="Watchlist"] [data-load="ready"]:not([data-pending]), section[aria-label="Watchlist"] [data-load="stale"]').length >= n,
+      MULTI.length,
+      { timeout: 60_000 },
+    );
+  } catch {
+    note(`${name}/multiwallet: not every wallet loaded within 45 s`);
+  }
+  await page.waitForTimeout(800);
+  await snap("multiwallet", { fullPage: true });
   await ctx.close();
 }
 await browser.close();

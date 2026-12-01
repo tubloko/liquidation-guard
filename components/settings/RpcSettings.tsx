@@ -3,24 +3,59 @@
 // Presentation + local storage; the data layer reads it through lib/settings/rpc.ts (loadCustomRpc).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { loadCustomRpc, rpcHost, saveCustomRpc, testRpc, validateRpcUrl, type RpcTest } from "@/lib/settings/rpc";
+import { rpcRoute, type RpcRoute } from "@/lib/rpc/client";
 import { useModal } from "@/components/ui/hooks";
 import { Alert, Bolt, CheckCircle, Close, Gear, Lock, Spinner } from "@/components/ui/icons";
 
-/** Small status line + button that opens the dialog. `wallets` tunes the speed note. */
-export function RpcSettingsButton({ wallets = 1, compact = false }: { wallets?: number; compact?: boolean }) {
-  const [open, setOpen] = useState(false);
+/** The saved own-RPC URL (or null), kept in sync with the settings dialog. */
+export function useCustomRpc(): string | null {
   const [custom, setCustom] = useState<string | null>(null);
   useEffect(() => {
     const read = () => setCustom(loadCustomRpc());
     read();
     window.addEventListener("lg:rpc", read);
-    return () => window.removeEventListener("lg:rpc", read);
+    window.addEventListener("storage", read);
+    return () => {
+      window.removeEventListener("lg:rpc", read);
+      window.removeEventListener("storage", read);
+    };
   }, []);
+  return custom;
+}
+
+/** Whether the last read went to the own RPC, or fell back to the shared endpoint. */
+function useRpcRoute(): RpcRoute {
+  const [r, setR] = useState<RpcRoute>("shared");
+  useEffect(() => {
+    setR(rpcRoute());
+    const on = (e: Event) => setR((e as CustomEvent<RpcRoute>).detail);
+    window.addEventListener("lg:rpc-route", on);
+    return () => window.removeEventListener("lg:rpc-route", on);
+  }, []);
+  return r;
+}
+
+/**
+ * Small status + button that opens the dialog. `wallets` tunes the speed note. `header`: icon-only below 640 px.
+ * When the own RPC failed and reads fell back to the shared endpoint, the button says so.
+ */
+export function RpcSettingsButton({ wallets = 1, compact = false, header = false }: { wallets?: number; compact?: boolean; header?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const custom = useCustomRpc();
+  const route = useRpcRoute();
+  const fellBack = !!custom && route === "fallback";
   return (
     <>
-      <button className={`btn btn-sm ${compact ? "btn-ghost" : ""}`} onClick={() => setOpen(true)} title="RPC endpoint">
-        {custom ? <Bolt size={13} className="text-safe" /> : <Gear size={13} />}
-        {custom ? <span className="num">{rpcHost(custom)}</span> : "Use your own RPC"}
+      <button
+        className={`btn btn-sm ${compact || header ? "btn-ghost" : ""}`}
+        onClick={() => setOpen(true)}
+        title={custom ? (fellBack ? `${rpcHost(custom)} failed: reading through the shared endpoint` : `Own RPC: ${rpcHost(custom)}`) : "RPC endpoint: shared. Use your own"}
+        aria-label={header ? "RPC settings" : undefined}
+      >
+        {custom ? fellBack ? <Alert size={13} className="text-watch" /> : <Bolt size={13} className="text-safe" /> : <Gear size={13} />}
+        <span className={header ? "hidden lg:inline" : ""}>
+          {custom ? <span className="num">{rpcHost(custom)}{fellBack ? " · fallback" : ""}</span> : header ? "RPC" : "Use your own RPC"}
+        </span>
       </button>
       {open && <RpcSettings wallets={wallets} onClose={() => setOpen(false)} />}
     </>
@@ -116,7 +151,9 @@ export default function RpcSettings({ onClose, wallets = 1 }: { onClose: () => v
           <Lock size={14} className="mt-0.5 shrink-0 text-safe" />
           <span>
             <b className="text-ink">Stays in your browser.</b> The URL is saved in this browser&apos;s local storage and requests go straight from your
-            browser to your provider. It is never sent to our server and never appears in a link.
+            browser to your provider: position reads, and the simulation and sending of your own add-collateral transaction. It is never sent to our
+            server, never logged and never appears in a link. If it stops answering, reads fall back to the shared endpoint and the RPC button says so.
+            Your provider sees which wallets you look at.
           </span>
         </p>
 
@@ -134,6 +171,11 @@ export default function RpcSettings({ onClose, wallets = 1 }: { onClose: () => v
               <span className="num text-muted">
                 answered in {test.ms} ms · slot {test.slot.toLocaleString("en-US")}
               </span>
+              {test.warning && (
+                <span className="flex w-full items-start gap-1.5 text-[13px] text-watch">
+                  <Alert size={14} className="mt-0.5 shrink-0" /> {test.warning}
+                </span>
+              )}
             </p>
           )}
           {test && test !== "running" && !test.ok && (

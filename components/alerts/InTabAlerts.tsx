@@ -1,7 +1,7 @@
 "use client";
 // M6 in-tab alerts: browser Notification + an in-page banner when any position's distance drops below the chosen %.
 // Threshold and on/off persist in localStorage per wallet. Works only while this tab is open (the UI says so).
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { clampThreshold, detectCrossings, type AlertEvent, type Watched } from "@/lib/alerts/crossing";
 import { fmtPct } from "@/lib/format";
 import { Alert, Bell, CheckCircle, Close } from "@/components/ui/icons";
@@ -31,6 +31,7 @@ export default function InTabAlerts({ address, items, scope = "any position" }: 
   const [perm, setPerm] = useState<NotificationPermission | "unsupported">("default");
   const [banners, setBanners] = useState<(AlertEvent & { at: number })[]>([]);
   const armed = useRef<Set<string>>(new Set());
+  const inputId = useId();
 
   useEffect(() => {
     setCfg(load(address));
@@ -89,10 +90,10 @@ export default function InTabAlerts({ address, items, scope = "any position" }: 
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <span>Warn me when {scope} is closer than</span>
-        <label className="sr-only" htmlFor="alert-pct">Alert threshold in percent</label>
+        <label className="sr-only" htmlFor={inputId}>Alert threshold in percent</label>
         <span className="relative">
           <input
-            id="alert-pct"
+            id={inputId}
             type="number"
             inputMode="decimal"
             min={0.5}

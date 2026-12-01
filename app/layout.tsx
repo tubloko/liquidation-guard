@@ -5,6 +5,8 @@ import "./globals.css";
 import WalletProvider from "@/components/wallet/WalletProvider";
 import ConnectButton from "@/components/wallet/ConnectButton";
 import ThemeToggle, { THEME_SCRIPT } from "@/components/ui/ThemeToggle";
+import WalletsLink from "@/components/watchlist/WalletsLink";
+import { RpcSettingsButton } from "@/components/settings/RpcSettings";
 import { Github, Layers, Logo } from "@/components/ui/icons";
 
 const sans = Geist({ subsets: ["latin"], variable: "--font-sans-loaded", display: "swap" });
@@ -57,7 +59,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                   <span className="sm:lowercase">Map</span>
                 </span>
               </Link>
+              <WalletsLink />
               <div className="ml-auto flex items-center gap-1">
+                <RpcSettingsButton header />
                 <ThemeToggle className="hidden sm:inline-flex" />
                 <ConnectButton />
               </div>
@@ -71,7 +75,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <span className="flex items-center gap-2">
                 <Logo size={18} /> Liquidation Guard
               </span>
-              <span>Read-only. No keys, no accounts, no custody.</span>
+              <span>Read-only. No keys, no accounts, no custody. Watchlist and RPC setting stay in this browser.</span>
               <span className="flex items-center gap-1 sm:ml-auto">
                 <a className="btn btn-ghost btn-sm" href="https://github.com/tubloko/liquidation-guard" target="_blank" rel="noreferrer">
                   <Github size={15} /> Open source (MIT)

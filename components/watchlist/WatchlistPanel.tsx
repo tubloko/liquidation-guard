@@ -91,7 +91,7 @@ export default function WatchlistPanel({
       </>
     );
     return (
-      <li key={w.address} className={`group/row relative flex items-center gap-2 rounded-lg px-2 py-1.5 ${isSel ? "bg-surface-2 ring-1 ring-line-strong" : "hover:bg-surface-2/70"}`} data-load={s?.load}>
+      <li key={w.address} className={`group/row relative flex items-center gap-2 rounded-lg px-2 py-1.5 ${isSel ? "bg-surface-2 ring-1 ring-line-strong" : "hover:bg-surface-2/70"}`} data-load={s?.load} data-pending={s?.pending ? "true" : undefined}>
         {editing === w.address ? (
           <EditRow wallet={w} onUpdate={onUpdate} onDone={() => setEditing(null)} />
         ) : (
@@ -123,7 +123,10 @@ export default function WatchlistPanel({
                 )}
                 {(s?.load === "ready" || s?.load === "stale") && (
                   <>
-                    <span className="text-muted">{s.positions ? `${s.positions} · ${fmtUsd(s.sizeUsd ?? 0, { compact: true })}` : "no positions"}</span>
+                    <span className="whitespace-nowrap text-muted" title={s.pending ? `${s.pending} still loading` : undefined}>
+                      {s.positions ? `${s.positions} · ${fmtUsd(s.sizeUsd ?? 0, { compact: true })}` : s.pending ? "" : "no positions"}
+                      {s.pending && <Spinner size={11} className="ml-1 inline" />}
+                    </span>
                     {s.closest !== null && s.closest !== undefined && (
                       <span className="lvl-text w-11 font-semibold" data-level={s.closest <= 0 ? "liquidated" : s.closest < 0.05 ? "danger" : s.closest < 0.1 ? "watch" : "safe"}>
                         {fmtPct(s.closest)}

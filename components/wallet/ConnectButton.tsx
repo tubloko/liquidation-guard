@@ -1,6 +1,7 @@
 "use client";
 // Own connect control (no wallet-adapter-react-ui) so the design pass owns it. Solflare listed first, Phantom second.
-// Connecting requests the public key only; then we open that wallet's cockpit.
+// Connecting requests the public key only; then (navigate) we open that wallet's cockpit. Only a connect started
+// from this button navigates: an account switch inside the extension never moves the page.
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useWallet } from "@solana/wallet-adapter-react";
@@ -21,14 +22,17 @@ interface Props {
   /** Menu alignment. */
   align?: "left" | "right";
   className?: string;
+  /** Small button (inside a wallet block). */
+  small?: boolean;
 }
 
-export default function ConnectButton({ navigate = true, label = "Connect wallet", shortLabel = "Connect", variant = "primary", align = "right", className = "" }: Props) {
+export default function ConnectButton({ navigate = true, label = "Connect wallet", shortLabel = "Connect", variant = "primary", align = "right", className = "", small = false }: Props) {
   const { wallets, wallet, select, connect, disconnect, connected, connecting, publicKey } = useWallet();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pending = useRef(false);
+  const goAfterConnect = useRef(false);
   const root = useRef<HTMLDivElement>(null);
 
   const detected = wallets
@@ -43,7 +47,9 @@ export default function ConnectButton({ navigate = true, label = "Connect wallet
   }, [wallet, connected, connecting, connect]);
 
   useEffect(() => {
-    if (connected && publicKey && navigate) router.push(`/w/${publicKey.toBase58()}`);
+    if (!connected || !publicKey || !goAfterConnect.current) return;
+    goAfterConnect.current = false;
+    if (navigate) router.push(`/w/${publicKey.toBase58()}`);
   }, [connected, publicKey, navigate, router]);
 
   useEffect(() => {
@@ -76,7 +82,7 @@ export default function ConnectButton({ navigate = true, label = "Connect wallet
   return (
     <div ref={root} className={`relative text-sm ${className}`}>
       <button
-        className={`btn ${variant === "primary" ? "btn-primary" : ""}`}
+        className={`btn ${variant === "primary" ? "btn-primary" : ""} ${small ? "btn-sm" : ""}`}
         onClick={() => setOpen((o) => !o)}
         disabled={connecting}
         aria-expanded={open}
@@ -112,6 +118,7 @@ export default function ConnectButton({ navigate = true, label = "Connect wallet
                 setError(null);
                 setOpen(false);
                 pending.current = true;
+                goAfterConnect.current = true;
                 select(w.adapter.name as WalletName);
               }}
             >

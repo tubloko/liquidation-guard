@@ -1,7 +1,8 @@
 // A one-at-a-time request queue for a rate-limited public API (Phoenix: ~20-request bursts get HTTP 429 with
 // retry-after: 2, measured 2026-12-01). Starts at most one task per `minGapMs`; on a 429 the WHOLE queue waits
 // (retry-after or exponential backoff, whichever is longer) and the task is retried at the head of the queue.
-// Identical keys that are already waiting or running share one promise (dedupe). Clock and sleep are injected
+// Identical keys that are already waiting or running share one promise (dedupe). `low` tasks (e.g. hourly funding)
+// wait behind every normal task (e.g. positions), so positions of all wallets arrive first. Clock and sleep are injected
 // so the pacing is unit-tested without real time.
 export interface QueueOptions {
   minGapMs?: number;
@@ -25,6 +26,7 @@ interface Item {
   resolve: (v: unknown) => void;
   reject: (e: unknown) => void;
   signal?: AbortSignal;
+  low: boolean;
 }
 
 export class RateQueue {
@@ -54,11 +56,14 @@ export class RateQueue {
     return this.pending.has(key);
   }
 
-  run<T>(key: string, task: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+  run<T>(key: string, task: () => Promise<T>, signal?: AbortSignal, o: { low?: boolean } = {}): Promise<T> {
     const existing = this.pending.get(key);
     if (existing) return existing as Promise<T>;
     const p = new Promise<T>((resolve, reject) => {
-      this.items.push({ key, task, attempts: 0, resolve: resolve as (v: unknown) => void, reject, signal });
+      const it: Item = { key, task, attempts: 0, resolve: resolve as (v: unknown) => void, reject, signal, low: !!o.low };
+      const firstLow = it.low ? -1 : this.items.findIndex((x) => x.low);
+      if (firstLow === -1) this.items.push(it);
+      else this.items.splice(firstLow, 0, it);
     });
     this.pending.set(key, p);
     const clear = () => this.pending.get(key) === p && this.pending.delete(key);
