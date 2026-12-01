@@ -18,6 +18,7 @@ export const ALLOWED_METHODS = new Set([
   "getLatestBlockhash",
   "getSignatureStatuses",
   "getSlot",
+  "getBlockHeight", // expiry check of a signed request (finalized height vs lastValidBlockHeight)
   "simulateTransaction", // add-collateral tx only, sigVerify false (see checkTxParams)
   "sendTransaction", //     add-collateral tx only, signed (see checkTxParams)
 ]);

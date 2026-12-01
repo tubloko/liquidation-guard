@@ -5,7 +5,8 @@ import { b64ToBytes } from "../jupiter/bytes";
 import { loadCustomRpc } from "../settings/rpc";
 
 export class RpcError extends Error {
-  constructor(message: string, public readonly status?: number) {
+  /** `code` is set when the node answered with a JSON-RPC error (the request reached it and was refused). */
+  constructor(message: string, public readonly status?: number, public readonly code?: number) {
     super(message);
   }
 }
@@ -68,7 +69,7 @@ async function rpcAt<T>(url: string, method: string, params: unknown[], o: RpcOp
     } catch {
       throw new RpcError(`${method}: HTTP ${res.status}, not JSON`, res.status);
     }
-    if (j.error) throw new RpcError(`${method}: ${j.error.message ?? "error"}`, res.status);
+    if (j.error) throw new RpcError(`${method}: ${j.error.message ?? "error"}`, res.status, typeof j.error.code === "number" ? j.error.code : -1);
     return j.result as T;
   }
   throw lastErr;

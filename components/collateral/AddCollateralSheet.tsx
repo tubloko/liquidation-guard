@@ -9,8 +9,10 @@ import type { JupiterPosition } from "@/lib/jupiter/positions";
 import type { Custody } from "@/lib/jupiter/layout";
 import { CUSTODIES } from "@/lib/jupiter/constants";
 import { PERPS_PROGRAM_ID } from "@/lib/tx/constants";
-import { SUPPORTED_COLLATERAL, formatUnits, parseAmount, prepareAddCollateral, previewAdd, sendSigned, track, type Prepared, type TrackEvent } from "@/lib/tx/flow";
+import { SUPPORTED_COLLATERAL, formatUnits, parseAmount, prepareAddCollateral, previewAdd, sendSigned, watchRequest, type Prepared } from "@/lib/tx/flow";
 import { verifySignedTransaction } from "@/lib/tx/signed";
+import { isTerminal, type PostSignState } from "@/lib/tx/status";
+import { clearPending, FORGET_AFTER_MS, loadPending, savePending, type PendingRequest } from "@/lib/tx/pending";
 import { fmtPct, fmtPrice, fmtUsd, shortAddr } from "@/lib/format";
 import ConnectButton from "../wallet/ConnectButton";
 import type { WalletTag } from "@/lib/watchlist/types";
@@ -22,6 +24,7 @@ import { SwitchPrompt } from "../wallet/WalletPrompts";
 
 const MAX_AGE_MS = 45_000;
 const explorer = (kind: "tx" | "account", v: string) => `https://solscan.io/${kind}/${v}`;
+const JUP_PERPS_UI = "https://jup.ag/perps";
 
 interface Props {
   owner: string;
@@ -43,7 +46,16 @@ interface Props {
   onSwitchWallet?: () => void;
 }
 
-type Phase = { k: "edit" } | { k: "preparing" } | { k: "ready"; p: Prepared } | { k: "error"; msg: string } | { k: "signing"; p: Prepared } | { k: "sent"; sig: string; p: Prepared; ev: TrackEvent };
+/** Prepared + the "liquidation price moves to" figure computed from the prepared amount (not the live input). */
+type Ready = Prepared & { liqAfter: number | null };
+type Phase =
+  | { k: "edit" }
+  | { k: "preparing" }
+  | { k: "ready"; p: Ready }
+  | { k: "error"; msg: string }
+  | { k: "signing"; p: Ready }
+  // After the signed bytes were verified: tracked from chain data until a terminal state (lib/tx/status.ts).
+  | { k: "tracking"; rec: PendingRequest; st: PostSignState | null; p?: Ready };
 
 export default function AddCollateralSheet({ owner, position, custody, collateralCustody, mark, collateralPrice, onClose, onDone, ownerTag, onSwitchWallet }: Props) {
   // signTransaction only: the app broadcasts the signed bytes itself after checking them (never signAndSend).
@@ -70,6 +82,29 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose, phase.k]);
   useEffect(() => () => ctrl.current?.abort(), []);
+
+  // Watches a signed request; `send` only for a broadcast started in this sheet. Closing the sheet stops watching,
+  // never the broadcast; the stored record brings the status back when the sheet is opened again.
+  const watch = (rec: PendingRequest, send?: Promise<unknown>, p?: Ready) => {
+    ctrl.current?.abort();
+    const c = new AbortController();
+    ctrl.current = c;
+    setPhase({ k: "tracking", rec, st: null, p });
+    void watchRequest({
+      rec, send, signal: c.signal,
+      onState: (st) => {
+        if (c.signal.aborted) return;
+        setPhase({ k: "tracking", rec, st, p });
+        if (st.k === "filled") onDone();
+      },
+    }).catch(() => {});
+  };
+  // Idempotency: an unresolved request for this position (from this or an earlier visit) blocks a new deposit.
+  useEffect(() => {
+    const rec = loadPending(position.pubkey);
+    if (rec) watch(rec);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [position.pubkey]);
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -95,23 +130,30 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
 
   const prepare = async () => {
     if (!amount) return;
+    const pending = loadPending(position.pubkey);
+    if (pending) return watch(pending);
     ctrl.current?.abort();
     ctrl.current = new AbortController();
     setPhase({ k: "preparing" });
     try {
-      const { prepared } = await prepareAddCollateral({
+      const { fresh, prepared } = await prepareAddCollateral({
         position: position.pubkey, custody: CUSTODIES[position.market], collateralCustody: CUSTODIES[position.collateral],
         wallet: owner, amount, mark, signal: ctrl.current.signal,
       });
+      let liqAfter: number | null = null;
+      try {
+        liqAfter = previewAdd(fresh, prepared.guard.params.collateralTokenDelta, col!.decimals, collateralPrice, mark, Math.floor(Date.now() / 1000)).liqAfter;
+      } catch {}
       setNow(Date.now());
-      setPhase({ k: "ready", p: prepared });
+      setPhase({ k: "ready", p: { ...prepared, liqAfter } });
     } catch (e) {
       if (!ctrl.current.signal.aborted) setPhase({ k: "error", msg: e instanceof Error ? e.message : String(e) });
     }
   };
 
-  const sign = async (p: Prepared) => {
+  const sign = async (p: Ready) => {
     if (!isOwner || !p.sim.ok || Date.now() - p.preparedAt > MAX_AGE_MS) return;
+    if (loadPending(position.pubkey)) return watch(loadPending(position.pubkey)!);
     if (!signTransaction) {
       setPhase({ k: "error", msg: `${wallet?.adapter.name ?? "This wallet"} only offers sign-and-send, where the wallet may change the transaction and broadcast it itself. This app only sends transactions it can check after signing, so it does not ask this wallet to sign. Nothing was sent.` });
       return;
@@ -121,7 +163,8 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
     try {
       signed = (await signTransaction(p.tx)).serialize();
     } catch (e) {
-      setPhase({ k: "error", msg: `Wallet: ${e instanceof Error ? e.message : String(e)}. Nothing was sent.` });
+      // signTransaction only returns bytes; this app never broadcast anything, and the wallet was not asked to.
+      setPhase({ k: "error", msg: `Wallet: ${e instanceof Error ? e.message : String(e)}. Nothing was sent by this app.` });
       return;
     }
     let v;
@@ -131,22 +174,24 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
       setPhase({ k: "error", msg: e instanceof Error ? e.message : String(e) });
       return;
     }
-    const sig = v.signature;
-    const c = new AbortController();
-    ctrl.current = c;
-    setPhase({ k: "sent", sig, p, ev: { stage: "confirming" } });
-    try {
-      await sendSigned(v.base64, { signal: c.signal });
-    } catch (e) {
-      // Preflight refusals mean nothing was broadcast; tracking the signature tells the two cases apart.
+    const rec: PendingRequest = {
+      v: 1, position: position.pubkey, owner, signature: v.signature, positionRequest: p.guard.positionRequest, positionRequestAta: p.guard.positionRequestAta,
+      lastValidBlockHeight: p.lastValidBlockHeight, collateralBefore: p.collateralUsdBefore.toString(),
+      amount: `${formatUnits(p.guard.params.collateralTokenDelta, col!.decimals)} ${col!.symbol}`, createdAt: Date.now(),
+    };
+    // Stored before broadcasting: without it a reload could not stop a second deposit while this one may land.
+    if (!savePending(rec)) {
+      setPhase({ k: "error", msg: "This browser blocks local storage, so the app cannot remember the request across a reload and cannot guarantee it will not send a second one. Nothing was sent." });
+      return;
     }
-    void track({
-      signature: sig, position: position.pubkey, positionRequest: p.guard.positionRequest, collateralUsdBefore: position.core!.collateralUsd,
-      signal: c.signal, onEvent: (ev) => {
-        setPhase({ k: "sent", sig, p, ev });
-        if (ev.stage === "filled" || ev.stage === "returned") onDone();
-      },
-    }).catch(() => {});
+    watch(rec, sendSigned(v.base64), p);
+  };
+
+  const forget = (rec: PendingRequest) => {
+    if (!window.confirm("Forget this request? Only do this after checking on Solscan that the request account is closed. If it is still open, a new deposit is a second, separate deposit.")) return;
+    ctrl.current?.abort();
+    clearPending(rec.position);
+    setPhase({ k: "edit" });
   };
 
   // Bring the result into view when the simulation finishes (the sheet is taller than a phone screen).
@@ -157,11 +202,12 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
 
   const title = `${position.market} ${position.side === "long" ? "Long" : "Short"}`;
   const stale = phase.k === "ready" && now - phase.p.preparedAt > MAX_AGE_MS;
-  const busy = phase.k === "preparing" || phase.k === "signing" || phase.k === "sent";
+  const unresolved = phase.k === "tracking" && (phase.st === null || !isTerminal(phase.st));
+  const busy = phase.k === "preparing" || phase.k === "signing" || unresolved;
   const simFailed = phase.k === "ready" && !phase.p.sim.ok;
   // Stepper: 1 amount -> 2 simulate -> 3 review -> 4 sign.
   const step = phase.k === "edit" || phase.k === "error" ? 1 : phase.k === "preparing" ? 2 : phase.k === "ready" ? 3 : 4;
-  const done = phase.k === "sent" && phase.ev.stage === "filled";
+  const done = phase.k === "tracking" && phase.st?.k === "filled";
   const distNow = preview?.distBefore ?? (mark > 0 ? (position.side === "long" ? (mark - position.liquidationPrice) / mark : (position.liquidationPrice - mark) / mark) : null);
 
   return (
@@ -220,7 +266,7 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
               <XOctagon size={15} /> This position&apos;s collateral token is not supported (SOL, USDC, USDT only).
             </p>
           )}
-          {!position.core && (
+          {!position.core && phase.k !== "tracking" && (
             <p className="mt-3 flex items-center gap-2 text-sm text-danger">
               <XOctagon size={15} /> Exact on-chain data unavailable (API fallback): cannot build safely.
             </p>
@@ -244,10 +290,10 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
                       value={text}
                       onChange={(e) => {
                         setText(e.target.value);
-                        if (phase.k !== "edit" && phase.k !== "preparing") setPhase({ k: "edit" });
+                        if (phase.k === "ready" || phase.k === "error" || (phase.k === "tracking" && !unresolved)) setPhase({ k: "edit" });
                       }}
                       aria-invalid={text !== "" && amount === null}
-                      disabled={phase.k === "signing" || phase.k === "sent"}
+                      disabled={busy}
                     />
                     <span className="num pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted">
                       {preview ? `≈ ${fmtUsd(preview.addedUsd)}` : col.symbol}
@@ -311,10 +357,10 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
             </p>
           )}
 
-          {(phase.k === "ready" || phase.k === "signing" || phase.k === "sent") && (
-            <Review p={phase.p} position={position} symbol={col!.symbol} decimals={col!.decimals} title={title} liqAfter={preview?.liqAfter ?? null} />
+          {(phase.k === "ready" || phase.k === "signing" || (phase.k === "tracking" && phase.p)) && col && (
+            <Review p={phase.p!} position={position} symbol={col.symbol} decimals={col.decimals} title={title} liqAfter={phase.p!.liqAfter} />
           )}
-          {phase.k === "sent" && <Status sig={phase.sig} ev={phase.ev} p={phase.p} />}
+          {phase.k === "tracking" && <Status rec={phase.rec} st={phase.st} onForget={() => forget(phase.rec)} />}
         </div>
 
         {(phase.k === "ready" || phase.k === "signing") && (
@@ -492,38 +538,70 @@ function Review({ p, position, symbol, decimals, title, liqAfter }: { p: Prepare
   );
 }
 
-function Status({ sig, ev, p }: { sig: string; ev: TrackEvent; p: Prepared }) {
-  const link = (
-    <a className="num underline decoration-[var(--border-strong)] underline-offset-2" href={explorer("tx", sig)} target="_blank" rel="noreferrer">
-      {shortAddr(sig)}
+function Status({ rec, st, onForget }: { rec: PendingRequest; st: PostSignState | null; onForget: () => void }) {
+  const link = (kind: "tx" | "account", v: string) => (
+    <a className="num inline-flex items-center gap-1 underline decoration-[var(--border-strong)] underline-offset-2" href={explorer(kind, v)} target="_blank" rel="noreferrer">
+      {shortAddr(v)} <External size={11} />
     </a>
   );
-  const level = ev.stage === "filled" ? "safe" : ev.stage === "failed" ? "danger" : ev.stage === "pending-timeout" || ev.stage === "returned" ? "watch" : "unknown";
-  const working = ev.stage === "confirming" || ev.stage === "waiting-keeper";
+  const tx = link("tx", rec.signature);
+  const k = st?.k ?? "checking";
+  const level = k === "filled" ? "safe" : k === "failed" ? "danger" : k === "expired" || k === "closed-unfilled" ? "watch" : "unknown";
+  const working = !st || !isTerminal(st);
+  const age = Date.now() - rec.createdAt;
+  const slow = age > 120_000;
   return (
-    <div role="status" data-level={level} className="mt-4 flex items-start gap-2.5 rounded-xl border p-3.5 text-sm"
+    <div role="status" aria-live="polite" data-level={level} data-post-sign={k} className="mt-4 flex items-start gap-2.5 rounded-xl border p-3.5 text-sm"
       style={{ borderColor: "color-mix(in srgb, var(--lvl) 40%, transparent)", background: "color-mix(in srgb, var(--lvl) 8%, transparent)" }}>
       <span className="lvl-text mt-0.5 shrink-0">
-        {working ? <Spinner size={16} /> : ev.stage === "filled" ? <CheckCircle size={16} /> : ev.stage === "failed" ? <XOctagon size={16} /> : <Alert size={16} />}
+        {working ? <Spinner size={16} /> : k === "filled" ? <CheckCircle size={16} /> : k === "failed" ? <XOctagon size={16} /> : <Alert size={16} />}
       </span>
-      <div>
-        {ev.stage === "confirming" && <p>Sent {link}. Waiting for confirmation…</p>}
-        {ev.stage === "failed" && <p className="text-danger">Transaction {link} failed on chain: {ev.error}</p>}
-        {ev.stage === "waiting-keeper" && <p>Confirmed {link}. Waiting for Jupiter&apos;s keeper to execute the request (usually seconds)…</p>}
-        {ev.stage === "filled" && (
-          <p data-state="safe">
-            <span className="state-text font-semibold">Done.</span> Collateral <span className="num">{fmtUsd(ev.collateralUsdBefore)} → {fmtUsd(ev.collateralUsdAfter)}</span>. Tx {link}.
+      <div className="flex min-w-0 flex-col gap-1.5">
+        {k === "checking" && <p>Checking the chain for your earlier request {tx} ({rec.amount})… A new deposit is blocked until its outcome is known.</p>}
+        {k === "sending" && <p>Signed bytes verified. Broadcasting {tx}… Do not sign again.</p>}
+        {k === "submitted" && <p>Sent {tx}. Not yet confirmed on chain; checking. Do not sign again.</p>}
+        {st?.k === "refused-checking" && (
+          <p>The RPC node refused the transaction ({st.error}), so it was most likely not broadcast. Checking until its blockhash expires (about a minute) to confirm nothing moved. Do not sign again yet.</p>
+        )}
+        {st?.k === "unknown" && <p>Status unknown: {st.reason}. Still checking; do not sign again. You can look the transaction up yourself: {tx}.</p>}
+        {st?.k === "expired" && (
+          <p>
+            Not landed: the transaction&apos;s blockhash expired (finalized block height passed its limit) and the network never recorded it{st.refused ? ` (refused: ${st.refused})` : ""}.
+            Nothing moved. You can prepare a new deposit.
           </p>
         )}
-        {ev.stage === "returned" && <p>The keeper closed the request without executing it; your tokens and rent were returned. Tx {link}.</p>}
-        {ev.stage === "pending-timeout" && (
+        {st?.k === "failed" && (
+          <p className="text-danger">Landed with an error ({st.error}): the program rejected it, so no collateral moved; only the network fee was charged. Tx {tx}.</p>
+        )}
+        {k === "pending-keeper" && (
           <p>
-            Request submitted ({link}); Jupiter&apos;s keeper has not executed it within 60 s. Funds are in the request escrow{" "}
-            <a className="num underline" href={explorer("account", p.guard.positionRequest)} target="_blank" rel="noreferrer">
-              {shortAddr(p.guard.positionRequest)}
-            </a>{" "}
-            until it does or closes it.
+            Confirmed on chain ({tx}). Your {rec.amount} sits in the request escrow {link("account", rec.positionRequestAta)} until Jupiter&apos;s keeper executes the
+            request (usually seconds).{slow ? " This is taking longer than usual." : ""}
           </p>
+        )}
+        {st?.k === "filled" && (
+          <p data-state="safe">
+            <span className="state-text font-semibold">Done, confirmed on chain.</span> Collateral <span className="num">{fmtUsd(st.before)} → {fmtUsd(st.after)}</span>. Tx {tx}.
+          </p>
+        )}
+        {k === "closed-unfilled" && (
+          <p>
+            Jupiter&apos;s keeper closed the request without executing it; the position&apos;s collateral did not change. The program&apos;s close instruction sends the escrowed
+            tokens and rent back to your wallet: check the request {link("account", rec.positionRequest)} on Solscan. Tx {tx}.
+          </p>
+        )}
+        {working && (k === "pending-keeper" || k === "unknown" || slow) && (
+          <p className="text-xs text-muted">
+            Only Jupiter&apos;s keeper can execute or close a request (the program&apos;s <code>closePositionRequest</code> requires the keeper&apos;s signature), so this app has no
+            cancel button. Request account: {link("account", rec.positionRequest)}. You can also check the position on{" "}
+            <a className="underline" href={JUP_PERPS_UI} target="_blank" rel="noreferrer">jup.ag/perps</a>. You can close this window: the request is remembered in this
+            browser and a new deposit for this position stays blocked until its outcome is known.
+          </p>
+        )}
+        {working && age > FORGET_AFTER_MS && (
+          <button className="btn btn-ghost self-start text-xs" onClick={onForget}>
+            I checked on Solscan: forget this request
+          </button>
         )}
       </div>
     </div>

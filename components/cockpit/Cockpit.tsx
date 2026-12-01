@@ -196,21 +196,36 @@ export default function Cockpit({ initial = null }: { initial?: string | null })
     [findJup, marks.data],
   );
   const add = addId ? findJup(addId) : null;
-  const addSheet =
-    add && add.w.custodies[add.p.market] && add.w.custodies[add.p.collateral] && marks.data?.[add.p.market] ? (
-      <AddCollateralSheet
-        owner={add.owner}
-        position={add.p}
-        custody={add.w.custodies[add.p.market]!}
-        collateralCustody={add.w.custodies[add.p.collateral]!}
-        mark={marks.data[add.p.market]!}
-        collateralPrice={add.p.collateral === "SOL" ? marks.data.SOL ?? 0 : 1}
-        ownerTag={tags[add.owner]}
-        onSwitchWallet={stepFor(add.owner) === "switch-wallet" && tags[add.owner].via ? () => void ext.use(tags[add.owner].via!) : undefined}
-        onClose={() => setAddId(null)}
-        onDone={() => multi.refreshOne(add.owner)}
-      />
-    ) : null;
+  // The open sheet keeps the last complete inputs it had: one failed mark poll, a Jupiter read falling back to the
+  // API or the position disappearing after a fill must not unmount it while the wallet is open or a request is tracked.
+  type SheetInputs = { owner: string; p: NonNullable<typeof add>["p"]; custody: NonNullable<NonNullable<typeof add>["w"]["custodies"][CustodySymbol]>; collateralCustody: NonNullable<NonNullable<typeof add>["w"]["custodies"][CustodySymbol]>; mark: number; collateralPrice: number };
+  const lastSheet = useRef<{ id: string; v: SheetInputs } | null>(null);
+  let sheet: SheetInputs | null = null;
+  if (add && addId) {
+    const custody = add.w.custodies[add.p.market], cc = add.w.custodies[add.p.collateral], mark = marks.data?.[add.p.market];
+    const prev = lastSheet.current?.id === addId ? lastSheet.current.v : null;
+    const m = mark ?? prev?.mark;
+    const solPx = add.p.collateral === "SOL" ? marks.data?.SOL ?? prev?.collateralPrice : 1;
+    if (custody && cc && m && solPx) sheet = { owner: add.owner, p: add.p.core || !prev ? add.p : { ...add.p, core: prev.p.core }, custody, collateralCustody: cc, mark: m, collateralPrice: solPx };
+  }
+  if (sheet && addId) lastSheet.current = { id: addId, v: sheet };
+  else if (addId && lastSheet.current?.id === addId) sheet = lastSheet.current.v;
+  else if (!addId) lastSheet.current = null;
+  const addSheet = sheet ? (
+    <AddCollateralSheet
+      key={sheet.p.pubkey}
+      owner={sheet.owner}
+      position={sheet.p}
+      custody={sheet.custody}
+      collateralCustody={sheet.collateralCustody}
+      mark={sheet.mark}
+      collateralPrice={sheet.collateralPrice}
+      ownerTag={tags[sheet.owner]}
+      onSwitchWallet={stepFor(sheet.owner) === "switch-wallet" && tags[sheet.owner]?.via ? () => void ext.use(tags[sheet!.owner].via!) : undefined}
+      onClose={() => setAddId(null)}
+      onDone={() => multi.refreshOne(sheet!.owner)}
+    />
+  ) : null;
 
   const [mode, setMode] = useState<"wallet" | "risk">("wallet");
   const onRowAlert = (id: string) => {

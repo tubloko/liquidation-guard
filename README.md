@@ -68,7 +68,18 @@ Safety sequence, all in code and tests:
    instruction, refuses the broadcast and says what changed. The guard runs again on the signed bytes, and the app
    broadcasts exactly those bytes via `/api/rpc` `sendTransaction` (preflight on). A wallet that only offers
    sign-and-send is refused rather than sent an unchecked transaction.
-6. Status after signing (see below) is derived only from confirmed chain data.
+6. Status after signing is derived only from chain data (`lib/tx/status.ts`, `lib/tx/flow.ts` `watchRequest`):
+   *sending → submitted → confirmed, waiting for the keeper → filled / closed without a fill*, plus *failed* (landed
+   with an error: fee only), *expired* (finalized block height passed the blockhash's `lastValidBlockHeight` and the
+   signature was never recorded: nothing moved) and *unknown* (status reads failing: keep checking, never "retry").
+   "Filled" needs the position's collateral above the value from the same fresh read the transaction was built from,
+   read at or after the transaction's slot; "closed" needs the request account seen and then gone (or gone on two
+   reads at or after that slot), so a lagging node cannot produce a false "returned".
+7. Idempotency: right after the signed bytes are verified, and before broadcasting, a per-position record
+   (`lg:pending-add:v1:<position>` in `localStorage`) is written; while it exists the sheet shows that request's
+   status and does not build a new one, also after a reload or in another tab. It is removed on a terminal state.
+   There is no cancel: the program's `closePositionRequest` requires the keeper's signature (IDL), so a stuck request
+   can only be executed or closed by Jupiter's keeper; the sheet links the request account on Solscan and jup.ag/perps.
 
 `/api/rpc` forwards `simulateTransaction` / `sendTransaction` only for transactions that pass the same structural
 allow-list, so the endpoint cannot relay anything else. Parity: our builder reproduces 3 mainnet

@@ -3,12 +3,14 @@
 // only for bytes that passed assertOnlyExpectedInstructions and a successful simulation. The signed bytes are then
 // checked again (lib/tx/signed.ts: byte-identical message + guard) and broadcast by sendSigned below.
 import { POSITION_OFFSETS, decodeCustody, decodePosition, type Custody, type PositionCore } from "../jupiter/layout";
-import { getMultipleAccounts, rpc, type RpcOptions } from "../rpc/client";
+import { getMultipleAccounts, rpc, RpcError, type RpcOptions } from "../rpc/client";
 import { liquidationPrice } from "../risk-core/jupiterMath";
 import { b64ToBytes } from "../jupiter/bytes";
 import { buildAddCollateralTx, ataAddress, randomCounter, slippageBound, type PositionRef } from "./build";
 import { assertOnlyExpectedInstructions, type GuardResult, type Intent } from "./guard";
 import { bytesToB64 } from "./wire";
+import { classify, initialFacts, isTerminal, withAccountRead, type Facts, type PostSignState, type SigObs } from "./status";
+import { clearPending, savePending, type PendingRequest } from "./pending";
 import { SLIPPAGE_FRACTION, SOL_RESERVE_LAMPORTS, USDC_MINT, USDT_MINT, WSOL_MINT } from "./constants";
 import type { VersionedTransaction } from "@solana/web3.js";
 
@@ -90,6 +92,8 @@ export interface Prepared {
   lastValidBlockHeight: number;
   sim: SimResult;
   balances: { lamports: bigint; token: bigint | null };
+  /** Position collateralUsd (x1e6) from the same fresh read the transaction was built from. */
+  collateralUsdBefore: bigint;
   preparedAt: number;
 }
 export interface SimResult {
@@ -145,7 +149,7 @@ export async function prepareAddCollateral(a: {
   const guard = assertOnlyExpectedInstructions(bytes, intent);
   const base64 = bytesToB64(bytes);
   const sim = await simulate(base64, guard, o);
-  return { fresh, prepared: { tx, base64, guard, intent, blockhash: bh.value.blockhash, lastValidBlockHeight: bh.value.lastValidBlockHeight, sim, balances: { lamports, token: tok }, preparedAt: Date.now() } };
+  return { fresh, prepared: { tx, base64, guard, intent, blockhash: bh.value.blockhash, lastValidBlockHeight: bh.value.lastValidBlockHeight, sim, balances: { lamports, token: tok }, collateralUsdBefore: fresh.core.collateralUsd, preparedAt: Date.now() } };
 }
 
 export async function simulate(base64: string, guard: GuardResult, o: RpcOptions = {}): Promise<SimResult> {
@@ -171,42 +175,102 @@ export async function sendSigned(base64: string, o: RpcOptions = {}): Promise<st
 // ---- after signing ------------------------------------------------------------------------------------------------
 const sleep = (ms: number, signal?: AbortSignal) =>
   new Promise<void>((res, rej) => {
+    if (signal?.aborted) return rej(new Error("aborted"));
     const t = setTimeout(res, ms);
     signal?.addEventListener("abort", () => (clearTimeout(t), rej(new Error("aborted"))), { once: true });
   });
 
-export type TrackEvent =
-  | { stage: "confirming" }
-  | { stage: "failed"; error: string }
-  | { stage: "waiting-keeper" }
-  | { stage: "filled"; collateralUsdBefore: number; collateralUsdAfter: number }
-  | { stage: "returned" }
-  | { stage: "pending-timeout" };
+/** Maps a sendTransaction failure: a JSON-RPC error = the node refused it (preflight); anything else = no answer. */
+export function sendOutcome(e: unknown): Facts["send"] {
+  if (e instanceof RpcError && e.code !== undefined) return { refused: e.message.replace(/^sendTransaction: /, "").slice(0, 300) };
+  return "no-answer";
+}
 
-/** Polls the signature, then the position (collateral rises = keeper filled) and the request account (closed). */
-export async function track(a: { signature: string; position: string; positionRequest: string; collateralUsdBefore: bigint; onEvent: (e: TrackEvent) => void; signal?: AbortSignal; timeoutMs?: number }) {
-  const o = { signal: a.signal, retries: 1 };
-  const t0 = Date.now(), limit = a.timeoutMs ?? 60_000;
-  a.onEvent({ stage: "confirming" });
-  for (;;) {
-    const r = await rpc<{ value: ({ err: unknown; confirmationStatus?: string } | null)[] }>("getSignatureStatuses", [[a.signature], { searchTransactionHistory: false }], o).catch(() => null);
-    const st = r?.value?.[0];
-    if (st?.err) return a.onEvent({ stage: "failed", error: JSON.stringify(st.err) });
-    if (st && (st.confirmationStatus === "confirmed" || st.confirmationStatus === "finalized")) break;
-    if (Date.now() - t0 > limit) return a.onEvent({ stage: "pending-timeout" });
-    await sleep(1500, a.signal);
+export interface ChainReader {
+  sigStatus(signature: string): Promise<SigObs>;
+  finalizedHeight(): Promise<number>;
+  accounts(position: string, request: string, minContextSlot: number): Promise<{ contextSlot: number; collateral: bigint | null; requestExists: boolean }>;
+}
+
+export const rpcReader = (o: RpcOptions = {}): ChainReader => ({
+  async sigStatus(signature) {
+    const r = await rpc<{ value: ({ err: unknown; confirmationStatus?: string; slot: number } | null)[] }>("getSignatureStatuses", [[signature], { searchTransactionHistory: true }], o);
+    const v = r.value?.[0];
+    if (!v) return { found: false };
+    const st = v.confirmationStatus === "finalized" || v.confirmationStatus === "confirmed" ? v.confirmationStatus : "processed";
+    return { found: true, err: v.err ?? null, status: st, slot: v.slot };
+  },
+  async finalizedHeight() {
+    return rpc<number>("getBlockHeight", [{ commitment: "finalized" }], o);
+  },
+  async accounts(position, request, minContextSlot) {
+    const r = await rpc<{ context: { slot: number }; value: ({ data: [string, string] } | null)[] }>(
+      "getMultipleAccounts",
+      [[position, request], { encoding: "base64", commitment: "confirmed", minContextSlot }],
+      o,
+    );
+    const pos = r.value[0] ? b64ToBytes(r.value[0].data[0]) : null;
+    const collateral = pos ? new DataView(pos.buffer, pos.byteOffset, pos.byteLength).getBigUint64(POSITION_OFFSETS.collateralUsd, true) : null;
+    return { contextSlot: r.context.slot, collateral, requestExists: r.value[1] !== null };
+  },
+});
+
+/** One poll: reads what is needed for the current facts. Never throws (a failed read sets readFailed). */
+export async function pollOnce(f: Facts, rec: Pick<PendingRequest, "signature" | "position" | "positionRequest">, r: ChainReader): Promise<Facts> {
+  let next: Facts = { ...f, readFailed: false };
+  try {
+    next.sig = await r.sigStatus(rec.signature);
+  } catch {
+    return { ...next, readFailed: true };
   }
-  a.onEvent({ stage: "waiting-keeper" });
+  const sig = next.sig;
+  try {
+    if (!sig.found || sig.status === "processed") next.finalizedHeight = await r.finalizedHeight();
+    else if (!sig.err) next = withAccountRead(next, await r.accounts(rec.position, rec.positionRequest, sig.slot));
+  } catch {
+    next.readFailed = true;
+  }
+  return next;
+}
+
+/**
+ * Watches a signed request until a terminal state (or `signal` aborts). `send` = the broadcast in flight (omit when
+ * resuming a stored record: the broadcast outcome is then unknown and only chain data decides). Keeps the stored
+ * pending record in sync and removes it on a terminal state.
+ */
+export async function watchRequest(a: {
+  rec: PendingRequest;
+  send?: Promise<unknown>;
+  onState: (s: PostSignState) => void;
+  signal?: AbortSignal;
+  reader?: ChainReader;
+  pollMs?: (elapsedMs: number) => number;
+  store?: { save: (r: PendingRequest) => void; clear: (position: string) => void };
+}): Promise<PostSignState> {
+  const reader = a.reader ?? rpcReader({ signal: a.signal, retries: 1 });
+  const store = a.store ?? { save: (r: PendingRequest) => void savePending(r), clear: (p: string) => clearPending(p) };
+  let sendRes: Facts["send"] = a.send ? "pending" : "no-answer";
+  a.send?.then(
+    () => (sendRes = "accepted"),
+    (e) => (sendRes = sendOutcome(e)),
+  );
+  let facts = initialFacts(a.rec.lastValidBlockHeight, BigInt(a.rec.collateralBefore), sendRes);
+  const t0 = Date.now();
+  let state = classify(facts);
+  if (a.send) a.onState(state); // a resumed record shows nothing until the first chain read
   for (;;) {
-    const { data } = await getMultipleAccounts([a.position, a.positionRequest], o).catch(() => ({ data: [undefined, undefined] as (Uint8Array | null | undefined)[] }));
-    const pos = data[0];
-    if (pos) {
-      const coll = new DataView(pos.buffer, pos.byteOffset, pos.byteLength).getBigUint64(POSITION_OFFSETS.collateralUsd, true);
-      if (coll > a.collateralUsdBefore) return a.onEvent({ stage: "filled", collateralUsdBefore: Number(a.collateralUsdBefore) / 1e6, collateralUsdAfter: Number(coll) / 1e6 });
-      if (data[1] === null) return a.onEvent({ stage: "returned" });
+    if (a.send && sendRes === "pending") await Promise.race([a.send.catch(() => {}), sleep(1500, a.signal)]);
+    facts = { ...(await pollOnce(facts, a.rec, reader)), send: sendRes };
+    state = classify(facts);
+    a.onState(state);
+    if (isTerminal(state)) {
+      store.clear(a.rec.position);
+      return state;
     }
-    if (Date.now() - t0 > limit) return a.onEvent({ stage: "pending-timeout" });
-    await sleep(2000, a.signal);
+    if (a.rec.last !== state.k) store.save({ ...a.rec, last: state.k });
+    a.rec = { ...a.rec, last: state.k };
+    const elapsed = Date.now() - t0;
+    await sleep(a.pollMs ? a.pollMs(elapsed) : elapsed < 120_000 ? 2000 : 6000, a.signal);
   }
 }
 
