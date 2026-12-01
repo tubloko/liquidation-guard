@@ -53,7 +53,7 @@ Safety sequence, all in code and tests:
 
 1. Fresh read of the position and its custodies; the connected wallet must be the position owner; balance check
    (amount + ~0.006 SOL for refundable rent and fees).
-2. `assertOnlyExpectedInstructions` parses the exact bytes to be signed and enforces: allowed programs only (ComputeBudget,
+2. `assertOnlyExpectedInstructions` parses the exact bytes handed to the wallet for signing and enforces: allowed programs only (ComputeBudget,
    System, Token, Associated Token, Jupiter Perps), the exact instruction sequence, one signer = fee payer = owner, no
    lookup tables, the request discriminator, size 0, no swap leg, the entered amount, the position's side, a price bound
    within the band around the mark, every one of the 16 accounts derived independently (funding ATA, `perpetuals`, request
@@ -63,8 +63,12 @@ Safety sequence, all in code and tests:
    is not offered.
 4. The review panel shows program, instruction, position, exact amount, the escrow account, price bound, fee, CU and the
    raw transaction. A pasted (not connected) wallet sees preview and simulation, never a sign button.
-5. `wallet.sendTransaction`; then the signature is confirmed and the position is polled until the collateral rises
-   (keeper filled), the request is closed unexecuted (funds returned), or 60 s pass.
+5. `wallet.signTransaction` (never sign-and-send). The signed transaction's message must be byte-identical to the
+   guarded and simulated message (`lib/tx/signed.ts`); any change, e.g. a wallet-injected priority-fee or assertion
+   instruction, refuses the broadcast and says what changed. The guard runs again on the signed bytes, and the app
+   broadcasts exactly those bytes via `/api/rpc` `sendTransaction` (preflight on). A wallet that only offers
+   sign-and-send is refused rather than sent an unchecked transaction.
+6. Status after signing (see below) is derived only from confirmed chain data.
 
 `/api/rpc` forwards `simulateTransaction` / `sendTransaction` only for transactions that pass the same structural
 allow-list, so the endpoint cannot relay anything else. Parity: our builder reproduces 3 mainnet

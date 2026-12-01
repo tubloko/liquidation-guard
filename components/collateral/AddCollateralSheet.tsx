@@ -4,12 +4,13 @@
 // The sign button exists only when the connected wallet owns the position AND the guard and simulation passed.
 // A pasted (not connected) wallet gets the preview and simulation, never the sign button.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useConnection, useWallet } from "@solana/wallet-adapter-react";
+import { useWallet } from "@solana/wallet-adapter-react";
 import type { JupiterPosition } from "@/lib/jupiter/positions";
 import type { Custody } from "@/lib/jupiter/layout";
 import { CUSTODIES } from "@/lib/jupiter/constants";
 import { PERPS_PROGRAM_ID } from "@/lib/tx/constants";
-import { SUPPORTED_COLLATERAL, formatUnits, parseAmount, prepareAddCollateral, previewAdd, track, type Prepared, type TrackEvent } from "@/lib/tx/flow";
+import { SUPPORTED_COLLATERAL, formatUnits, parseAmount, prepareAddCollateral, previewAdd, sendSigned, track, type Prepared, type TrackEvent } from "@/lib/tx/flow";
+import { verifySignedTransaction } from "@/lib/tx/signed";
 import { fmtPct, fmtPrice, fmtUsd, shortAddr } from "@/lib/format";
 import ConnectButton from "../wallet/ConnectButton";
 import type { WalletTag } from "@/lib/watchlist/types";
@@ -45,8 +46,8 @@ interface Props {
 type Phase = { k: "edit" } | { k: "preparing" } | { k: "ready"; p: Prepared } | { k: "error"; msg: string } | { k: "signing"; p: Prepared } | { k: "sent"; sig: string; p: Prepared; ev: TrackEvent };
 
 export default function AddCollateralSheet({ owner, position, custody, collateralCustody, mark, collateralPrice, onClose, onDone, ownerTag, onSwitchWallet }: Props) {
-  const { publicKey, connected, sendTransaction } = useWallet();
-  const { connection } = useConnection();
+  // signTransaction only: the app broadcasts the signed bytes itself after checking them (never signAndSend).
+  const { publicKey, connected, signTransaction, wallet } = useWallet();
   const col = SUPPORTED_COLLATERAL[collateralCustody.mint];
   const [text, setText] = useState("");
   const [phase, setPhase] = useState<Phase>({ k: "edit" });
@@ -111,22 +112,41 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
 
   const sign = async (p: Prepared) => {
     if (!isOwner || !p.sim.ok || Date.now() - p.preparedAt > MAX_AGE_MS) return;
-    setPhase({ k: "signing", p });
-    try {
-      const sig = await sendTransaction(p.tx, connection, { preflightCommitment: "confirmed", maxRetries: 3 });
-      const c = new AbortController();
-      ctrl.current = c;
-      setPhase({ k: "sent", sig, p, ev: { stage: "confirming" } });
-      void track({
-        signature: sig, position: position.pubkey, positionRequest: p.guard.positionRequest, collateralUsdBefore: position.core!.collateralUsd,
-        signal: c.signal, onEvent: (ev) => {
-          setPhase({ k: "sent", sig, p, ev });
-          if (ev.stage === "filled" || ev.stage === "returned") onDone();
-        },
-      }).catch(() => {});
-    } catch (e) {
-      setPhase({ k: "error", msg: `Wallet: ${e instanceof Error ? e.message : String(e)}` });
+    if (!signTransaction) {
+      setPhase({ k: "error", msg: `${wallet?.adapter.name ?? "This wallet"} only offers sign-and-send, where the wallet may change the transaction and broadcast it itself. This app only sends transactions it can check after signing, so it does not ask this wallet to sign. Nothing was sent.` });
+      return;
     }
+    setPhase({ k: "signing", p });
+    let signed: Uint8Array;
+    try {
+      signed = (await signTransaction(p.tx)).serialize();
+    } catch (e) {
+      setPhase({ k: "error", msg: `Wallet: ${e instanceof Error ? e.message : String(e)}. Nothing was sent.` });
+      return;
+    }
+    let v;
+    try {
+      v = verifySignedTransaction(signed, p.guard.message.bytes, p.intent);
+    } catch (e) {
+      setPhase({ k: "error", msg: e instanceof Error ? e.message : String(e) });
+      return;
+    }
+    const sig = v.signature;
+    const c = new AbortController();
+    ctrl.current = c;
+    setPhase({ k: "sent", sig, p, ev: { stage: "confirming" } });
+    try {
+      await sendSigned(v.base64, { signal: c.signal });
+    } catch (e) {
+      // Preflight refusals mean nothing was broadcast; tracking the signature tells the two cases apart.
+    }
+    void track({
+      signature: sig, position: position.pubkey, positionRequest: p.guard.positionRequest, collateralUsdBefore: position.core!.collateralUsd,
+      signal: c.signal, onEvent: (ev) => {
+        setPhase({ k: "sent", sig, p, ev });
+        if (ev.stage === "filled" || ev.stage === "returned") onDone();
+      },
+    }).catch(() => {});
   };
 
   // Bring the result into view when the simulation finishes (the sheet is taller than a phone screen).
@@ -301,7 +321,7 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
           <div className="shrink-0 border-t border-line bg-surface px-4 py-3 sm:px-5">
             {phase.k === "signing" ? (
               <p className="flex items-center gap-2 text-sm">
-                <Spinner size={15} /> Waiting for your wallet… check the wallet window (it shows its own simulation too).
+                <Spinner size={15} /> Waiting for your wallet to sign… check the wallet window. Nothing is sent until the signed bytes are checked.
               </p>
             ) : !phase.p.sim.ok ? (
               <p className="flex items-start gap-2 text-sm text-danger">
@@ -389,7 +409,9 @@ function Review({ p, position, symbol, decimals, title, liqAfter }: { p: Prepare
               ; the liquidation price moves to about <b className="num">{fmtPrice(liqAfter)}</b>
             </>
           )}
-          . This transaction cannot do anything else.
+          . This transaction cannot do anything else. Your wallet is asked only to sign; the app then checks that the signed
+          bytes are exactly these (same instructions, accounts and blockhash) and broadcasts them itself. If the wallet changed
+          anything, nothing is sent.
         </p>
         <ul className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
           <li className="flex items-center gap-1.5">

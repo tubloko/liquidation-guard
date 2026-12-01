@@ -1,6 +1,7 @@
 // Add-collateral flow helpers (browser): fresh reads, preview, build -> guard -> simulate, and tracking after the user
-// signs in their own wallet. Nothing here signs; the only signature request is wallet.sendTransaction in the UI,
-// and only for bytes that passed assertOnlyExpectedInstructions and a successful simulation.
+// signs in their own wallet. Nothing here signs; the only signature request is wallet.signTransaction in the UI, and
+// only for bytes that passed assertOnlyExpectedInstructions and a successful simulation. The signed bytes are then
+// checked again (lib/tx/signed.ts: byte-identical message + guard) and broadcast by sendSigned below.
 import { POSITION_OFFSETS, decodeCustody, decodePosition, type Custody, type PositionCore } from "../jupiter/layout";
 import { getMultipleAccounts, rpc, type RpcOptions } from "../rpc/client";
 import { liquidationPrice } from "../risk-core/jupiterMath";
@@ -156,6 +157,15 @@ export async function simulate(base64: string, guard: GuardResult, o: RpcOptions
   const logs = r.value.logs ?? [];
   const feeLamports = 5000n + (BigInt(guard.cuLimit) * guard.cuPrice + 999_999n) / 1_000_000n;
   return { ok: r.value.err === null, unitsConsumed: r.value.unitsConsumed ?? null, logs, error: r.value.err === null ? null : describeSimError(r.value.err, logs), feeLamports };
+}
+
+/**
+ * Broadcasts a signed, re-verified transaction (lib/tx/signed.ts) through our RPC path with preflight on. Returns the
+ * signature the node reports. Throws RpcError when the node refuses (preflight failure: nothing was broadcast) or
+ * when the request did not get an answer (status unknown: the caller must track the signature, not retry).
+ */
+export async function sendSigned(base64: string, o: RpcOptions = {}): Promise<string> {
+  return rpc<string>("sendTransaction", [base64, { encoding: "base64", skipPreflight: false, preflightCommitment: "confirmed", maxRetries: 5 }], { ...o, retries: o.retries ?? 1 });
 }
 
 // ---- after signing ------------------------------------------------------------------------------------------------

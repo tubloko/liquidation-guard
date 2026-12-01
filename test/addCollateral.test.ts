@@ -219,3 +219,67 @@ describe("derivations", () => {
     }
   });
 });
+
+// ---- H1: the signed bytes must be the guarded bytes ----------------------------------------------------------------
+import { Keypair } from "@solana/web3.js";
+import { SignedTxMismatch, verifySignedTransaction, describeMessageDiff } from "../lib/tx/signed";
+
+describe("H1 signed transaction = guarded transaction", () => {
+  // A throwaway keypair as owner, so the test can really sign. The guard only needs a consistent intent.
+  const kp = Keypair.generate();
+  const owner = kp.publicKey.toBase58();
+  const base = intentFor(usdc);
+  const intent: Intent = { ...base, wallet: owner, position: { ...base.position, owner } };
+  const build = () =>
+    buildAddCollateralTx({ position: intent.position, inputMint: usdc.inputMint, amount: BigInt(usdc.amount), priceSlippage: BigInt(usdc.priceSlippage), counter: BigInt(usdc.counter), recentBlockhash: BH }).tx;
+
+  it("accepts the same message, signed; returns the fee payer signature", () => {
+    const tx = build();
+    const guarded = assertOnlyExpectedInstructions(tx.serialize(), intent).message.bytes;
+    tx.sign([kp]);
+    const v = verifySignedTransaction(tx.serialize(), guarded, intent);
+    expect(v.signature).toBe(b58encode(tx.signatures[0]));
+    expect(v.base64).toBe(bytesToB64(tx.serialize()));
+  });
+  it("refuses an unsigned transaction", () => {
+    const tx = build();
+    const guarded = assertOnlyExpectedInstructions(tx.serialize(), intent).message.bytes;
+    expect(() => verifySignedTransaction(tx.serialize(), guarded, intent)).toThrow(/without a signature/);
+  });
+  it("refuses when the wallet appended an instruction (e.g. a protective assertion) and names the change", () => {
+    const tx = build();
+    const guarded = assertOnlyExpectedInstructions(tx.serialize(), intent).message.bytes;
+    const ixs = goodIxs(usdc).map((ix) => new TransactionInstruction({ programId: ix.programId, data: ix.data, keys: ix.keys.map((k) => (k.pubkey.toBase58() === usdc.owner ? { ...k, pubkey: kp.publicKey } : k)) }));
+    ixs.push(new TransactionInstruction({ programId: new PublicKey("L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95"), keys: [], data: Buffer.from([1]) }));
+    const msg = new TransactionMessage({ payerKey: kp.publicKey, recentBlockhash: BH, instructions: ixs }).compileToV0Message();
+    const changed = new VersionedTransaction(msg);
+    changed.sign([kp]);
+    let err: unknown;
+    try {
+      verifySignedTransaction(changed.serialize(), guarded, intent);
+    } catch (e) {
+      err = e;
+    }
+    expect(err).toBeInstanceOf(SignedTxMismatch);
+    expect((err as Error).message).toMatch(/instructions/);
+    expect((err as Error).message).toMatch(/Nothing was sent/);
+  });
+  it("refuses a raised priority fee (same instruction count, different data)", () => {
+    const tx = build();
+    const guarded = assertOnlyExpectedInstructions(tx.serialize(), intent).message.bytes;
+    const fee = buildAddCollateralTx({ position: intent.position, inputMint: usdc.inputMint, amount: BigInt(usdc.amount), priceSlippage: BigInt(usdc.priceSlippage), counter: BigInt(usdc.counter), recentBlockhash: BH, microLamportsPerCu: 7 }).tx;
+    fee.sign([kp]);
+    expect(() => verifySignedTransaction(fee.serialize(), guarded, intent)).toThrow(/instruction 2 has different data/);
+  });
+  it("refuses a new blockhash", () => {
+    const tx = build();
+    const guarded = assertOnlyExpectedInstructions(tx.serialize(), intent).message.bytes;
+    const other = buildAddCollateralTx({ position: intent.position, inputMint: usdc.inputMint, amount: BigInt(usdc.amount), priceSlippage: BigInt(usdc.priceSlippage), counter: BigInt(usdc.counter), recentBlockhash: ATTACKER }).tx;
+    other.sign([kp]);
+    expect(() => verifySignedTransaction(other.serialize(), guarded, intent)).toThrow(/blockhash/);
+  });
+  it("describeMessageDiff says 'message bytes differ' for identical parses", () => {
+    const m = parseMessage(build().message.serialize());
+    expect(describeMessageDiff(m, m)).toBe("message bytes differ");
+  });
+});
