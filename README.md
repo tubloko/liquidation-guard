@@ -84,7 +84,7 @@ Risk is always colour + icon + text: Safe (â‰¥ 10% from liquidation), Watch (5â€
 respects `prefers-reduced-motion`. The what-if chart is itself the slider (a native range input stretched over it), so
 keyboard and screen readers get a real slider.
 
-Screenshots (before / after, desktop 1440 and mobile 375) are in [`docs/screenshots`](docs/screenshots). To retake them
+Screenshots (dark and light, desktop 1440 and mobile 375) are in [`docs/screenshots`](docs/screenshots). To retake them
 and run the visual smoke check (uses your installed Chrome through `playwright-core`; it stops at the simulation result
 and never signs):
 
