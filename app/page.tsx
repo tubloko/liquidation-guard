@@ -20,7 +20,7 @@ const FEATURES = [
   {
     Icon: Layers,
     title: "See who goes first",
-    body: "Every open Jupiter Perps position on SOL, BTC and ETH, decoded from chain every 10 minutes. Real open interest, not a model.",
+    body: "Every open Jupiter Perps position on SOL, BTC and ETH, decoded from chain on a ~10-minute schedule (the snapshot age is always shown). Real open interest, not a model.",
   },
   {
     Icon: Shield,

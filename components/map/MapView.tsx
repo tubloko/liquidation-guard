@@ -47,7 +47,7 @@ export default function MapView({ symbol }: { symbol: MarketSymbol }) {
             <Alert size={13} /> Snapshot unavailable
           </span>
           <p className="text-sm text-muted">
-            The {symbol} map could not be loaded ({map.error}). The collector publishes a new snapshot every 10 minutes; this page retries on its
+            The {symbol} map could not be loaded ({map.error}). The collector is scheduled every 10 minutes (GitHub may run it late); this page retries on its
             own.
           </p>
           <button className="btn" onClick={() => map.refresh()}>

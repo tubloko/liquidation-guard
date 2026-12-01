@@ -13,7 +13,8 @@ import type { UnifiedPosition } from "../risk-core/types";
 import { whatIfFromJupiter, whatIfFromPhoenix, type WhatIfPosition } from "../risk-core/whatIf";
 import type { WalletTag } from "../watchlist/types";
 
-export type CockpitRow = UnifiedPosition & { ahead: SideSum | null; wallet?: WalletTag; owner: string; venueId: string };
+/** `aheadAt` = generatedAt of the market-map snapshot `ahead` was computed from (the UI shows its age). */
+export type CockpitRow = UnifiedPosition & { ahead: SideSum | null; aheadAt?: string; wallet?: WalletTag; owner: string; venueId: string };
 
 export interface WalletData {
   jup?: JupiterWallet;
@@ -45,7 +46,7 @@ export function walletRows(owner: string, d: WalletData, ctx: RowContext, tag?: 
     const u = failClosed(unifyJupiter(p, ctx.marks[p.market] ?? null, ctx.rates, d.jup!.source), d.stale?.jup);
     const map = ctx.maps[p.market];
     const ahead = map && u.markPrice !== null && u.liquidationPrice !== null ? aheadInQueue(map, p.side, u.markPrice, u.liquidationPrice) : null;
-    out.push({ ...u, id: scopedId(owner, u.id), venueId: u.id, owner, ahead, wallet: tag });
+    out.push({ ...u, id: scopedId(owner, u.id), venueId: u.id, owner, ahead, aheadAt: ahead ? map!.generatedAt : undefined, wallet: tag });
   }
   for (const p of d.phx?.positions ?? []) {
     const f = d.funding ? lastHourFundingCost(d.funding, p.symbol, p.side, p.size) : null;

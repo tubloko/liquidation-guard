@@ -16,7 +16,8 @@ import {
   cascade, evaluate, firstToDie, liqMove, liquidationOrder, mapBetween, sliderRange, type WhatIfPosition,
 } from "@/lib/risk-core/whatIf";
 import type { WalletTag } from "@/lib/watchlist/types";
-import { fmtPct, fmtPrice, fmtUsd } from "@/lib/format";
+import { fmtAge, fmtPct, fmtPrice, fmtUsd } from "@/lib/format";
+import { mapFreshness } from "@/lib/data/freshness";
 import { rebin, type Bin } from "@/components/ui/bins";
 import { prefersReducedMotion, useGlide, useWidth } from "@/components/ui/hooks";
 import { DistanceBar, RiskBadge, riskLevel, type RiskLevel } from "@/components/ui/risk";
@@ -103,6 +104,7 @@ function MarketSlider({ market, positions, map, refMark, tags }: { market: strin
   const up = useMemo(() => firstToDie(positions, "up"), [positions]);
   const focus = move > 0 ? up ?? down : down ?? up;
   const jupMark = positions.find((p) => p.venue === "jupiter")?.mark ?? refMark;
+  const mapAge = mapFreshness(map?.generatedAt, Date.now());
   const overlay = useMemo(() => {
     if (!map) return null;
     const here = jupMark * (1 + move);
@@ -284,7 +286,12 @@ function MarketSlider({ market, positions, map, refMark, tags }: { market: strin
             in the market snapshot.
           </p>
         )}
-        {!map && positions.some((p) => p.venue === "jupiter") && <p className="text-muted">Market map not loaded: no open-interest overlay.</p>}
+        {!map && positions.some((p) => p.venue === "jupiter") && <p className="text-muted">Market map not loaded (or its snapshot is too old): no open-interest overlay.</p>}
+        {map && mapAge.level === "stale" && mapAge.ageMs !== null && (
+          <p data-level="watch" className="lvl-text text-xs">
+            The open-interest numbers come from a market-map snapshot {fmtAge(mapAge.ageMs)} old (the collector is a GitHub schedule, which can run late).
+          </p>
+        )}
       </div>
 
       {/* Positions at this price */}

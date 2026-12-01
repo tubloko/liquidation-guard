@@ -3,7 +3,7 @@
 A risk cockpit for Solana perps traders. Paste a wallet (or connect Solflare / Phantom, public key only) and see
 every **Jupiter Perps** and **Phoenix** position in one table: exact liquidation price, distance from the mark, PnL, and
 what holding the position costs per hour. A market **liquidation map** shows where every open Jupiter Perps position on
-SOL, BTC and ETH gets liquidated, rebuilt from chain every 10 minutes.
+SOL, BTC and ETH gets liquidated, rebuilt from chain on a GitHub Actions schedule set to every 10 minutes (GitHub can run it late; the app shows the snapshot age and stops using snapshots older than 6 h).
 
 - **What-if price slider**: drag a market's price and watch every position's PnL, margin buffer, distance and status
   update locally; markers show where you are liquidated, and the map says how much real Jupiter open interest
@@ -197,7 +197,7 @@ Browser ──▶ /api/rpc (Edge, allow-listed read methods + simulate/send of t
         ──▶ perps-api.jup.ag (mark prices; fallback positions)       ──▶ perp-api.phoenix.trade (trader state, funding)
         ──▶ raw.githubusercontent.com/<repo>/data/*.json  (market map; bundled /data copy as fallback)
 
-GitHub Actions snapshot.yml (every 10 min) ──▶ scripts/snapshot.ts ──▶ commits map-SOL/BTC/ETH.json + index.json to `data`
+GitHub Actions snapshot.yml (scheduled ~10 min, best effort) ──▶ scripts/snapshot.ts ──▶ commits map-SOL/BTC/ETH.json + index.json to `data`
 GitHub Actions alerts.yml (every 5 min, optional) ──▶ /api/alerts/run ──▶ Upstash Redis + Telegram Bot API
 ```
 

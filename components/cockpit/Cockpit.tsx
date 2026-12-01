@@ -15,6 +15,7 @@ import { useMine } from "@/lib/hooks/useMine";
 import { fetchMarks } from "@/lib/jupiter/prices";
 import type { CustodySymbol } from "@/lib/jupiter/constants";
 import { fetchMapIndex, fetchMarketMap } from "@/lib/data/fetchMap";
+import { mapFreshness, usableMaps } from "@/lib/data/freshness";
 import { measuredRates } from "@/lib/risk-core/carryWindow";
 import type { CumSample } from "@/lib/risk-core/jupiterCarry";
 import { mergeWallets, ownerOf, totals, venueIdOf, type CockpitRow } from "@/lib/multi/merge";
@@ -92,6 +93,8 @@ export default function Cockpit({ initial = null }: { initial?: string | null })
     async (signal) => Object.fromEntries(await Promise.all(jupMarkets.map(async (m) => [m, await fetchMarketMap(m, signal)] as const))),
     300_000,
   );
+  // Snapshots older than MAP_EXPIRED_MS are not compared with the live mark at all; stale ones carry an age label.
+  const liveMaps = useMemo(() => usableMaps(maps.data ?? {}, Date.now()), [maps.data]);
 
   // Measured carry: custody samples are global (any chain read of any wallet); first sample this session = baseline.
   const session = useRef<Partial<Record<CustodySymbol, CumSample>>>({});
@@ -119,9 +122,9 @@ export default function Cockpit({ initial = null }: { initial?: string | null })
           const now = Date.now();
           return { address: a, data: st && { jup: st.jup.data, phx: st.phx.data, funding: st.funding, stale: { jup: venueStale(st.jup, now), phx: venueStale(st.phx, now) } }, tag: tags[a] };
         }),
-        { marks: marks.data ?? {}, rates, maps: maps.data ?? {} },
+        { marks: marks.data ?? {}, rates, maps: liveMaps },
       ),
-    [addresses, multi.state, tags, marks.data, rates, maps.data],
+    [addresses, multi.state, tags, marks.data, rates, liveMaps],
   );
   const rowsBy = useMemo(() => {
     const m = new Map<string, CockpitRow[]>();
@@ -360,7 +363,7 @@ export default function Cockpit({ initial = null }: { initial?: string | null })
         </p>
       )}
 
-      {whatIf.length > 0 && <WhatIfPanel positions={whatIf} maps={maps.data ?? EMPTY} marks={marks.data ?? EMPTY} tags={all.tags} />}
+      {whatIf.length > 0 && <WhatIfPanel positions={whatIf} maps={liveMaps} marks={marks.data ?? EMPTY} tags={all.tags} />}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold tracking-tight">
@@ -456,10 +459,22 @@ export default function Cockpit({ initial = null }: { initial?: string | null })
           Jupiter liquidation prices are computed from the position and custody accounts (borrow fee projected to now), read for up to 7 wallets per
           request. Phoenix liquidation prices come from Phoenix&apos;s trader state, read one wallet per second. Distance = how far the mark must move
           against the position. Rows refresh every {POSITIONS_MS / 1000} s while this tab is visible.
-          {index.data && ` Market map snapshot ${fmtAge(Date.now() - Date.parse(index.data.generatedAt))} old.`}
+          {index.data && <MapAge generatedAt={index.data.generatedAt} />}
         </p>
       </section>
     </div>
+  );
+}
+
+/** Snapshot age, with a warning once it is older than the collector's cadence allows for. */
+function MapAge({ generatedAt }: { generatedAt: string }) {
+  const f = mapFreshness(generatedAt, Date.now());
+  if (f.ageMs === null) return null;
+  if (f.level === "fresh") return <> Market map snapshot {fmtAge(f.ageMs)} old.</>;
+  return (
+    <span data-level="watch" className="lvl-text">
+      {" "}Market map snapshot {fmtAge(f.ageMs)} old{f.level === "expired" ? ": too old to compare with the live price, so the open-interest numbers are hidden" : ": the open-interest numbers may be out of date"} (the collector is a GitHub schedule, which can run late).
+    </span>
   );
 }
 

@@ -3,9 +3,17 @@ name: Market map snapshot
 # Every 10 minutes (GitHub may run it late): decode all open Jupiter Perps positions on SOL/BTC/ETH from chain,
 # aggregate their liquidation prices into price buckets (no addresses), and commit the JSON to the `data` branch.
 # The `data` branch carries its own vercel.json with deployments disabled, so these commits never trigger a build.
+#
+# Schedule note (2026-12-01): the repo and this workflow were created at 17:07 UTC; by 18:37 UTC GitHub had started
+# no `schedule` run of this or of alerts.yml (0 schedule events; only push / workflow_dispatch runs), while the
+# workflow is active, on the default branch (main) and a manual run pushed to `data` fine (so permissions are OK).
+# GitHub's scheduler is best effort: new schedules can take a while to register, and runs at the busy top-of-hour
+# minutes (0, 10, 20, ...) are the ones most often delayed or dropped. So the minutes are offset (3, 13, 23, ...),
+# a push that changes this file re-registers the schedule, and the app shows the snapshot age and stops using a
+# snapshot older than 6 h (lib/data/freshness.ts) instead of promising a fixed cadence.
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "3-59/10 * * * *"
   workflow_dispatch: {}
 
 permissions:

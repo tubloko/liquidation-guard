@@ -9,12 +9,24 @@
 import type { UnifiedPosition } from "@/lib/risk-core/types";
 import type { SideSum } from "@/lib/data/queries";
 import type { WalletAccess, WalletTag } from "@/lib/watchlist/types";
-import { fmtPct, fmtPrice, fmtUsd } from "@/lib/format";
+import { fmtAge, fmtPct, fmtPrice, fmtUsd } from "@/lib/format";
+import { mapFreshness } from "@/lib/data/freshness";
 import { DistanceBar, RiskBadge, riskLevel, SidePill } from "@/components/ui/risk";
 import { Bell, Eye, Flame, Plus } from "@/components/ui/icons";
 import { WalletChip } from "@/components/watchlist/WalletChip";
 
-export type Row = UnifiedPosition & { ahead: SideSum | null; wallet?: WalletTag };
+export type Row = UnifiedPosition & { ahead: SideSum | null; aheadAt?: string; wallet?: WalletTag };
+
+/** "snapshot 2.1 h old" under the map-derived numbers once the snapshot is stale. */
+function SnapshotAge({ at }: { at?: string }) {
+  const f = mapFreshness(at, Date.now());
+  if (f.level !== "stale" || f.ageMs === null) return null;
+  return (
+    <div className="lvl-text whitespace-nowrap text-[11px]" data-level="watch" title="Market map snapshot age: the collector runs on a GitHub schedule, which can run late.">
+      snapshot {fmtAge(f.ageMs)} old
+    </div>
+  );
+}
 
 const VENUE = { jupiter: "Jupiter", phoenix: "Phoenix" } as const;
 const BURN_LABEL = { measured: "measured", instant: "≈ current rate", "last-hour": "last hour", none: "" } as const;
@@ -136,6 +148,7 @@ export default function PositionsTable({ rows, onAddCollateral, canAdd, access =
                       <>
                         {fmtUsd(r.ahead.usd, { compact: true })}
                         <div className="whitespace-nowrap text-xs text-faint">{r.ahead.n.toLocaleString("en-US")} positions</div>
+                        <SnapshotAge at={r.aheadAt} />
                       </>
                     ) : (
                       <span className="text-faint">{r.venue === "jupiter" ? "—" : "n/a"}</span>
@@ -207,7 +220,10 @@ export default function PositionsTable({ rows, onAddCollateral, canAdd, access =
                 {r.venue === "jupiter" && (
                   <div className="col-span-2 flex items-baseline justify-between gap-2 border-t border-line pt-1.5">
                     <dt className="font-sans text-muted">Liquidates first</dt>
-                    <dd>{r.ahead ? `${fmtUsd(r.ahead.usd, { compact: true })} · ${r.ahead.n.toLocaleString("en-US")} positions` : "—"}</dd>
+                    <dd>
+                      {r.ahead ? `${fmtUsd(r.ahead.usd, { compact: true })} · ${r.ahead.n.toLocaleString("en-US")} positions` : "—"}
+                      {r.ahead && <SnapshotAge at={r.aheadAt} />}
+                    </dd>
                   </div>
                 )}
               </dl>

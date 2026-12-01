@@ -4,7 +4,7 @@ name: Telegram alerts
 # and the secret CRON_SECRET matches the app's CRON_SECRET. GitHub's scheduler is best-effort (5-15 min).
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "2-59/5 * * * *" # offset from the busy top-of-hour minutes (see snapshot.yml)
   workflow_dispatch: {}
 
 permissions:
