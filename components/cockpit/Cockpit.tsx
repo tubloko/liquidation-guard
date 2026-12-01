@@ -1,7 +1,7 @@
 "use client";
 // Cockpit: one wallet's Jupiter Perps + Phoenix positions. Each venue loads and fails independently.
 // Refresh: positions every 20 s, Jupiter marks every 10 s, maps every 5 min; paused while the tab is hidden.
-import { useMemo, useRef } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { usePolling } from "@/lib/hooks/usePolling";
 import { readJupiterWallet, type JupiterWallet } from "@/lib/jupiter/positions";
 import { fetchMarks } from "@/lib/jupiter/prices";
@@ -16,9 +16,16 @@ import type { UnifiedPosition } from "@/lib/risk-core/types";
 import { fmtAge, fmtPct, fmtUsd, shortAddr } from "@/lib/format";
 import PositionsTable, { type Row } from "./PositionsTable";
 import VenueStatus from "./VenueStatus";
+import WhatIfPanel from "../whatif/WhatIfPanel";
+import AddCollateralSheet from "../collateral/AddCollateralSheet";
+import InTabAlerts from "../alerts/InTabAlerts";
+import TelegramSubscribe from "../alerts/TelegramSubscribe";
+import { SUPPORTED_COLLATERAL } from "@/lib/tx/flow";
+import { whatIfFromJupiter, whatIfFromPhoenix, type WhatIfPosition } from "@/lib/risk-core/whatIf";
 
 const POSITIONS_MS = 20_000;
 const MARKS_MS = 10_000;
+const EMPTY = {};
 
 export default function Cockpit({ address }: { address: string }) {
   const jup = usePolling<JupiterWallet>(`jup:${address}`, (signal) => readJupiterWallet(address, { signal }), POSITIONS_MS);
@@ -59,7 +66,50 @@ export default function Cockpit({ address }: { address: string }) {
     return out.sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity));
   }, [jup.data, phx.data, marks.data, rates, maps.data, funding.data]);
 
+  const whatIf = useMemo(() => {
+    const out: WhatIfPosition[] = [];
+    for (const p of jup.data?.positions ?? []) {
+      const m = marks.data?.[p.market];
+      if (m) out.push(whatIfFromJupiter(p, m));
+    }
+    for (const p of phx.data?.positions ?? []) {
+      const w = whatIfFromPhoenix(p);
+      if (w) out.push(w);
+    }
+    return out;
+  }, [jup.data, phx.data, marks.data]);
+
   const totals = useMemo(() => summarize(rows), [rows]);
+  const watched = useMemo(
+    () => rows.map((r) => ({ id: r.id, label: `${r.venue === "jupiter" ? "Jupiter" : "Phoenix"} ${r.market} ${r.side}`, distance: r.distance, liquidated: r.state === "liquidated" })),
+    [rows],
+  );
+
+  // Add collateral (Jupiter, chain data only).
+  const [addId, setAddId] = useState<string | null>(null);
+  const jupById = useMemo(() => new Map((jup.data?.positions ?? []).map((p) => [`jup:${p.pubkey}`, p])), [jup.data]);
+  const canAdd = useCallback(
+    (r: Row) => {
+      const p = jupById.get(r.id);
+      const cc = p && jup.data?.custodies[p.collateral];
+      return !!(p?.core && cc && SUPPORTED_COLLATERAL[cc.mint] && marks.data?.[p.market]);
+    },
+    [jupById, jup.data, marks.data],
+  );
+  const addPos = addId ? jupById.get(addId) : undefined;
+  const addSheet =
+    addPos && jup.data?.custodies[addPos.market] && jup.data.custodies[addPos.collateral] && marks.data?.[addPos.market] ? (
+      <AddCollateralSheet
+        owner={address}
+        position={addPos}
+        custody={jup.data.custodies[addPos.market]!}
+        collateralCustody={jup.data.custodies[addPos.collateral]!}
+        mark={marks.data[addPos.market]!}
+        collateralPrice={addPos.collateral === "SOL" ? marks.data.SOL ?? 0 : 1}
+        onClose={() => setAddId(null)}
+        onDone={() => jup.refresh()}
+      />
+    ) : null;
   const phxSubs = phx.data?.subaccounts ?? [];
 
   return (
@@ -98,8 +148,10 @@ export default function Cockpit({ address }: { address: string }) {
         {marks.error && !marks.data && <p className="text-[var(--risk)]">Jupiter mark prices unavailable: distances are not shown.</p>}
       </section>
 
+      {whatIf.length > 0 && <WhatIfPanel positions={whatIf} maps={maps.data ?? EMPTY} marks={marks.data ?? EMPTY} />}
+
       {rows.length > 0 ? (
-        <PositionsTable rows={rows} />
+        <PositionsTable rows={rows} onAddCollateral={setAddId} canAdd={canAdd} />
       ) : jup.loading || phx.loading ? (
         <p className="text-sm text-[var(--muted)]" data-state="loading">
           Loading positions…
@@ -109,6 +161,15 @@ export default function Cockpit({ address }: { address: string }) {
           No open Jupiter Perps or Phoenix positions for this wallet.
         </p>
       )}
+
+      {rows.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <InTabAlerts address={address} items={watched} />
+          <TelegramSubscribe address={address} />
+        </div>
+      )}
+
+      {addSheet}
 
       <section className="text-xs text-[var(--muted)]">
         <p>

@@ -1,6 +1,9 @@
 "use client";
-// Wallet Standard auto-detection (Solflare, Phantom, ...). Read-only use: connect asks for the public key only;
-// the app never calls signMessage / signTransaction in this version. Connection goes through /api/rpc.
+// Wallet Standard auto-detection (Solflare, Phantom, ...). Connect asks for the public key only. The only signature
+// the app ever requests is wallet.sendTransaction for the add-collateral transaction (components/collateral), after
+// the guard and a simulation passed. Never signMessage / signAllTransactions. Connection goes through /api/rpc.
+// Note: on http://localhost the wallet-standard adapter maps the endpoint to the localnet chain, so signing only
+// works on the deployed site; preview and simulation work everywhere.
 import { useMemo, type ReactNode } from "react";
 import { ConnectionProvider, WalletProvider as AdapterWalletProvider } from "@solana/wallet-adapter-react";
 

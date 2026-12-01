@@ -19,7 +19,25 @@ function aheadText(r: Row) {
   return `${fmtUsd(r.ahead.usd, { compact: true })} (${r.ahead.n})`;
 }
 
-export default function PositionsTable({ rows }: { rows: Row[] }) {
+/** Jupiter rows with exact chain data and a supported collateral token can get the add-collateral action. */
+export type CanAdd = (r: Row) => boolean;
+
+function AddButton({ r, onAdd, canAdd }: { r: Row; onAdd?: (id: string) => void; canAdd?: CanAdd }) {
+  if (!onAdd || r.venue !== "jupiter") return null;
+  const ok = canAdd ? canAdd(r) : true;
+  return (
+    <button
+      className="mt-1 rounded border border-[var(--border)] px-2 py-0.5 text-xs hover:bg-[var(--surface)] disabled:opacity-50"
+      onClick={() => onAdd(r.id)}
+      disabled={!ok}
+      title={ok ? "Add collateral to this position" : "Needs on-chain data and SOL/USDC/USDT collateral"}
+    >
+      Add collateral
+    </button>
+  );
+}
+
+export default function PositionsTable({ rows, onAddCollateral, canAdd }: { rows: Row[]; onAddCollateral?: (id: string) => void; canAdd?: CanAdd }) {
   return (
     <section aria-label="Positions">
       <div className="hidden md:block">
@@ -52,6 +70,9 @@ export default function PositionsTable({ rows }: { rows: Row[] }) {
                   </div>
                   <div className="pl-4 text-xs text-[var(--muted)]">
                     {VENUE[r.venue]} · {r.account}
+                  </div>
+                  <div className="pl-4">
+                    <AddButton r={r} onAdd={onAddCollateral} canAdd={canAdd} />
                   </div>
                 </td>
                 <td className="num py-2 pr-2 text-right">{fmtUsd(r.sizeUsd)}</td>
@@ -111,6 +132,7 @@ export default function PositionsTable({ rows }: { rows: Row[] }) {
                 </>
               )}
             </dl>
+            <AddButton r={r} onAdd={onAddCollateral} canAdd={canAdd} />
           </li>
         ))}
       </ul>

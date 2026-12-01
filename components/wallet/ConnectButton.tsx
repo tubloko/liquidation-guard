@@ -55,7 +55,7 @@ export default function ConnectButton({ navigate = true }: { navigate?: boolean 
       </button>
       {open && (
         <div className="absolute right-0 z-10 mt-2 w-64 rounded border border-[var(--border)] bg-[var(--bg)] p-2 shadow-lg">
-          <p className="px-2 pb-2 text-xs text-[var(--muted)]">Read-only: shares your public key. Nothing to sign.</p>
+          <p className="px-2 pb-2 text-xs text-[var(--muted)]">Shares your public key only. Nothing is signed on connect.</p>
           {detected.length === 0 && (
             <p className="px-2 py-1 text-[var(--muted)]">No wallet found. Install Solflare or Phantom, or paste an address.</p>
           )}

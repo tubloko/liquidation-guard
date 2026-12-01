@@ -1,0 +1,26 @@
+name: Telegram alerts
+
+# Optional (S1). Runs only when the repository variable ALERTS_URL is set (e.g. https://<app>/api/alerts/run)
+# and the secret CRON_SECRET matches the app's CRON_SECRET. GitHub's scheduler is best-effort (5-15 min).
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    if: ${{ vars.ALERTS_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Trigger alert check
+        env:
+          ALERTS_URL: ${{ vars.ALERTS_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          code=$(curl -sS -o /tmp/out.json -w '%{http_code}' -H "Authorization: Bearer ${CRON_SECRET}" "$ALERTS_URL")
+          cat /tmp/out.json; echo
+          test "$code" = "200"
