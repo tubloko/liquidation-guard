@@ -14,7 +14,7 @@ const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-mono-loaded", di
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://solana-liquidation-guard.vercel.app";
 const DESCRIPTION =
-  "Every Jupiter Perps and Phoenix position of a wallet on one screen: exact liquidation price, distance, carry per hour, and the real on-chain positions that get liquidated before you. Read-only, no keys.";
+  "Every Jupiter Perps and Phoenix position of a wallet on one screen: exact liquidation price, distance, carry per hour, and the real on-chain positions that get liquidated before you. No keys or accounts; reads only, except adding collateral, which you sign in your own wallet.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
@@ -75,7 +75,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <span className="flex items-center gap-2">
                 <Logo size={18} /> Liquidation Guard
               </span>
-              <span>Read-only. No keys, no accounts, no custody. Watchlist and RPC setting stay in this browser.</span>
+              <span>No keys, no accounts, no custody. Reads only, except one action you sign in your own wallet (add collateral on Jupiter Perps). The watchlist and RPC setting are stored only in this browser; the wallet addresses you view are sent to the services that read them (Solana RPC, Jupiter and Phoenix APIs) and a /w/&lt;address&gt; link reaches this site&apos;s request logs.</span>
               <span className="flex items-center gap-1 sm:ml-auto">
                 <a className="btn btn-ghost btn-sm" href="https://github.com/tubloko/liquidation-guard" target="_blank" rel="noreferrer">
                   <Github size={15} /> Open source (MIT)

@@ -11,7 +11,7 @@ SOL, BTC and ETH gets liquidated, rebuilt from chain on a GitHub Actions schedul
 - **Add collateral on Jupiter**: amount → new liquidation price preview → build → guard → simulate → "what you sign"
   review → sign in your own wallet → keeper fill tracked. The only transaction the app can build.
 - **Alerts**: in-tab browser notifications when a position gets closer than your chosen %; optional Telegram alerts.
-- **Many wallets, one cockpit**: watch any number of wallets (labels, colours, groups; kept only in this browser). Every
+- **Many wallets, one cockpit**: watch any number of wallets (labels, colours, groups; the list is stored only in this browser, while reading positions sends the addresses to the RPC and the Jupiter / Phoenix APIs). Every
   position is tagged by wallet; filter by wallet; totals, the what-if slider and alerts cover all of them.
 - **Your own RPC** (optional): paste an https RPC URL in the header; reads go straight from your browser to it.
 
@@ -88,7 +88,14 @@ Origin (or Referer) must be this site: production, this project's `*.vercel.app`
 burst refilled at 2/s (≈120 reads/min; simulate/send cost 5), kept in memory per Edge instance (instances do not
 share it, so it bounds abuse rather than enforcing an exact global quota); a 64 KB body cap checked on
 `content-length` and while streaming; account reads must use base64 and known config keys. No response header or
-error body names the upstream (a provider echoing its URL or key is redacted). Parity: our builder reproduces 3 mainnet
+error body names the upstream (a provider echoing its URL or key is redacted).
+
+Privacy and headers: no keys, accounts or custody; the app reads, and the one write (add collateral) is signed in your
+own wallet. The watchlist and the own-RPC URL are stored only in this browser, but reading positions necessarily sends
+the wallet addresses to the RPC (ours or yours) and to the Jupiter / Phoenix APIs, and opening `/w/<address>` puts the
+address in this site's request logs. Every page carries a Content-Security-Policy (`lib/security/csp.mjs`): no
+third-party scripts, no framing; `connect-src` lists our API, Jupiter, Phoenix, the snapshot host and the public RPC,
+plus `https:` because your own RPC can be any https endpoint. Parity: our builder reproduces 3 mainnet
 `createIncreasePositionMarketRequest` (size 0) instructions byte for byte and the full messages of the 3 spike
 transactions that simulated successfully (`test/fixtures/sp2`).
 

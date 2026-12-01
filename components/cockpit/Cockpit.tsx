@@ -484,8 +484,8 @@ function EmptyWatchlist() {
       <p className="eyebrow">Combined cockpit</p>
       <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">No wallets watched yet</h1>
       <p className="text-sm text-muted">
-        Paste a wallet to start, or connect your wallet: every account you connect is added here. Add as many wallets as you like; the list is kept
-        only in this browser.
+        Paste a wallet to start, or connect your wallet: every account you connect is added here. Add as many wallets as you like; the list is stored
+        only in this browser (the addresses are still sent to the RPC and the Jupiter / Phoenix APIs to read positions).
       </p>
       <AddressInput />
     </section>

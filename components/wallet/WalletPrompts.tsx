@@ -91,7 +91,7 @@ export function Connections({ connections, others = [], onUse, onDisconnect }: {
   return (
     <section aria-label="Connected wallet" className="flex flex-wrap items-center gap-2">
       <span className="eyebrow mr-1">Live connection</span>
-      {connections.length === 0 && <span className="text-xs text-muted">No wallet connected: everything is read-only.</span>}
+      {connections.length === 0 && <span className="text-xs text-muted">No wallet connected: nothing can be signed.</span>}
       {connections.map((c) => (
         <span key={c.name} className="tile inline-flex h-9 items-center gap-2 pl-2 pr-1 text-[13px]" title={c.address}>
           <span className="live-dot" data-live="true" />

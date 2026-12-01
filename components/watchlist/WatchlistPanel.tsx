@@ -281,7 +281,7 @@ export default function WatchlistPanel({
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-xs text-faint">
             <span>
-              Kept only in this browser.
+              The list is stored only in this browser; reading positions sends the addresses to the RPC and to the Jupiter / Phoenix APIs.
               {!customRpc && wallets.length > 2 && (
                 <> Loading {wallets.length} wallets may take a few seconds on the shared free endpoint: add your own RPC for instant refresh.</>
               )}
