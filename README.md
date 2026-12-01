@@ -82,7 +82,13 @@ Safety sequence, all in code and tests:
    can only be executed or closed by Jupiter's keeper; the sheet links the request account on Solscan and jup.ag/perps.
 
 `/api/rpc` forwards `simulateTransaction` / `sendTransaction` only for transactions that pass the same structural
-allow-list, so the endpoint cannot relay anything else. Parity: our builder reproduces 3 mainnet
+allow-list, so the endpoint cannot relay anything else. In front of that allow-list (`lib/rpc/edgeGuard.ts`):
+Origin (or Referer) must be this site: production, this project's `*.vercel.app` previews, the deployment's own
+`VERCEL_*` hosts, `localhost` / `127.0.0.1`, plus optional `RPC_ALLOWED_ORIGINS`; a per-IP token bucket of 60 requests
+burst refilled at 2/s (≈120 reads/min; simulate/send cost 5), kept in memory per Edge instance (instances do not
+share it, so it bounds abuse rather than enforcing an exact global quota); a 64 KB body cap checked on
+`content-length` and while streaming; account reads must use base64 and known config keys. No response header or
+error body names the upstream (a provider echoing its URL or key is redacted). Parity: our builder reproduces 3 mainnet
 `createIncreasePositionMarketRequest` (size 0) instructions byte for byte and the full messages of the 3 spike
 transactions that simulated successfully (`test/fixtures/sp2`).
 
@@ -161,6 +167,7 @@ No environment variables are required. Optional (see `.env.example`):
 | Name | Where | Purpose |
 |---|---|---|
 | `SOLANA_RPC_URL` | server env / GitHub secret | A separate RPC endpoint for `/api/rpc` and the collector. Server-side only; never exposed to the browser or logs. Default: `https://api.mainnet-beta.solana.com`. |
+| `RPC_ALLOWED_ORIGINS` | server env (optional) | Extra comma-separated origins allowed to call `/api/rpc` (e.g. a custom domain). |
 | `NEXT_PUBLIC_DATA_BASE_URL` | build env | Where the market-map snapshot is read from. Default: this repo's `data` branch on raw.githubusercontent.com; the copy in `public/data` is the fallback. |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `CRON_SECRET`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | server env | Telegram alerts. All five or the feature stays off (routes answer 404). |
 | `NEXT_PUBLIC_TELEGRAM_BOT` | build env | Bot username for the subscribe link (hidden when empty). |
@@ -177,8 +184,8 @@ No environment variables are required. Optional (see `.env.example`):
 Other scripts:
 
 - `npm run snapshot -- --out public/data --no-history` — rebuild the market map locally (keyless; ~20 s).
-- `RPC_URL=http://localhost:3000/api/rpc npx tsx scripts/verify-parity.ts jup:<wallet> phx:<wallet>` — compare the app's
-  read path with the venues' APIs live.
+- `RPC_URL=<an RPC endpoint> npx tsx scripts/verify-parity.ts jup:<wallet> phx:<wallet>` — compare the app's
+  read path with the venues' APIs live (`/api/rpc` only answers pages of this site, not scripts).
 - `npm run record-fixtures -- <wallet>...` — record new Jupiter test fixtures.
 
 ## Architecture

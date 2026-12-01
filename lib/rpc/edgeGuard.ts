@@ -1,0 +1,136 @@
+// Request gate in front of the /api/rpc allow-list (lib/rpc/proxy.ts). Pure apart from the module-level limiter
+// state, so it is unit-tested. Order: origin -> rate limit -> body size; only then is the body parsed.
+//
+// Origin: the browser sends Origin on every POST fetch; we accept our production host, this project's Vercel
+// preview hosts, the deployment's own VERCEL_* hosts, localhost / 127.0.0.1 (dev), plus RPC_ALLOWED_ORIGINS
+// (comma-separated, optional). Without Origin, Referer must match the same list. This stops other sites from using
+// the endpoint from their visitors' browsers; it does not stop a script that forges headers, which the per-IP limit
+// and the method/params allow-list bound.
+//
+// Rate limit (per IP, per Edge instance; instances do not share state, so the global ceiling is a multiple):
+// token bucket, BURST tokens, refilled at REFILL_PER_S. A read costs 1, simulateTransaction / sendTransaction cost 5.
+// Default 60 burst + 2/s ≈ 120 reads/min steady per IP: the cockpit needs ~1 read per 7 wallets every 20 s plus the
+// add-collateral flow, so a normal user stays far below it.
+import { MAX_BODY_BYTES } from "./proxy";
+
+export const PRODUCTION_ORIGIN = "https://solana-liquidation-guard.vercel.app";
+const PREVIEW_RE = /^https:\/\/solana-liquidation-guard(-[a-z0-9-]+)?\.vercel\.app$/;
+const LOCAL_RE = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/;
+
+export const BURST = 60;
+export const REFILL_PER_S = 2;
+export const TX_COST = 5;
+
+export function allowedOrigins(env: Record<string, string | undefined>): Set<string> {
+  const out = new Set<string>([PRODUCTION_ORIGIN]);
+  for (const k of ["VERCEL_URL", "VERCEL_BRANCH_URL", "VERCEL_PROJECT_PRODUCTION_URL"]) {
+    const h = env[k]?.trim();
+    if (h && /^[a-z0-9.-]+$/i.test(h)) out.add(`https://${h.toLowerCase()}`);
+  }
+  for (const o of (env.RPC_ALLOWED_ORIGINS ?? "").split(",")) {
+    const t = o.trim().replace(/\/+$/, "").toLowerCase();
+    if (/^https?:\/\/[a-z0-9.:[\]-]+$/.test(t)) out.add(t);
+  }
+  return out;
+}
+
+export function isAllowedOrigin(origin: string, allowed: Set<string>): boolean {
+  const o = origin.trim().replace(/\/+$/, "").toLowerCase();
+  return allowed.has(o) || PREVIEW_RE.test(o) || LOCAL_RE.test(o);
+}
+
+/** Origin header, else the origin of Referer. null = neither present or unparseable. */
+export function requestOrigin(h: Headers): string | null {
+  const o = h.get("origin");
+  if (o && o !== "null") return o;
+  const r = h.get("referer");
+  if (!r) return null;
+  try {
+    return new URL(r).origin;
+  } catch {
+    return null;
+  }
+}
+
+/** First address in x-forwarded-for (set by Vercel), else x-real-ip, else "unknown" (one shared bucket). */
+export function clientIp(h: Headers): string {
+  const xf = h.get("x-forwarded-for")?.split(",")[0]?.trim();
+  return (xf || h.get("x-real-ip")?.trim() || "unknown").slice(0, 64);
+}
+
+export class TokenBucket {
+  private b = new Map<string, { tokens: number; at: number }>();
+  constructor(readonly burst = BURST, readonly refillPerS = REFILL_PER_S, readonly maxKeys = 10_000) {}
+  /** Takes `cost` tokens for `key`; returns 0 when allowed, else the seconds until enough tokens exist. */
+  take(key: string, cost: number, nowMs: number): number {
+    let s = this.b.get(key);
+    if (!s) {
+      if (this.b.size >= this.maxKeys) this.evict(nowMs);
+      s = { tokens: this.burst, at: nowMs };
+      this.b.set(key, s);
+    }
+    s.tokens = Math.min(this.burst, s.tokens + ((nowMs - s.at) / 1000) * this.refillPerS);
+    s.at = nowMs;
+    if (s.tokens >= cost) {
+      s.tokens -= cost;
+      return 0;
+    }
+    return Math.ceil((cost - s.tokens) / this.refillPerS);
+  }
+  private evict(nowMs: number) {
+    // Drop buckets that are full again (idle long enough); if none, drop the oldest.
+    for (const [k, v] of this.b) if (v.tokens + ((nowMs - v.at) / 1000) * this.refillPerS >= this.burst) this.b.delete(k);
+    if (this.b.size >= this.maxKeys) this.b.delete(this.b.keys().next().value!);
+  }
+  get size() {
+    return this.b.size;
+  }
+}
+
+/** Reads at most `max` bytes of the body; returns null when it is larger (without buffering the rest). */
+export async function readCapped(req: Request, max = MAX_BODY_BYTES): Promise<string | null> {
+  const len = Number(req.headers.get("content-length") ?? "NaN");
+  if (Number.isFinite(len) && len > max) return null;
+  if (!req.body) return "";
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    n += value.byteLength;
+    if (n > max) {
+      try {
+        await reader.cancel();
+      } catch {}
+      return null;
+    }
+    chunks.push(value);
+  }
+  const all = new Uint8Array(n);
+  let o = 0;
+  for (const c of chunks) (all.set(c, o), (o += c.byteLength));
+  return new TextDecoder().decode(all);
+}
+
+export type GateResult = { ok: true; raw: string } | { ok: false; status: number; message: string; headers?: Record<string, string> };
+
+/** Cost of a request for the limiter, from a cheap look at the raw body (before full validation). */
+export const costOf = (raw: string) => (/"method"\s*:\s*"(simulateTransaction|sendTransaction)"/.test(raw) ? TX_COST : 1);
+
+export async function gate(req: Request, env: Record<string, string | undefined>, limiter: TokenBucket, nowMs = Date.now()): Promise<GateResult> {
+  const origin = requestOrigin(req.headers);
+  if (!origin || !isAllowedOrigin(origin, allowedOrigins(env))) return { ok: false, status: 403, message: "origin not allowed" };
+  const ip = clientIp(req.headers);
+  // One token up front (cheap reject of floods before reading bodies), the rest once the method is known.
+  const wait = limiter.take(ip, 1, nowMs);
+  if (wait) return { ok: false, status: 429, message: "rate limit", headers: { "retry-after": String(wait) } };
+  const raw = await readCapped(req);
+  if (raw === null) return { ok: false, status: 413, message: "request too large" };
+  const extra = costOf(raw) - 1;
+  if (extra > 0) {
+    const w2 = limiter.take(ip, extra, nowMs);
+    if (w2) return { ok: false, status: 429, message: "rate limit", headers: { "retry-after": String(w2) } };
+  }
+  return { ok: true, raw };
+}

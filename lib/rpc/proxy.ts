@@ -38,6 +38,24 @@ function b64decode(s: string): Uint8Array {
   return out;
 }
 
+const ADDR = (x: unknown) => typeof x === "string" && x.length >= 32 && x.length <= 44;
+const READ_CFG_KEYS = new Set(["encoding", "commitment", "minContextSlot", "dataSlice"]);
+
+/** Account reads: base64 only (no jsonParsed), known config keys, address-shaped keys. Returns an error or null. */
+export function checkReadParams(method: string, params: unknown): string | null {
+  if (method !== "getMultipleAccounts" && method !== "getAccountInfo") return null;
+  if (!Array.isArray(params) || params.length < 1 || params.length > 2) return "expected [keys, config]";
+  const keys = method === "getMultipleAccounts" ? params[0] : [params[0]];
+  if (!Array.isArray(keys) || keys.length < 1 || !keys.every(ADDR)) return "bad account keys";
+  const cfg = params[1] as Record<string, unknown> | undefined;
+  if (cfg === undefined) return "config with encoding base64 is required";
+  if (!cfg || typeof cfg !== "object" || Array.isArray(cfg) || cfg.encoding !== "base64") return "config.encoding must be base64";
+  for (const k of Object.keys(cfg)) if (!READ_CFG_KEYS.has(k)) return `config key not allowed: ${k.slice(0, 30)}`;
+  if (cfg.commitment !== undefined && !COMMITMENTS.has(cfg.commitment as string)) return "bad commitment";
+  if (cfg.minContextSlot !== undefined && !Number.isInteger(cfg.minContextSlot)) return "bad minContextSlot";
+  return null;
+}
+
 /** Validates simulateTransaction / sendTransaction params. Returns an error message or null. */
 export function checkTxParams(method: string, params: unknown): string | null {
   if (!Array.isArray(params) || params.length !== 2 || typeof params[0] !== "string") return "expected [base64 transaction, config]";
@@ -110,6 +128,8 @@ export function validate(raw: string): { ok: true; req: { id: unknown; method: s
   if (!ALLOWED_METHODS.has(req.method)) return { ok: false, res: rpcError(403, req.id, -32601, `method not allowed: ${String(req.method).slice(0, 40)}`) };
   if (req.method === "getMultipleAccounts" && (!Array.isArray(req.params?.[0]) || req.params[0].length > MAX_KEYS))
     return { ok: false, res: rpcError(400, req.id, -32602, `getMultipleAccounts takes 1..${MAX_KEYS} keys`) };
+  const readErr = checkReadParams(req.method, req.params);
+  if (readErr) return { ok: false, res: rpcError(400, req.id, -32602, `${req.method}: ${readErr}`) };
   if (req.method === "simulateTransaction" || req.method === "sendTransaction") {
     const err = checkTxParams(req.method, req.params);
     if (err) return { ok: false, res: rpcError(403, req.id, -32602, `${req.method} refused: ${err}`) };
@@ -118,6 +138,21 @@ export function validate(raw: string): { ok: true; req: { id: unknown; method: s
 }
 
 const RETRYABLE = (s: number) => s === 429 || s === 403 || s >= 500;
+
+/** Removes the upstream URL, its host and any query-string secret from a body, in case a provider echoes them. */
+export function redactUpstream(text: string, upstream: string): string {
+  if (upstream === PUBLIC_RPC) return text;
+  const needles = new Set<string>([upstream]);
+  try {
+    const u = new URL(upstream);
+    needles.add(u.host);
+    u.searchParams.forEach((v) => v.length >= 8 && needles.add(v));
+    for (const seg of u.pathname.split("/")) if (seg.length >= 16) needles.add(seg);
+  } catch {}
+  let out = text;
+  for (const n of [...needles].sort((a, b) => b.length - a.length)) if (n) out = out.split(n).join("[upstream]");
+  return out;
+}
 
 export async function forward(
   raw: string,
@@ -142,8 +177,9 @@ export async function forward(
         lastStatus = r.status;
         continue;
       }
-      const text = await r.text();
-      return { status: r.status, body: text, headers: { "content-type": "application/json", "cache-control": "no-store", "x-upstream": i === 0 && chain.length > 1 ? "primary" : "public" } };
+      const text = redactUpstream(await r.text(), chain[i]);
+      // No header says which upstream answered (it would reveal whether a private endpoint is configured).
+      return { status: r.status, body: text, headers: { "content-type": "application/json", "cache-control": "no-store" } };
     } catch {
       lastStatus = 502;
     }

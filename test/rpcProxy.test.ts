@@ -42,7 +42,7 @@ describe("/api/rpc allow-list", () => {
   });
   it("all upstreams failing -> error without any URL in the response", async () => {
     const f = vi.fn(async () => new Response("x", { status: 429 }));
-    const r = await forward(body("getMultipleAccounts", [["11111111111111111111111111111111"]]), SECRET, f as any);
+    const r = await forward(body("getMultipleAccounts", [["11111111111111111111111111111111"], { encoding: "base64" }]), SECRET, f as any);
     expect(r.status).toBe(429);
     expect(r.body).not.toMatch(/https?:/);
   });
@@ -90,5 +90,99 @@ describe("/api/rpc transaction methods (add-collateral only)", async () => {
     signed.signatures[0] = new Uint8Array(64).fill(7);
     expect(validate(body("sendTransaction", [b64(signed.serialize()), { encoding: "base64", preflightCommitment: "confirmed" }])).ok).toBe(true);
     expect((validate(body("sendTransaction", [b64(signed.serialize()), { encoding: "base64", skipPreflight: true }])) as any).res.status).toBe(403);
+  });
+});
+
+// ---- H4: origin, rate limit, size cap, no upstream leaks ----------------------------------------------------------
+import { allowedOrigins, clientIp, costOf, gate, isAllowedOrigin, readCapped, requestOrigin, TokenBucket, BURST, REFILL_PER_S, TX_COST } from "../lib/rpc/edgeGuard";
+import { checkReadParams, redactUpstream } from "../lib/rpc/proxy";
+
+const req = (headers: Record<string, string>, b = body("getSlot")) => new Request("https://x.invalid/api/rpc", { method: "POST", headers, body: b });
+
+describe("/api/rpc gate: origin", () => {
+  const allowed = allowedOrigins({ VERCEL_URL: "solana-liquidation-guard-abc123-team.vercel.app", RPC_ALLOWED_ORIGINS: "https://guard.example.org/" });
+  it("allows production, project previews, VERCEL_* hosts, extra origins and localhost", () => {
+    for (const o of [
+      "https://solana-liquidation-guard.vercel.app",
+      "https://solana-liquidation-guard-git-main-tubloko.vercel.app",
+      "https://solana-liquidation-guard-abc123-team.vercel.app",
+      "https://guard.example.org",
+      "http://localhost:3000",
+      "http://127.0.0.1:3100",
+    ])
+      expect(isAllowedOrigin(o, allowed)).toBe(true);
+  });
+  it("refuses other sites, look-alikes and http production", () => {
+    for (const o of ["https://evil.example", "https://solana-liquidation-guard.vercel.app.evil.example", "https://evilsolana-liquidation-guard.vercel.app", "http://solana-liquidation-guard.vercel.app", "https://other-app.vercel.app", "http://localhost.evil.example"])
+      expect(isAllowedOrigin(o, allowed)).toBe(false);
+  });
+  it("falls back to Referer; neither present = refused", async () => {
+    expect(requestOrigin(new Headers({ referer: "http://localhost:3000/w/abc" }))).toBe("http://localhost:3000");
+    expect(requestOrigin(new Headers({ origin: "null" }))).toBeNull();
+    const lim = new TokenBucket();
+    expect(await gate(req({}), {}, lim)).toMatchObject({ ok: false, status: 403 });
+    expect(await gate(req({ origin: "https://evil.example" }), {}, lim)).toMatchObject({ ok: false, status: 403 });
+    expect(await gate(req({ origin: "https://solana-liquidation-guard.vercel.app" }), {}, lim)).toMatchObject({ ok: true });
+  });
+});
+
+describe("/api/rpc gate: per-IP token bucket", () => {
+  it(`allows a burst of ${BURST}, then 429 with retry-after; refills at ${REFILL_PER_S}/s; IPs are independent`, () => {
+    const b = new TokenBucket();
+    for (let i = 0; i < BURST; i++) expect(b.take("1.1.1.1", 1, 0)).toBe(0);
+    expect(b.take("1.1.1.1", 1, 0)).toBeGreaterThan(0);
+    expect(b.take("2.2.2.2", 1, 0)).toBe(0);
+    expect(b.take("1.1.1.1", 1, 1000)).toBe(0); // 2 tokens back after 1 s
+  });
+  it("transactions cost more than reads", () => {
+    expect(costOf(body("sendTransaction", ["x", {}]))).toBe(TX_COST);
+    expect(costOf(body("simulateTransaction", ["x", {}]))).toBe(TX_COST);
+    expect(costOf(body("getSlot"))).toBe(1);
+  });
+  it("gate applies the limit per x-forwarded-for client", async () => {
+    const b = new TokenBucket(3, 1);
+    const h = { origin: "http://localhost:3000", "x-forwarded-for": "9.9.9.9, 10.0.0.1" };
+    for (let i = 0; i < 3; i++) expect((await gate(req(h), {}, b, 0)).ok).toBe(true);
+    const r = await gate(req(h), {}, b, 0);
+    expect(r).toMatchObject({ ok: false, status: 429 });
+    expect((r as any).headers["retry-after"]).toBe("1");
+    expect(clientIp(new Headers(h))).toBe("9.9.9.9");
+  });
+  it("evicts idle buckets instead of growing without bound", () => {
+    const b = new TokenBucket(5, 1, 100);
+    for (let i = 0; i < 1000; i++) b.take(`ip${i}`, 1, i * 10_000);
+    expect(b.size).toBeLessThanOrEqual(100);
+  });
+});
+
+describe("/api/rpc gate: body size", () => {
+  it("rejects by content-length before reading, and caps streamed bodies", async () => {
+    const big = "x".repeat(70_000);
+    expect(await readCapped(req({ "content-length": "70000" }, big))).toBeNull();
+    const stream = new ReadableStream({ start(c) { for (let i = 0; i < 20; i++) c.enqueue(new TextEncoder().encode("y".repeat(5000))); c.close(); } });
+    const r2 = new Request("https://x.invalid", { method: "POST", body: stream, duplex: "half" } as RequestInit);
+    expect(await readCapped(r2)).toBeNull();
+    expect(await readCapped(req({}, body("getSlot")))).toBe(body("getSlot"));
+    expect(await gate(req({ origin: "http://localhost:3000" }, big), {}, new TokenBucket())).toMatchObject({ ok: false, status: 413 });
+  });
+});
+
+describe("/api/rpc: account reads and upstream secrecy", () => {
+  const K = "11111111111111111111111111111111";
+  it("account reads need base64 and known config keys", () => {
+    expect(checkReadParams("getMultipleAccounts", [[K], { encoding: "base64", commitment: "confirmed", minContextSlot: 5 }])).toBeNull();
+    expect(checkReadParams("getAccountInfo", [K, { encoding: "base64" }])).toBeNull();
+    expect(checkReadParams("getMultipleAccounts", [[K], { encoding: "jsonParsed" }])).toMatch(/base64/);
+    expect(checkReadParams("getMultipleAccounts", [[K]])).toMatch(/required/);
+    expect(checkReadParams("getMultipleAccounts", [["short"], { encoding: "base64" }])).toMatch(/keys/);
+    expect(checkReadParams("getAccountInfo", [K, { encoding: "base64", filters: [] }])).toMatch(/not allowed/);
+  });
+  it("no x-upstream header; an upstream echoing its URL or key is redacted", async () => {
+    const f = vi.fn(async () => new Response(JSON.stringify({ jsonrpc: "2.0", id: 7, error: { message: `bad key SECRET123 at ${SECRET}` } }), { status: 200 }));
+    const r = await forward(body("getSlot"), SECRET, f as any);
+    expect(r.headers["x-upstream"]).toBeUndefined();
+    expect(r.body).not.toContain("SECRET123");
+    expect(r.body).not.toContain("example-rpc.invalid");
+    expect(redactUpstream("plain", "https://api.mainnet-beta.solana.com")).toBe("plain");
   });
 });
