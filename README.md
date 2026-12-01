@@ -13,6 +13,9 @@ SOL, BTC and ETH gets liquidated, rebuilt from chain on a GitHub Actions schedul
 - **Alerts**: in-tab browser notifications when a position gets closer than your chosen %; optional Telegram alerts.
 - **Many wallets, one cockpit**: watch any number of wallets (labels, colours, groups; the list is stored only in this browser, while reading positions sends the addresses to the RPC and the Jupiter / Phoenix APIs). Every
   position is tagged by wallet; filter by wallet; totals, the what-if slider and alerts cover all of them.
+- **Phones**: phone browsers have no wallet extensions, so on a phone the connect menu offers "Open in Phantom" /
+  "Open in Solflare" (their documented `ul/browse` universal links), which reopen the page inside the wallet app's
+  browser where the wallet is injected. Not yet tested on a real phone.
 - **Your own RPC** (optional): paste an https RPC URL in the header; reads go straight from your browser to it.
 
 No keys, no accounts, no custody. The only signature ever requested is the add-collateral transaction you review

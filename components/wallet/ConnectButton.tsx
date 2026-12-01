@@ -8,6 +8,7 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { WalletReadyState, type WalletName } from "@solana/wallet-adapter-base";
 import { shortAddr } from "@/lib/format";
 import { Lock, Spinner, Wallet } from "@/components/ui/icons";
+import { isMobileBrowser, walletBrowseLinks, type WalletBrowseLink } from "@/lib/wallet/deeplink";
 
 const ORDER = ["Solflare", "Phantom"];
 const rank = (n: string) => (ORDER.indexOf(n) === -1 ? ORDER.length : ORDER.indexOf(n));
@@ -34,6 +35,15 @@ export default function ConnectButton({ navigate = true, label = "Connect wallet
   const pending = useRef(false);
   const goAfterConnect = useRef(false);
   const root = useRef<HTMLDivElement>(null);
+
+  // Phone browser without an injected wallet: offer "Open in Phantom / Solflare" (their in-app browsers).
+  const [mobile, setMobile] = useState(false);
+  const [browseLinks, setBrowseLinks] = useState<WalletBrowseLink[]>([]);
+  useEffect(() => {
+    if (!open) return;
+    setMobile(isMobileBrowser(navigator.userAgent, navigator.maxTouchPoints));
+    setBrowseLinks(walletBrowseLinks(window.location.href));
+  }, [open]);
 
   const detected = wallets
     .filter((w) => w.readyState === WalletReadyState.Installed || w.readyState === WalletReadyState.Loadable)
@@ -104,11 +114,23 @@ export default function ConnectButton({ navigate = true, label = "Connect wallet
             <Lock size={14} className="mt-0.5 shrink-0 text-safe" />
             Shares your public key only. Nothing is signed on connect.
           </p>
-          {detected.length === 0 && (
+          {detected.length === 0 && (mobile ? (
+            <div className="rounded-lg bg-surface-2 px-3 py-3 text-[13px] leading-relaxed text-muted">
+              <p>Phone browsers have no wallet extensions. Open this page in your wallet app&apos;s browser to connect and sign:</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {browseLinks.map((l) => (
+                  <a key={l.name} className="btn btn-sm" href={l.href} rel="noreferrer">
+                    Open in {l.name}
+                  </a>
+                ))}
+              </div>
+              <p className="mt-2 text-xs text-faint">Other wallet app: copy this page&apos;s address into its built-in browser. Watching works here without connecting.</p>
+            </div>
+          ) : (
             <p className="rounded-lg bg-surface-2 px-3 py-3 text-[13px] leading-relaxed text-muted">
               No wallet extension found. Install Solflare or Phantom, or paste any address on the home page to look without connecting.
             </p>
-          )}
+          ))}
           {detected.map((w) => (
             <button
               key={w.adapter.name}
