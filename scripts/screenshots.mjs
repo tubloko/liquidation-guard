@@ -137,7 +137,9 @@ for (const vp of VIEWPORTS) {
     note(`${name}/multiwallet: not every wallet loaded within 45 s`);
   }
   await page.waitForTimeout(800);
-  await snap("multiwallet", { fullPage: true });
+  // Top of the page (header, watchlist, totals, slider, first wallet blocks): the full page is many screens long.
+  const h = await page.evaluate(() => document.documentElement.scrollHeight);
+  await snap("multiwallet", { fullPage: true, clip: { x: 0, y: 0, width: vp.width, height: Math.min(h, vp.isMobile ? 3200 : 2600) } });
   await ctx.close();
 }
 await browser.close();

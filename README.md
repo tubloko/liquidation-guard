@@ -11,8 +11,12 @@ SOL, BTC and ETH gets liquidated, rebuilt from chain every 10 minutes.
 - **Add collateral on Jupiter**: amount → new liquidation price preview → build → guard → simulate → "what you sign"
   review → sign in your own wallet → keeper fill tracked. The only transaction the app can build.
 - **Alerts**: in-tab browser notifications when a position gets closer than your chosen %; optional Telegram alerts.
+- **Many wallets, one cockpit**: watch any number of wallets (labels, colours, groups; kept only in this browser). Every
+  position is tagged by wallet; filter by wallet; totals, the what-if slider and alerts cover all of them.
+- **Your own RPC** (optional): paste an https RPC URL in the header; reads go straight from your browser to it.
 
-No keys, no accounts, no custody. The only signature ever requested is the add-collateral transaction you review.
+No keys, no accounts, no custody. The only signature ever requested is the add-collateral transaction you review
+(never `signMessage`).
 
 > Status: work in progress for the Solana perps hackathon (December 2026). The add-collateral path is **not yet proven
 > on mainnet by our build**: it is byte-identical to real mainnet transactions of the same instruction and passes
@@ -67,6 +71,38 @@ allow-list, so the endpoint cannot relay anything else. Parity: our builder repr
 `createIncreasePositionMarketRequest` (size 0) instructions byte for byte and the full messages of the 3 spike
 transactions that simulated successfully (`test/fixtures/sp2`).
 
+### Multi-wallet cockpit
+
+`/wallets` shows every watched wallet; `/w/<address>` adds that wallet to the watchlist and selects it.
+
+| What | How |
+|---|---|
+| Watchlist | Unlimited, `localStorage` only (`lg:watchlist:v1`): add many at once (paste), rename, colour, group, remove. |
+| Jupiter reads | One `getMultipleAccounts` per 7 wallets: the 6 custodies + 7 × 12 position PDAs = 90 accounts (limit 100). Each call is decoded per wallet with the same code as a single-wallet read; a failed call falls back to `perps-api.jup.ag` per wallet. |
+| Phoenix reads | Trader state for every wallet, then hourly funding (every 5 min), through one queue: at most 1 request/s, the whole queue waits on HTTP 429 (`retry-after` or exponential backoff), identical requests deduplicated. |
+| Loading | Per wallet: queued → loading → ready; a wallet shows its Jupiter rows while Phoenix is still queued; errors and stale data are shown per wallet with a retry. |
+| Totals, slider, alerts | Built from one merged list (position ids scoped by wallet), so the all-wallets totals are the sum of the per-wallet views (tested, and checked live on 9 wallets). The slider evaluates every wallet's positions in that market: which dies first and at what price. One alert covers every wallet; each wallet block also has its own. |
+
+Access levels:
+
+- **Active**: the account your wallet extension exposes to the site now. Can sign.
+- **Mine**: an account the wallet adapter exposed in this browser at least once (connect or account switch), remembered in
+  `localStorage`. No message signing: the connection is the proof. Acting on it shows "Switch to <label> in <extension>";
+  the step continues by itself when the extension reports that account, keeping the entered amount and the simulation.
+- **Watch-only**: a pasted address. Preview and simulation only; "Connect to act".
+
+Signing is only ever offered for positions owned by the active account; the guard and simulation gate above are unchanged.
+The wallet adapter holds one extension connection at a time, so several extensions are supported as a switch (the
+"Live connection" bar disconnects one and connects the other), not as simultaneous connections.
+
+### Your own RPC
+
+Header → RPC: paste an `https://` URL (no `user:pass@`), test it (latency, and whether it accepts a 90-account batched
+read: some free plans cap it at 10), save. It is stored only in this browser (`lg:rpc:v1`), never sent to our server,
+never logged, and only its host is ever displayed. Position reads, the add-collateral simulation and the sending of the
+active wallet's own transaction then go straight from the browser to it; when it fails, reads fall back to `/api/rpc`
+and the RPC button says "fallback".
+
 ### Alerts
 
 - **In-tab** (no setup): pick a % and turn it on; one notification per crossing (with 0.5 pp hysteresis), banner
@@ -93,7 +129,7 @@ npm run build && npm run start -- --port 3200
 npm run screenshots -- --label after            # add --theme light for the light theme
 ```
 
-`/design` is a sample-data reference of the multi-wallet cockpit (watchlist, wallet groups, switch / verify prompts,
+`/design` is the sample-data reference the multi-wallet cockpit was built from (watchlist, wallet groups, switch prompt,
 own-RPC setting). It answers 404 unless the server runs with `DESIGN_PREVIEW=1`.
 
 ## Run locally
@@ -101,7 +137,7 @@ own-RPC setting). It answers 404 unless the server runs with `DESIGN_PREVIEW=1`.
 ```bash
 npm ci
 npm run dev          # http://localhost:3000
-npm test             # vitest: formulas vs fixtures, what-if, tx parity + guard, proxy allow-list, alerts, map
+npm test             # vitest: formulas vs fixtures, what-if, tx parity + guard, proxy allow-list, alerts, map, multi-wallet
 npm run build
 ```
 
@@ -134,6 +170,7 @@ Other scripts:
 
 ```
 Browser ──▶ /api/rpc (Edge, allow-listed read methods + simulate/send of the add-collateral tx only) ──▶ SOLANA_RPC_URL → public RPC
+        ──▶ your own RPC, when saved in this browser (reads, simulate, send), /api/rpc on failure
         ──▶ wallet adapter (Solflare/Phantom): public key; signs only the reviewed add-collateral tx
         ──▶ perps-api.jup.ag (mark prices; fallback positions)       ──▶ perp-api.phoenix.trade (trader state, funding)
         ──▶ raw.githubusercontent.com/<repo>/data/*.json  (market map; bundled /data copy as fallback)
@@ -146,14 +183,16 @@ The `data` branch has its own `vercel.json` with deployments disabled, and `main
 that branch too, so snapshot commits never trigger a build.
 
 ```
-app/            pages (home, /w/[address] cockpit, /map/[symbol]); api/rpc, api/telegram, api/alerts/run
+app/            pages (home, /wallets + /w/[address] combined cockpit, /map/[symbol]); api/rpc, api/telegram, api/alerts/run
 components/     wallet/, cockpit/, map/, whatif/, collateral/, alerts/, watchlist/, settings/; ui/ = design system (tokens in app/globals.css)
 lib/risk-core/  pure math: jupiterMath, jupiterCarry, phoenixMath, unify, carryWindow, types
 lib/jupiter/    constants, byte decoders, PDAs, wallet read, prices
 lib/phoenix/    keyless REST client
 lib/tx/         add-collateral: encoder, builder, wire parser, structural allow-list, guard, flow (read/simulate/track)
 lib/alerts/     crossing logic, Telegram webhook/worker with injected store and sender
-lib/rpc/        proxy logic (tested) and client
+lib/rpc/        proxy logic (tested) and client (own RPC first, /api/rpc fallback)
+lib/multi/      multi-wallet: batched Jupiter reads, Phoenix rate queue, loader, merged model
+lib/watchlist/  watchlist storage, access levels (active / mine / watch); lib/settings/ own-RPC setting
 lib/data/       map schema, aggregation, queries, fetch
 scripts/        snapshot collector, parity check, fixture recorder
 test/           vitest + recorded fixtures
