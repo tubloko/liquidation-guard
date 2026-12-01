@@ -10,7 +10,10 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: { params: Promise<{ symbol: string }> }) {
   const { symbol } = await params;
-  return { title: `${symbol.toUpperCase()} liquidation map — Liquidation Guard` };
+  return {
+    title: `${symbol.toUpperCase()} liquidation map`,
+    description: `Where every open Jupiter Perps ${symbol.toUpperCase()} position gets liquidated: real on-chain open interest by liquidation price, against the live mark.`,
+  };
 }
 
 export default async function MapPage({ params }: { params: Promise<{ symbol: string }> }) {

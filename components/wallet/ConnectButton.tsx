@@ -6,16 +6,30 @@ import { useRouter } from "next/navigation";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { WalletReadyState, type WalletName } from "@solana/wallet-adapter-base";
 import { shortAddr } from "@/lib/format";
+import { Lock, Spinner, Wallet } from "@/components/ui/icons";
 
 const ORDER = ["Solflare", "Phantom"];
 const rank = (n: string) => (ORDER.indexOf(n) === -1 ? ORDER.length : ORDER.indexOf(n));
 
-export default function ConnectButton({ navigate = true }: { navigate?: boolean }) {
+interface Props {
+  navigate?: boolean;
+  /** Button text when disconnected (default "Connect wallet"; e.g. "Connect this wallet to act"). */
+  label?: string;
+  /** Shorter text below 640 px. */
+  shortLabel?: string;
+  variant?: "primary" | "default";
+  /** Menu alignment. */
+  align?: "left" | "right";
+  className?: string;
+}
+
+export default function ConnectButton({ navigate = true, label = "Connect wallet", shortLabel = "Connect", variant = "primary", align = "right", className = "" }: Props) {
   const { wallets, wallet, select, connect, disconnect, connected, connecting, publicKey } = useWallet();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pending = useRef(false);
+  const root = useRef<HTMLDivElement>(null);
 
   const detected = wallets
     .filter((w) => w.readyState === WalletReadyState.Installed || w.readyState === WalletReadyState.Loadable)
@@ -32,11 +46,27 @@ export default function ConnectButton({ navigate = true }: { navigate?: boolean 
     if (connected && publicKey && navigate) router.push(`/w/${publicKey.toBase58()}`);
   }, [connected, publicKey, navigate, router]);
 
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => !root.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+
   if (connected && publicKey) {
     return (
-      <div className="flex items-center gap-2 text-sm">
-        <span className="num rounded border border-[var(--border)] px-2 py-1">{shortAddr(publicKey.toBase58())}</span>
-        <button className="rounded border border-[var(--border)] px-2 py-1 hover:bg-[var(--surface)]" onClick={() => void disconnect()}>
+      <div className={`flex items-center gap-1.5 text-sm ${className}`}>
+        <span className="btn btn-sm pointer-events-none gap-2" title={publicKey.toBase58()}>
+          <span className="live-dot" data-live="true" />
+          {wallet?.adapter.icon && <img src={wallet.adapter.icon} alt="" width={14} height={14} />}
+          <span className="num">{shortAddr(publicKey.toBase58())}</span>
+        </span>
+        <button className="btn btn-ghost btn-sm" onClick={() => void disconnect()}>
           Disconnect
         </button>
       </div>
@@ -44,25 +74,40 @@ export default function ConnectButton({ navigate = true }: { navigate?: boolean 
   }
 
   return (
-    <div className="relative text-sm">
+    <div ref={root} className={`relative text-sm ${className}`}>
       <button
-        className="rounded bg-[var(--accent)] px-3 py-2 font-medium text-white disabled:opacity-60"
+        className={`btn ${variant === "primary" ? "btn-primary" : ""}`}
         onClick={() => setOpen((o) => !o)}
         disabled={connecting}
         aria-expanded={open}
+        aria-haspopup="menu"
       >
-        {connecting ? "Connecting…" : "Connect wallet"}
+        {connecting ? <Spinner size={15} /> : <Wallet size={15} />}
+        {connecting ? (
+          "Connecting…"
+        ) : (
+          <>
+            <span className="sm:hidden">{shortLabel}</span>
+            <span className="hidden sm:inline">{label}</span>
+          </>
+        )}
       </button>
       {open && (
-        <div className="absolute right-0 z-10 mt-2 w-64 rounded border border-[var(--border)] bg-[var(--bg)] p-2 shadow-lg">
-          <p className="px-2 pb-2 text-xs text-[var(--muted)]">Shares your public key only. Nothing is signed on connect.</p>
+        <div role="menu" className={`card fade-in absolute z-40 mt-2 w-72 p-2 ${align === "right" ? "right-0" : "left-0"}`}>
+          <p className="flex items-start gap-2 px-2 pb-2 pt-1 text-xs leading-relaxed text-muted">
+            <Lock size={14} className="mt-0.5 shrink-0 text-safe" />
+            Shares your public key only. Nothing is signed on connect.
+          </p>
           {detected.length === 0 && (
-            <p className="px-2 py-1 text-[var(--muted)]">No wallet found. Install Solflare or Phantom, or paste an address.</p>
+            <p className="rounded-lg bg-surface-2 px-3 py-3 text-[13px] leading-relaxed text-muted">
+              No wallet extension found. Install Solflare or Phantom, or paste any address on the home page to look without connecting.
+            </p>
           )}
           {detected.map((w) => (
             <button
               key={w.adapter.name}
-              className="flex w-full items-center gap-2 rounded px-2 py-2 text-left hover:bg-[var(--surface)]"
+              role="menuitem"
+              className="flex min-h-11 w-full items-center gap-3 rounded-lg px-2 text-left font-medium hover:bg-surface-2"
               onClick={() => {
                 setError(null);
                 setOpen(false);
@@ -70,13 +115,18 @@ export default function ConnectButton({ navigate = true }: { navigate?: boolean 
                 select(w.adapter.name as WalletName);
               }}
             >
-              {w.adapter.icon && <img src={w.adapter.icon} alt="" width={20} height={20} />}
+              {w.adapter.icon && <img src={w.adapter.icon} alt="" width={22} height={22} className="rounded" />}
               {w.adapter.name}
+              <span className="ml-auto text-xs font-normal text-faint">detected</span>
             </button>
           ))}
         </div>
       )}
-      {error && <p className="mt-1 text-xs text-[var(--liquidated)]">{error}</p>}
+      {error && (
+        <p role="alert" className="absolute right-0 mt-1 w-64 rounded-lg border border-line bg-raised p-2 text-xs text-danger">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

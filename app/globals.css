@@ -1,38 +1,81 @@
 @import "tailwindcss";
 
-/* Design tokens. The design pass (D1/D2) owns these values; feature components only use the variables. */
+/*
+ * Design tokens ("Depth gauge" system). Dark is the default; the light theme is opt-in via <html data-theme="light">
+ * (ThemeToggle, persisted in localStorage). Components use the variables only, never raw hex.
+ *   surfaces: --bg < --surface < --surface-2 < --raised     lines: --border, --border-strong
+ *   ink:      --text, --muted, --faint                       brand: --accent (+ --accent-ink on top of it)
+ *   series:   --long, --short (CVD-checked pair; position left/right of the mark is the second encoding)
+ *   status:   --safe, --risk (watch), --liquidated (danger)  always shipped with icon + text
+ */
 :root {
-  --bg: #ffffff;
-  --surface: #f6f7f9;
-  --border: #e2e5ea;
-  --text: #111418;
-  --muted: #5b6573;
-  --accent: #2f5bea;
-  --safe: #1f8a4c;
-  --risk: #b86e00;
-  --liquidated: #c62828;
-  --unknown: #5b6573;
-  --long: #1f8a4c;
-  --short: #c62828;
-  --mark: #111418;
+  color-scheme: dark;
+  --bg: #07090c;
+  --surface: #0c0f14;
+  --surface-2: #12161d;
+  --raised: #161b24;
+  --border: #1c222c;
+  --border-strong: #2b3442;
+  --text: #edf0f5;
+  --muted: #8b95a7;
+  --faint: #5a6373;
+  --accent: #8fb0ff;
+  --accent-ink: #06102b;
+  --safe: #3ecf8e;
+  --risk: #f0b23e;
+  --liquidated: #ff5a4f;
+  --unknown: #8b95a7;
+  --long: #10ad9e;
+  --short: #f2634c;
+  --mark: #edf0f5;
+  --shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 12px 40px -12px rgb(0 0 0 / 0.6);
+  --grid: rgb(255 255 255 / 0.05);
+  --radius: 12px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0e1116;
-    --surface: #161b22;
-    --border: #2a313c;
-    --text: #e6e9ee;
-    --muted: #94a0b0;
-    --accent: #7b9bff;
-    --safe: #3fb871;
-    --risk: #e0a030;
-    --liquidated: #ff6b6b;
-    --unknown: #94a0b0;
-    --long: #3fb871;
-    --short: #ff6b6b;
-    --mark: #e6e9ee;
-  }
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f5f7;
+  --surface: #ffffff;
+  --surface-2: #f0f2f5;
+  --raised: #ffffff;
+  --border: #e1e5eb;
+  --border-strong: #c9cfd9;
+  --text: #0b0e13;
+  --muted: #586273;
+  --faint: #8a93a3;
+  --accent: #2b50df;
+  --accent-ink: #ffffff;
+  --safe: #0f7f49;
+  --risk: #9a5b00;
+  --liquidated: #c92a20;
+  --unknown: #586273;
+  --long: #008f80;
+  --short: #d83a2e;
+  --mark: #0b0e13;
+  --shadow: 0 1px 2px rgb(16 24 40 / 0.05), 0 12px 32px -16px rgb(16 24 40 / 0.18);
+  --grid: rgb(0 0 0 / 0.06);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-raised: var(--raised);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-ink: var(--text);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-safe: var(--safe);
+  --color-watch: var(--risk);
+  --color-danger: var(--liquidated);
+  --color-long: var(--long);
+  --color-short: var(--short);
+  --font-sans: var(--font-sans-loaded), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-mono-loaded), ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 
 html,
@@ -41,15 +84,272 @@ body {
   color: var(--text);
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: 72px;
+}
+
 body {
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: "ss01", "cv11";
 }
 
+/* Backdrop: a faint depth-chart grid that fades out; purely decorative. */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(900px 420px at 78% -8%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 70%),
+    radial-gradient(700px 380px at 0% 0%, color-mix(in srgb, var(--long) 7%, transparent), transparent 70%),
+    linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 100% 56px,
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 56px 100%;
+  -webkit-mask-image: linear-gradient(#000, transparent 720px);
+  mask-image: linear-gradient(#000, transparent 720px);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+@layer components {
+/* ---- primitives ---------------------------------------------------------------------------------------------- */
 .num {
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+  font-feature-settings: "zero", "ss01";
+  letter-spacing: -0.02em;
 }
 
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 16px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.tile {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms, border-color 120ms, transform 80ms, opacity 120ms;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn:hover:not(:disabled) {
+  background: var(--raised);
+  border-color: var(--faint);
+}
+.btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.btn-primary {
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.btn-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 88%, var(--text));
+  border-color: transparent;
+}
+.btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+.btn-ghost:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--surface-2);
+  border-color: transparent;
+}
+.btn-lg {
+  min-height: 46px;
+  padding: 0 18px;
+  font-size: 15px;
+  border-radius: 11px;
+}
+.btn-sm {
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+  border-radius: 8px;
+}
+.btn-icon {
+  width: 36px;
+  padding: 0;
+}
+
+.field {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: 11px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  color: var(--text);
+  transition: border-color 120ms, box-shadow 120ms;
+}
+.field::placeholder {
+  color: var(--faint);
+}
+.field:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.field[aria-invalid="true"] {
+  border-color: var(--liquidated);
+}
+
+.seg {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.seg > * {
+  min-height: 28px;
+  min-width: 44px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background-color 120ms, color 120ms;
+}
+.seg > *:hover {
+  color: var(--text);
+}
+.seg > [aria-selected="true"],
+.seg > [aria-pressed="true"],
+.seg > [aria-current="page"] {
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: 0 0 0 1px var(--border-strong), 0 1px 2px rgb(0 0 0 / 0.25);
+}
+
+/* ---- risk levels: colour + icon + text everywhere -------------------------------------------------------------- */
+[data-level="safe"] { --lvl: var(--safe); }
+[data-level="watch"] { --lvl: var(--risk); }
+[data-level="danger"],
+[data-level="liquidated"] { --lvl: var(--liquidated); }
+[data-level="unknown"] { --lvl: var(--unknown); }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px 0 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  color: var(--lvl, var(--muted));
+  background: color-mix(in srgb, var(--lvl, var(--muted)) 13%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lvl, var(--muted)) 28%, transparent);
+}
+[data-level="liquidated"] > .badge,
+.badge[data-level="liquidated"] {
+  color: var(--bg);
+  background: var(--liquidated);
+  box-shadow: none;
+}
+.lvl-text { color: var(--lvl, inherit); }
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.pill-long { color: var(--long); background: color-mix(in srgb, var(--long) 13%, transparent); }
+.pill-short { color: var(--short); background: color-mix(in srgb, var(--short) 13%, transparent); }
+
+/* Distance gauge: 0 = liquidation (left), full = 40%+ away. Ticks at 5% and 10%. */
+.gauge {
+  position: relative;
+  height: 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+  overflow: hidden;
+}
+.gauge > i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 3px;
+  background: var(--lvl, var(--muted));
+  transition: width 260ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 200ms;
+}
+.gauge::before,
+.gauge::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--surface);
+  z-index: 1;
+  opacity: 0.9;
+}
+.gauge::before { left: 12.5%; }
+.gauge::after { left: 25%; }
+
+/* Compatibility with the feature contract: rows expose data-state (safe|risk|liquidated|unknown). */
 [data-state="safe"] .state-dot { background: var(--safe); }
 [data-state="risk"] .state-dot { background: var(--risk); }
 [data-state="liquidated"] .state-dot { background: var(--liquidated); }
@@ -57,3 +357,151 @@ body {
 [data-state="risk"] .state-text { color: var(--risk); }
 [data-state="liquidated"] .state-text { color: var(--liquidated); }
 [data-state="safe"] .state-text { color: var(--safe); }
+
+}
+
+/* ---- what-if slider: a native range input stretched over the chart; the visible handle is drawn in SVG ---------- */
+.whatif-range {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: ew-resize;
+  touch-action: pan-y;
+  outline: none;
+}
+.whatif-range::-webkit-slider-runnable-track {
+  height: 100%;
+  background: transparent;
+}
+.whatif-range::-moz-range-track {
+  height: 100%;
+  background: transparent;
+}
+.whatif-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 44px;
+  height: 100%;
+  background: transparent;
+  border: 0;
+  cursor: grab;
+}
+.whatif-range::-moz-range-thumb {
+  width: 44px;
+  height: 100%;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  cursor: grab;
+}
+.whatif-range:active::-webkit-slider-thumb { cursor: grabbing; }
+.whatif-chart:has(.whatif-range:focus-visible) .grip {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+.whatif-chart .grip {
+  transition: transform 120ms;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.whatif-chart:has(.whatif-range:active) .grip {
+  transform: scale(1.12);
+}
+
+/* ---- motion ---------------------------------------------------------------------------------------------------- */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sheet-up {
+  from { opacity: 0; transform: translateY(24px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes thud {
+  0% { transform: translateX(0); }
+  18% { transform: translateX(-5px); }
+  36% { transform: translateX(4px); }
+  54% { transform: translateX(-3px); }
+  72% { transform: translateX(2px); }
+  100% { transform: translateX(0); }
+}
+@keyframes flash {
+  from { opacity: 0.5; }
+  to { opacity: 0; }
+}
+@keyframes shimmer {
+  to { background-position: -200% 0; }
+}
+@keyframes ping {
+  0% { transform: scale(1); opacity: 0.7; }
+  80%, 100% { transform: scale(2.4); opacity: 0; }
+}
+@keyframes grow {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.rise { animation: rise 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.rise-2 { animation-delay: 70ms; }
+.rise-3 { animation-delay: 140ms; }
+.rise-4 { animation-delay: 210ms; }
+.thud { animation: thud 320ms cubic-bezier(0.3, 0.7, 0.3, 1); }
+.flash { animation: flash 520ms ease-out both; }
+.sheet-in { animation: sheet-up 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.fade-in { animation: fade 180ms ease-out both; }
+.spin { animation: spin 0.8s linear infinite; }
+.bars-grow { transform-origin: bottom; transform-box: fill-box; animation: grow 620ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+.live-dot {
+  position: relative;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--lvl, var(--safe));
+  flex: none;
+}
+.live-dot[data-live="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: inherit;
+  animation: ping 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+.skeleton {
+  border-radius: 8px;
+  background: linear-gradient(90deg, var(--surface-2) 25%, var(--raised) 37%, var(--surface-2) 63%) 0 0 / 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+  color: transparent;
+  user-select: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .gauge > i { background: CanvasText; }
+  .badge { border: 1px solid CanvasText; }
+}
