@@ -1,0 +1,45 @@
+// Venue-neutral position model the cockpit renders. Numbers are plain USD floats (display only);
+// the exact bigint inputs stay in the venue modules for later what-if/write packages.
+export type Venue = "jupiter" | "phoenix";
+export type Side = "long" | "short";
+/** Exposed as data-state on rows (design contract): safe | risk | liquidated | unknown. */
+export type RiskState = "safe" | "risk" | "liquidated" | "unknown";
+
+/** How the hourly carry figure was obtained. */
+export type BurnMethod =
+  | "measured" //  Jupiter: Δ cumulativeInterestRate over a real window (assumption-free)
+  | "instant" //   Jupiter: jump-rate curve at current utilisation ("≈")
+  | "last-hour" // Phoenix: funding actually paid/received in the last settled hour
+  | "none";
+
+export interface UnifiedPosition {
+  id: string;
+  venue: Venue;
+  market: string;
+  side: Side;
+  sizeUsd: number;
+  /** Jupiter: position collateral. Phoenix: null (margin is per subaccount, see `account`). */
+  collateralUsd: number | null;
+  entryPrice: number;
+  markPrice: number | null;
+  pnlUsd: number | null;
+  liquidationPrice: number | null;
+  /** Fraction of the mark the price must move against the position to liquidate it (> 0 = safe). */
+  distance: number | null;
+  state: RiskState;
+  /** Positive = cost per hour, negative = income per hour. */
+  burnPerHourUsd: number | null;
+  burnMethod: BurnMethod;
+  /** Human-readable source/explanation lines for the row. */
+  notes: string[];
+  /** Phoenix: "cross" or "isolated #n"; Jupiter: collateral token. */
+  account: string;
+}
+
+export const RISK_THRESHOLD = 0.1; // distance below 10% => "risk"
+
+export function riskState(distance: number | null): RiskState {
+  if (distance === null || !Number.isFinite(distance)) return "unknown";
+  if (distance <= 0) return "liquidated";
+  return distance < RISK_THRESHOLD ? "risk" : "safe";
+}
