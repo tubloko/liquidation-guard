@@ -1,0 +1,37 @@
+{
+  "name": "liquidation-guard",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Solana perps risk cockpit: Jupiter Perps and Phoenix positions, liquidation prices, carry burn and a market liquidation map.",
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "snapshot": "tsx scripts/snapshot.ts",
+    "record-fixtures": "tsx scripts/record-fixtures.ts",
+    "verify-parity": "tsx scripts/verify-parity.ts"
+  },
+  "dependencies": {
+    "@solana/wallet-adapter-base": "0.9.28",
+    "@solana/wallet-adapter-react": "0.15.40",
+    "@solana/web3.js": "1.99.0",
+    "next": "15.5.29",
+    "react": "19.2.9",
+    "react-dom": "19.2.9"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "22.20.7",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.7",
+    "tailwindcss": "4.3.5",
+    "tsx": "4.19.2",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}

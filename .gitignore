@@ -1,0 +1,17 @@
+# internal planning material: never commit
+PLAN.md
+spikes/
+submission/
+
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+.DS_Store
+.env*
+!.env.example
+.claude/
+.vercel
+coverage/
+/snapshot-out/
