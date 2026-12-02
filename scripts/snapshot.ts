@@ -25,7 +25,10 @@ const OUT = path.resolve(outArg >= 0 ? args[outArg + 1] : "snapshot-out");
 const HISTORY = !args.includes("--no-history");
 const SECRET = process.env.SOLANA_RPC_URL?.trim();
 const PUBLIC = { url: "https://api.mainnet-beta.solana.com", minGapMs: 1200, retries: 5 };
-let RPC = SECRET ? { url: SECRET, minGapMs: 250, retries: 5 } : PUBLIC;
+const PRIVATE = SECRET ? { url: SECRET, minGapMs: 250, retries: 5 } : null;
+// Scans go to the public endpoint first: measured 2026-12-02, it answers the open-time slices in ~3 min for all three
+// markets, while the private endpoint took 3-5 min per market. The private endpoint covers slices the public refuses.
+const RPC = PUBLIC;
 
 function scrub(m: unknown): string {
   let s = String((m as { message?: string })?.message ?? m);
@@ -66,14 +69,11 @@ async function gpa(market: MarketSymbol, collateral: CustodySymbol, extra: { off
     },
   ];
   try {
-    return (await rpc("getProgramAccounts", params, { ...RPC, retries: 1 })) as { account: { data: [string, string] } }[];
+    return (await rpc("getProgramAccounts", params, { ...PUBLIC, retries: 2 })) as { account: { data: [string, string] } }[];
   } catch (e) {
-    if (RPC === PUBLIC) throw e;
-    // The private endpoint refuses large scans (result limit). Switch the rest of this run to the public endpoint,
-    // which answers these slices, instead of splitting further against a refusing endpoint.
-    log(`private endpoint refused a scan (${scrub(e)}); public endpoint for the rest of this run`);
-    RPC = PUBLIC;
-    return (await rpc("getProgramAccounts", params, { ...RPC, retries: 1 })) as { account: { data: [string, string] } }[];
+    if (!PRIVATE) throw e;
+    log(`public endpoint refused a slice (${scrub(e)}); trying the private one`);
+    return (await rpc("getProgramAccounts", params, { ...PRIVATE, retries: 1 })) as { account: { data: [string, string] } }[];
   }
 }
 
@@ -109,17 +109,9 @@ async function main() {
     ? prevIndex
     : { schema: MAP_SCHEMA, generatedAt: "", slot: 0, markets: {}, custodySamples: {} };
 
-  if (SECRET) {
-    // A wrong secret (e.g. a web page URL or an invalid key) must not stop the collector: probe once, else go public.
-    try {
-      const slot = await rpc("getSlot", [], { ...RPC, retries: 1 });
-      if (typeof slot !== "number") throw new Error("not a slot");
-    } catch (e) {
-      log(`SOLANA_RPC_URL refused (${scrub(e)}); using the public endpoint`);
-      RPC = PUBLIC;
-    }
-  }
-  const { slot, data } = await getMultipleAccounts(CUSTODY_SYMBOLS.map((s) => CUSTODIES[s]), RPC);
+  const { slot, data } = await getMultipleAccounts(CUSTODY_SYMBOLS.map((s) => CUSTODIES[s]), PRIVATE ?? RPC).catch(() =>
+    getMultipleAccounts(CUSTODY_SYMBOLS.map((s) => CUSTODIES[s]), PUBLIC),
+  );
   const nowSec = BigInt(Math.floor(Date.now() / 1000));
   const custodies: Partial<Record<CustodySymbol, Custody>> = {};
   CUSTODY_SYMBOLS.forEach((s, i) => {
