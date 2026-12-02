@@ -69,8 +69,11 @@ async function gpa(market: MarketSymbol, collateral: CustodySymbol, extra: { off
     return (await rpc("getProgramAccounts", params, { ...RPC, retries: 1 })) as { account: { data: [string, string] } }[];
   } catch (e) {
     if (RPC === PUBLIC) throw e;
-    // The private endpoint refuses some scans (result limit); the public one may still answer that slice.
-    return (await rpc("getProgramAccounts", params, PUBLIC)) as { account: { data: [string, string] } }[];
+    // The private endpoint refuses large scans (result limit). Switch the rest of this run to the public endpoint,
+    // which answers these slices, instead of splitting further against a refusing endpoint.
+    log(`private endpoint refused a scan (${scrub(e)}); public endpoint for the rest of this run`);
+    RPC = PUBLIC;
+    return (await rpc("getProgramAccounts", params, { ...RPC, retries: 1 })) as { account: { data: [string, string] } }[];
   }
 }
 
