@@ -17,6 +17,7 @@ import { liquidationPrice } from "../lib/risk-core/jupiterMath";
 import { aggregate, type LiqPoint } from "../lib/data/aggregate";
 import { isMapIndex, MAP_SCHEMA, type MapIndex, type MarketMap } from "../lib/data/mapSchema";
 import { fetchMark } from "../lib/jupiter/prices";
+import { b58 } from "../lib/data/b58";
 
 const args = process.argv.slice(2);
 const outArg = args.indexOf("--out");
@@ -45,30 +46,56 @@ function writeJson(f: string, obj: unknown) {
   fs.writeFileSync(f, JSON.stringify(obj) + "\n");
 }
 
-async function scanPair(market: MarketSymbol, collateral: CustodySymbol): Promise<{ cores: PositionCore[]; scanned: number }> {
-  const res: { account: { data: [string, string] } }[] = await rpc(
-    "getProgramAccounts",
-    [
-      PERPS_PROGRAM_ID,
-      {
-        encoding: "base64",
-        commitment: "confirmed",
-        dataSlice: CORE_SLICE,
-        filters: [
-          { memcmp: { offset: 0, bytes: POSITION_DISC_B58 } },
-          { memcmp: { offset: 72, bytes: CUSTODIES[market] } },
-          { memcmp: { offset: 104, bytes: CUSTODIES[collateral] } },
-        ],
-      },
-    ],
-    RPC,
-  );
-  const cores: PositionCore[] = [];
-  for (const a of res) {
-    const c = decodePositionCore(b64ToBytes(a.account.data[0]));
-    if (c.sizeUsd > 0n) cores.push(c);
+const OPEN_TIME_HI = 139; // Position.openTime is an i64 at 136; its 4th byte steps every 2^24 s (~194 days)
+let scanCalls = 0;
+
+async function gpa(market: MarketSymbol, collateral: CustodySymbol, extra: { offset: number; bytes: string }[]) {
+  scanCalls++;
+  const params = [
+    PERPS_PROGRAM_ID,
+    {
+      encoding: "base64",
+      commitment: "confirmed",
+      dataSlice: CORE_SLICE,
+      filters: [
+        { memcmp: { offset: 0, bytes: POSITION_DISC_B58 } },
+        { memcmp: { offset: 72, bytes: CUSTODIES[market] } },
+        { memcmp: { offset: 104, bytes: CUSTODIES[collateral] } },
+        ...extra.map((m) => ({ memcmp: m })),
+      ],
+    },
+  ];
+  try {
+    return (await rpc("getProgramAccounts", params, { ...RPC, retries: 1 })) as { account: { data: [string, string] } }[];
+  } catch (e) {
+    if (RPC === PUBLIC) throw e;
+    // The private endpoint refuses some scans (result limit); the public one may still answer that slice.
+    return (await rpc("getProgramAccounts", params, PUBLIC)) as { account: { data: [string, string] } }[];
   }
-  return { cores, scanned: res.length };
+}
+
+/** One custody pair, split by the open time's high byte (closed positions keep their open time, so the split is
+ *  exact and every account lands in exactly one slice). A slice that is still refused is split again by the next
+ *  byte (256 × ~18 h). Slices with no possible open position (openTime high byte 0 = never opened) are skipped. */
+async function scanPair(market: MarketSymbol, collateral: CustodySymbol): Promise<{ cores: PositionCore[]; scanned: number }> {
+  const nowHi = Math.floor(Date.now() / 1000 / 2 ** 24);
+  const cores: PositionCore[] = [];
+  let scanned = 0;
+  const take = (res: { account: { data: [string, string] } }[]) => {
+    scanned += res.length;
+    for (const a of res) {
+      const c = decodePositionCore(b64ToBytes(a.account.data[0]));
+      if (c.sizeUsd > 0n) cores.push(c);
+    }
+  };
+  for (let hi = 0x60; hi <= nowHi; hi++) {
+    try {
+      take(await gpa(market, collateral, [{ offset: OPEN_TIME_HI, bytes: b58([hi]) }]));
+    } catch {
+      for (let lo = 0; lo < 256; lo++) take(await gpa(market, collateral, [{ offset: OPEN_TIME_HI - 1, bytes: b58([lo, hi]) }]));
+    }
+  }
+  return { cores, scanned };
 }
 
 async function main() {
@@ -147,7 +174,7 @@ async function main() {
   index.generatedAt = generatedAt;
   index.slot = slot;
   writeJson(path.join(OUT, "index.json"), index);
-  log(`done: ${ok}/${MARKETS.length} markets in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  log(`done: ${ok}/${MARKETS.length} markets, ${scanCalls} scans, in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   if (ok === 0) process.exit(1);
 }
 
