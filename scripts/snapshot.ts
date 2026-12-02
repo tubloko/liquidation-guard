@@ -23,7 +23,8 @@ const outArg = args.indexOf("--out");
 const OUT = path.resolve(outArg >= 0 ? args[outArg + 1] : "snapshot-out");
 const HISTORY = !args.includes("--no-history");
 const SECRET = process.env.SOLANA_RPC_URL?.trim();
-const RPC = { url: SECRET || "https://api.mainnet-beta.solana.com", minGapMs: SECRET ? 250 : 1200, retries: 5 };
+const PUBLIC = { url: "https://api.mainnet-beta.solana.com", minGapMs: 1200, retries: 5 };
+let RPC = SECRET ? { url: SECRET, minGapMs: 250, retries: 5 } : PUBLIC;
 
 function scrub(m: unknown): string {
   let s = String((m as { message?: string })?.message ?? m);
@@ -78,6 +79,16 @@ async function main() {
     ? prevIndex
     : { schema: MAP_SCHEMA, generatedAt: "", slot: 0, markets: {}, custodySamples: {} };
 
+  if (SECRET) {
+    // A wrong secret (e.g. a web page URL or an invalid key) must not stop the collector: probe once, else go public.
+    try {
+      const slot = await rpc("getSlot", [], { ...RPC, retries: 1 });
+      if (typeof slot !== "number") throw new Error("not a slot");
+    } catch (e) {
+      log(`SOLANA_RPC_URL refused (${scrub(e)}); using the public endpoint`);
+      RPC = PUBLIC;
+    }
+  }
   const { slot, data } = await getMultipleAccounts(CUSTODY_SYMBOLS.map((s) => CUSTODIES[s]), RPC);
   const nowSec = BigInt(Math.floor(Date.now() / 1000));
   const custodies: Partial<Record<CustodySymbol, Custody>> = {};

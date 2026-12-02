@@ -2,7 +2,7 @@
 // Rules: read methods, plus simulateTransaction / sendTransaction ONLY for a transaction that passes the add-collateral
 // structural allow-list (lib/tx/structural.ts), so this endpoint can never relay any other transaction;
 // single requests only (no batches); upstream chain = SOLANA_RPC_URL (optional,
-// server-side) then the public endpoint; on 429/403/5xx/network error try the next one. Upstream URLs are
+// server-side) then the public endpoint; on 401-405/429/5xx, a non-JSON-RPC body, a key error or a network error try the next one. Upstream URLs are
 // never logged or returned.
 import { checkStructure } from "../tx/structural";
 import { parseTransaction } from "../tx/wire";
@@ -137,7 +137,22 @@ export function validate(raw: string): { ok: true; req: { id: unknown; method: s
   return { ok: true, req: { id: req.id ?? 1, method: req.method, params: req.params ?? [] } };
 }
 
-const RETRYABLE = (s: number) => s === 429 || s === 403 || s >= 500;
+const RETRYABLE = (s: number) => s === 429 || s === 401 || s === 402 || s === 403 || s === 404 || s === 405 || s >= 500;
+// Provider auth errors sent as HTTP 200 (OrbitFlare: -32401 missing key, -32402 invalid key, -32404 IP/region not allowed).
+const AUTH_CODES = new Set([-32401, -32402, -32404]);
+
+/** True when a 2xx body is not a JSON-RPC answer from a working endpoint: not JSON, no `jsonrpc`, or a key/auth error.
+ *  A misconfigured SOLANA_RPC_URL (e.g. a web page URL or a wrong key) then falls through to the next upstream. */
+export function unusableBody(text: string): boolean {
+  let j: any;
+  try {
+    j = JSON.parse(text);
+  } catch {
+    return true;
+  }
+  if (!j || typeof j !== "object" || j.jsonrpc !== "2.0") return true;
+  return !!j.error && AUTH_CODES.has(j.error.code);
+}
 
 /** Removes the upstream URL, its host and any query-string secret from a body, in case a provider echoes them. */
 export function redactUpstream(text: string, upstream: string): string {
@@ -177,7 +192,12 @@ export async function forward(
         lastStatus = r.status;
         continue;
       }
-      const text = redactUpstream(await r.text(), chain[i]);
+      const rawText = await r.text();
+      if (i < chain.length - 1 && unusableBody(rawText)) {
+        lastStatus = 502;
+        continue;
+      }
+      const text = redactUpstream(rawText, chain[i]);
       // No header says which upstream answered (it would reveal whether a private endpoint is configured).
       return { status: r.status, body: text, headers: { "content-type": "application/json", "cache-control": "no-store" } };
     } catch {

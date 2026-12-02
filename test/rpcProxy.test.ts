@@ -40,6 +40,31 @@ describe("/api/rpc allow-list", () => {
       expect(r.body + JSON.stringify(r.headers)).not.toContain("SECRET123");
     }
   });
+  it("falls through on a misconfigured env URL: 401/404/405, HTML page, non-JSON-RPC JSON, provider key errors", async () => {
+    const bad: [number, string][] = [
+      [405, ""],
+      [401, "{}"],
+      [404, "not found"],
+      [200, "<!doctype html><html></html>"],
+      [200, JSON.stringify({ ok: true })],
+      [200, JSON.stringify({ jsonrpc: "2.0", id: 7, error: { code: -32402, message: "invalid API key" } })],
+      [200, JSON.stringify({ jsonrpc: "2.0", id: 7, error: { code: -32404, message: "IP not whitelisted" } })],
+    ];
+    for (const [status, text] of bad) {
+      const f = vi.fn(async (url: string) =>
+        url === SECRET ? new Response(text, { status }) : new Response(JSON.stringify({ jsonrpc: "2.0", id: 7, result: 42 }), { status: 200 }),
+      );
+      const r = await forward(body("getSlot"), SECRET, f as any);
+      expect(JSON.parse(r.body).result).toBe(42);
+      expect(f).toHaveBeenCalledTimes(2);
+    }
+  });
+  it("a JSON-RPC program error from a working env URL is returned, not retried", async () => {
+    const f = vi.fn(async () => new Response(JSON.stringify({ jsonrpc: "2.0", id: 7, error: { code: -32602, message: "invalid params" } }), { status: 200 }));
+    const r = await forward(body("getSlot"), SECRET, f as any);
+    expect(JSON.parse(r.body).error.code).toBe(-32602);
+    expect(f).toHaveBeenCalledTimes(1);
+  });
   it("all upstreams failing -> error without any URL in the response", async () => {
     const f = vi.fn(async () => new Response("x", { status: 429 }));
     const r = await forward(body("getMultipleAccounts", [["11111111111111111111111111111111"], { encoding: "base64" }]), SECRET, f as any);
