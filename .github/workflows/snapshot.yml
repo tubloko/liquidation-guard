@@ -18,6 +18,7 @@ on:
 
 permissions:
   contents: write
+  actions: write # only for the self-chaining step below
 
 concurrency:
   group: snapshot
@@ -76,3 +77,16 @@ jobs:
           fi
           git commit --quiet -m "data: snapshot $(date -u +%Y-%m-%dT%H:%MZ)"
           git push origin data
+
+      # GitHub's scheduler has started no `schedule` run of this repo since it was created (checked 2026-12-02 after
+      # disabling/enabling the workflow). Until it does, the run re-dispatches itself ~5 min after it ends (a
+      # workflow_dispatch sent with GITHUB_TOKEN is allowed to start a run). Off unless the repository variable
+      # SNAPSHOT_CHAIN is "on", and it stops by itself after judging (2026-12-16 UTC). Concurrency keeps one run at a time.
+      - name: Chain the next run (scheduler fallback)
+        if: ${{ always() && vars.SNAPSHOT_CHAIN == 'on' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(date -u +%Y%m%d)" -ge 20261216 ]; then echo "chain ended (after 2026-12-15)"; exit 0; fi
+          sleep 300
+          gh workflow run snapshot.yml --repo "$GITHUB_REPOSITORY" --ref main
