@@ -17,6 +17,15 @@ SOL, BTC and ETH gets liquidated, rebuilt from chain by GitHub Actions about eve
   "Open in Solflare" (their documented `ul/browse` universal links), which reopen the page inside the wallet app's
   browser where the wallet is injected. Not yet tested on a real phone.
 - **Your own RPC** (optional): paste an https RPC URL in the header; reads go straight from your browser to it.
+- **Lending levels on `/map/SOL`**: Kamino (main market), marginfi and Jupiter Lend borrower debt by the SOL price at
+  which it becomes liquidatable, in the same buckets; toggle Perps (default, unchanged) / Lending / Both, with "lending
+  debt liquidated by a 5% / 10% move" in the lending views. Rebuilt from chain about every 3 h (a step of the map
+  workflow) with its own age shown; aggregates only. Method, RPC budget and parity:
+  [`docs/lending-levels.md`](docs/lending-levels.md).
+- **Link cards**: `/map/<symbol>` shares as an image with the current ladder (open interest, 5% / 10% numbers, lending
+  on SOL, a small histogram) from the latest snapshot.
+- **Pro alerts waitlist** (coming soon, no billing): a Telegram username or e-mail with explicit consent, stored only
+  when Upstash is configured; the block explains what is stored and lets you delete it.
 
 No keys, no accounts, no custody. The only signature ever requested is the add-collateral transaction you review
 (never `signMessage`).
@@ -35,8 +44,9 @@ No keys, no accounts, no custody. The only signature ever requested is the add-c
 | Carry / hour | **Measured**: growth of the custody's `cumulativeInterestRate` over a ≥ 5 min window (collector snapshot or this session) × size. Until a window exists: ≈ the jump-rate borrow curve at current utilisation. | Funding actually paid (+) or received (−) in the last settled hour (`/v1/users/{wallet}/funding-hourly`). |
 | Liquidates first | Same-side Jupiter positions whose liquidation price is between the mark and yours (market snapshot). | — |
 | Liquidation map | `getProgramAccounts` per custody pair (memcmp filters, 49-byte slice), each open position's liquidation price with the same code, aggregated into ~0.25% price buckets. **Only buckets are published: no wallet or position addresses.** | — |
+| Lending levels (SOL) | One `getProgramAccounts` per protocol for every borrower (Kamino obligations with debt, marginfi accounts, Jupiter Lend positions + ticks), each protocol's own liquidation rule at its own prices, solved for the SOL price that liquidates the borrower (SOL and LSTs move together; positions with a JLP leg are counted, not drawn); ~12 calls per run. Checked on 38 borrowers against Kamino's API, marginfi's program (simulated `pulse_health`) and Jupiter Lend's API amounts (a 39th had no program reference): liquidation prices within 0.31%, most within 0.1% ([parity](docs/lending-levels.md)). Buckets only. | — |
 
-Mark prices: `perps-api.jup.ag/v1/market-stats` (Jupiter); position value / size from the trader state (Phoenix).
+Mark prices: `perps-api.jup.ag/v1/market-stats` (Jupiter); position value / size from the trader state (Phoenix). The Jupiter mark is shown live, stored as each map snapshot's `mark` and drawn on the link card, always attributed as "Powered by Jupiter"; nothing else from Jupiter's API is stored or served: positions, the maps and the lending levels are decoded from chain.
 
 ### What-if slider
 
@@ -181,6 +191,9 @@ No environment variables are required. Optional (see `.env.example`):
 | `NEXT_PUBLIC_DATA_BASE_URL` | build env | Where the market-map snapshot is read from. Default: this repo's `data` branch on raw.githubusercontent.com; the copy in `public/data` is the fallback. |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `CRON_SECRET`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | server env | Telegram alerts. All five or the feature stays off (routes answer 404). |
 | `NEXT_PUBLIC_TELEGRAM_BOT` | build env | Bot username for the subscribe link (hidden when empty). |
+| `WAITLIST_REDIS_REST_URL`, `WAITLIST_REDIS_REST_TOKEN` | server env (recommended for the waitlist) | Enable the Pro alerts waitlist (`/api/waitlist`) on **an Upstash database of its own**, so sign-up spam can never use up the Telegram alerts' quota. Without them the waitlist falls back to `UPSTASH_REDIS_REST_URL` / `_TOKEN` (shared with alerts); with neither pair the block shows no form and the route answers 404. Limits: 5 requests per IP (IPv6: per /64) per hour, 300 per hour in total, 20,000 entries; each entry expires after 12 months. |
+| `WAITLIST_SALT` | server env (optional) | Salt for the hourly per-IP rate-limit key (default: derived from the waitlist's Redis token). |
+| `LENDING_RPC_URL` | GitHub secret (optional) | An RPC key used for nothing else, read only by the lending step of `snapshot.yml` when the public endpoint refuses a call. |
 
 #### Telegram alerts setup
 
@@ -194,6 +207,12 @@ No environment variables are required. Optional (see `.env.example`):
 Other scripts:
 
 - `npm run snapshot -- --out public/data --no-history` — rebuild the market map locally (keyless; ~20 s).
+- `npm run lending-snapshot -- --out public/data [--survey]` — rebuild the lending levels (keyless; ~20 s, 12 calls;
+  `--if-older-than <minutes>` makes it a no-op while the file is younger, as `snapshot.yml` runs it).
+- `npx tsx scripts/lending-parity.ts [--n 12]` — compare the lending decoders with Kamino's API, marginfi's program
+  (simulated `pulse_health`) and Jupiter Lend's API; `npx tsx scripts/record-lending-fixtures.ts` re-records the fixtures
+  from mid-ranked borrowers, de-identified (see the parity section of the lending doc).
+- `node scripts/radar-screenshots.mjs --base http://localhost:3200` — screenshots of `/map/SOL` (Both / Lending) and the link card.
 - `RPC_URL=<an RPC endpoint> npx tsx scripts/verify-parity.ts jup:<wallet> phx:<wallet>` — compare the app's
   read path with the venues' APIs live (`/api/rpc` only answers pages of this site, not scripts).
 - `npm run record-fixtures -- <wallet>...` — record new Jupiter test fixtures.
@@ -208,6 +227,8 @@ Browser ──▶ /api/rpc (Edge, allow-listed read methods + simulate/send of t
         ──▶ raw.githubusercontent.com/<repo>/data/*.json  (market map; bundled /data copy as fallback)
 
 GitHub Actions snapshot.yml (scheduled ~10 min, best effort) ──▶ scripts/snapshot.ts ──▶ commits map-SOL/BTC/ETH.json + index.json to `data`
+                             └─ same run, when lending-SOL.json is > ~3 h old ──▶ scripts/lending-snapshot.ts ──▶ lending-SOL.json
+                                (the only writer of `data`; lending.yml only requests a forced refresh)
 GitHub Actions alerts.yml (every 5 min, optional) ──▶ /api/alerts/run ──▶ Upstash Redis + Telegram Bot API
 ```
 
@@ -225,7 +246,9 @@ lib/alerts/     crossing logic, Telegram webhook/worker with injected store and 
 lib/rpc/        proxy logic (tested) and client (own RPC first, /api/rpc fallback)
 lib/multi/      multi-wallet: batched Jupiter reads, Phoenix rate queue, loader, merged model
 lib/watchlist/  watchlist storage, access levels (active / mine / watch); lib/settings/ own-RPC setting
-lib/data/       map schema, aggregation, queries, fetch
+lib/data/       map + lending schemas, aggregation, queries, fetch, freshness
+lib/lending/    Kamino / marginfi / Jupiter Lend decoders, SOL-move exposure math, lending aggregation
+lib/og/         link-card model + snapshot read; lib/waitlist/ Pro alerts waitlist (validation, rate limit, Upstash)
 scripts/        snapshot collector, parity check, fixture recorder
 test/           vitest + recorded fixtures
 ```
