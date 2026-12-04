@@ -11,10 +11,21 @@ name: Market map snapshot
 # minutes (0, 10, 20, ...) are the ones most often delayed or dropped. So the minutes are offset (3, 13, 23, ...),
 # a push that changes this file re-registers the schedule, and the app shows the snapshot age and stops using a
 # snapshot older than 6 h (lib/data/freshness.ts) instead of promising a fixed cadence.
+#
+# Lending levels (2026-12-04): this workflow is the ONLY writer of the `data` branch. Each run also refreshes
+# lending-SOL.json (scripts/lending-snapshot.ts) when the published copy is older than ~3 h, so the lending levels
+# ride on whatever keeps this workflow running (schedule or the self-chaining fallback below) and no second workflow
+# races this one's push. lending.yml only asks for a run here with `lending: force`.
 on:
   schedule:
     - cron: "3-59/10 * * * *"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      lending:
+        description: "Lending levels: auto (when older than ~3 h), force (this run), skip"
+        type: choice
+        options: [auto, force, skip]
+        default: auto
 
 permissions:
   contents: write
@@ -59,6 +70,20 @@ jobs:
           # Optional secret. Without it the collector uses the public mainnet endpoint, paced.
           SOLANA_RPC_URL: ${{ secrets.SOLANA_RPC_URL }}
         run: npx tsx scripts/snapshot.ts --out data-branch
+
+      # Fail-soft: a lending failure never blocks the perps commit (the collector keeps valid previous parts <= 24 h old
+      # and exits non-zero only when nothing could be read). Its optional RPC secret is scoped to this step only and
+      # never printed (the collector scrubs URLs and keys from every log line).
+      - name: Lending levels (when older than ~3 h)
+        if: ${{ inputs.lending != 'skip' }}
+        continue-on-error: true
+        timeout-minutes: 8
+        env:
+          LENDING_MODE: ${{ inputs.lending }}
+          LENDING_RPC_URL: ${{ secrets.LENDING_RPC_URL }}
+        run: |
+          if [ "$LENDING_MODE" = "force" ]; then gate=""; else gate="--if-older-than 170"; fi
+          npx tsx scripts/lending-snapshot.ts --out data-branch $gate
 
       - name: No addresses in published files
         run: |

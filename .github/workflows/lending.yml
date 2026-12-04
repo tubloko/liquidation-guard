@@ -1,0 +1,24 @@
+name: Lending levels (manual refresh)
+
+# The lending levels (lending-SOL.json: Kamino main market, marginfi main group, Jupiter Lend; aggregates only) are
+# collected by snapshot.yml, the only workflow that writes the `data` branch: every run refreshes them when the
+# published copy is older than ~3 h. GitHub starts few `schedule` runs of this repository, and a second writer of
+# `data` raced snapshot.yml's push, so this workflow has no schedule and writes nothing: running it by hand asks
+# snapshot.yml for one run with `lending: force`. (snapshot.yml keeps one run at a time; a pending forced run can be
+# replaced by the next chained run, which then refreshes the lending levels on age as usual.)
+on:
+  workflow_dispatch: {}
+
+permissions:
+  actions: write # gh workflow run
+  contents: read
+
+jobs:
+  request:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ask snapshot.yml for a run that refreshes the lending levels now
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run snapshot.yml --repo "$GITHUB_REPOSITORY" --ref main -f lending=force
