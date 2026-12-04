@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { clampThreshold, detectCrossings, HYSTERESIS } from "../lib/alerts/crossing";
 import { handleUpdate, parseStartPayload, runAlerts, safeEqual, startPayload, telegramEnv, MAX_WALLETS_PER_CHAT, type Store } from "../lib/alerts/telegram";
+import { syntheticKey } from "./synthetic";
 
 describe("in-tab crossing logic", () => {
   const w = (d: number | null, liquidated = false) => [{ id: "a", label: "A", distance: d, liquidated }];
@@ -53,7 +54,7 @@ function fakeStore(): Store & { m: Map<string, string>; s: Map<string, Set<strin
     smembers: async (k) => [...(s.get(k) ?? [])],
   };
 }
-const W1 = "A3sUdf2jPEPvp4y6ZsNJVy9NWt9NHRL8sLpL2YNykuK";
+const W1 = syntheticKey("jupiter/wallet-05");
 const upd = (chat: number, text: string) => ({ message: { chat: { id: chat }, text } });
 
 describe("Telegram (S1)", () => {
@@ -72,7 +73,7 @@ describe("Telegram (S1)", () => {
     await handleUpdate(upd(1, `/start ${startPayload(W1, 10)}`), { store, send });
     expect(sent.at(-1)).toMatch(/Subscribed/);
     expect(await store.smembers("subs")).toEqual([`1:${W1}`]);
-    const others = ["5Lz69BqV6uMgbVMStFPzDphTrWUG367GV191ehKL888Q", "5kQFLSrENo4SZn1r5LUcSBtRFnfKtxtn2zmUaKhZvHym", "8Mtzci2dVHHFe7kVkXFCt9NegD84scFwGLjUp1WRZzoH"];
+    const others = ["jupiter/wallet-02", "jupiter/wallet-03", "jupiter/wallet-04"].map(syntheticKey);
     for (const o of others) await handleUpdate(upd(1, `/start ${startPayload(o, 10)}`), { store, send });
     expect((await store.smembers("subs")).length).toBe(MAX_WALLETS_PER_CHAT);
     expect(sent.at(-1)).toMatch(/already follows/);

@@ -1,11 +1,14 @@
 // Records Jupiter test fixtures: raw account bytes (12 position PDAs + 6 custodies, one getMultipleAccounts) and,
 // right after, perps-api.jup.ag's own figures for the same wallet. Read-only, keyless by default.
+// The real wallet is never written: each fixture is rekeyed to a synthetic owner (test/synthetic.ts: position PDAs
+// re-derived, Position.owner / bump rewritten) and saved as test/fixtures/jupiter/wallet-NN.json (next free NN).
 // Usage: npx tsx scripts/record-fixtures.ts <owner> [<owner> ...]
 import fs from "node:fs";
 import path from "node:path";
 import { CUSTODIES, CUSTODY_SYMBOLS, JUPITER_API } from "../lib/jupiter/constants";
 import { walletPositionPdas } from "../lib/jupiter/pdas";
 import { rpc } from "../lib/rpc/client";
+import { rekeyJupiterFixture, syntheticKey } from "../test/synthetic";
 
 const OUT = path.resolve("test/fixtures/jupiter");
 const url = process.env.SOLANA_RPC_URL?.trim() || "https://api.mainnet-beta.solana.com";
@@ -31,7 +34,10 @@ for (const owner of process.argv.slice(2)) {
     })),
   };
   fs.mkdirSync(OUT, { recursive: true });
-  fs.writeFileSync(path.join(OUT, `${owner.slice(0, 8)}.json`), JSON.stringify(fixture, null, 1) + "\n");
-  console.log(owner.slice(0, 8), "positions in API:", fixture.api.length);
+  const used = fs.readdirSync(OUT).map((f) => /^wallet-(\d+)/.exec(f)?.[1]).filter(Boolean).map(Number);
+  const name = `wallet-${String(Math.max(0, ...used) + 1).padStart(2, "0")}`;
+  const scrubbed = rekeyJupiterFixture(fixture, syntheticKey(`jupiter/${name}`));
+  fs.writeFileSync(path.join(OUT, `${name}.json`), JSON.stringify(scrubbed, null, 1) + "\n");
+  console.log(`${name}.json`, "positions in API:", fixture.api.length);
   await new Promise((res) => setTimeout(res, 800));
 }

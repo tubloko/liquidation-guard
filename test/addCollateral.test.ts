@@ -1,8 +1,16 @@
 // B7/B8: byte parity of the add-collateral builder with mainnet transactions and with the SP2 simulated messages,
-// and the guard rejecting tampered transactions. Fixtures: test/fixtures/sp2/add-collateral.json (public mainnet data).
+// and the guard rejecting tampered transactions. Fixtures: test/fixtures/sp2/add-collateral.json (recorded from mainnet).
+//
+// The fixture holds no real wallet (scripts/scrub-fixtures.ts, test/synthetic.ts): in the landed transactions and the
+// simulated messages, every signer, owner, fee payer, transfer target and lookup table was replaced by a synthetic key,
+// and every account derived from one (position PDA, position-request PDA, ATAs) was re-derived from it. The parity
+// checks below therefore compare our builder, fed the substituted inputs read from the fixture, with the substituted
+// reference bytes: instruction data, account order, signer/writable flags and the message layout are the real ones;
+// only the 32-byte keys (and the landed txs' blockhash and signatures) differ from what landed on chain.
 import { describe, expect, it } from "vitest";
 import { ComputeBudgetProgram, PublicKey, SystemProgram, TransactionInstruction, TransactionMessage, VersionedTransaction } from "@solana/web3.js";
 import { readFixture } from "./helpers";
+import { syntheticKey } from "./synthetic";
 import { b64ToBytes } from "../lib/jupiter/bytes";
 import { parseMessage, parseTransaction, bytesToB64 } from "../lib/tx/wire";
 import { decodeCreateIncreasePositionMarketRequest, encodeCreateIncreasePositionMarketRequest } from "../lib/tx/encode";
@@ -121,7 +129,7 @@ function goodIxs(s: (typeof fx.simulated)[number], patch: Partial<{ amount: bigi
     data: Buffer.from(ci.data),
   }));
 }
-const ATTACKER = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
+const ATTACKER = syntheticKey("test/attacker");
 
 describe("B8 guard: accepts the genuine transactions", () => {
   it("SOL path and USDC path, as full signed-shape transactions", () => {

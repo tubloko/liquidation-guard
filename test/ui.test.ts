@@ -4,10 +4,12 @@ import { addWallets, filterWallets, groupWallets, parseWatchlist, removeWallet, 
 import { rpcHost, testRpc, validateRpcUrl } from "@/lib/settings/rpc";
 import { niceMax, rebin } from "@/components/ui/bins";
 import type { MarketMap } from "@/lib/data/mapSchema";
+import { syntheticKey } from "./synthetic";
 
-const A = "8Mtzci2dVHHFe7kVkXFCt9NegD84scFwGLjUp1WRZzoH";
-const B = "2sw6zoXbTeJzSpf1KVonwPUqtmPuWw7jYH2MUNW625se";
-const C = "9o7hmuR2DpmuLEK5Xbyf97Ui6xrvqUu8vEXpgbvEDbqF";
+// Synthetic wallets (test/synthetic.ts): two Jupiter fixture owners and a Phoenix trader.
+const A = syntheticKey("jupiter/wallet-04");
+const B = syntheticKey("jupiter/wallet-01");
+const C = syntheticKey("phoenix/wallet-01");
 
 describe("watchlist store", () => {
   it("adds without a limit, skips duplicates and invalid input, cycles colours", () => {
@@ -26,7 +28,7 @@ describe("watchlist store", () => {
     expect(l[1].label).toHaveLength(24);
     expect(groupWallets(l).map((g) => [g.group, g.wallets.length])).toEqual([[null, 2], ["Mine", 1]]);
     expect(filterWallets(l, "main").map((w) => w.address)).toEqual([A]);
-    expect(filterWallets(l, "9o7h").map((w) => w.address)).toEqual([C]);
+    expect(filterWallets(l, C.slice(0, 4)).map((w) => w.address)).toEqual([C]);
     expect(removeWallet(l, A)).toHaveLength(2);
   });
   it("parses storage tolerantly", () => {

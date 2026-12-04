@@ -15,8 +15,10 @@ export interface JupFixture {
   accounts: Record<string, string | null>;
   api: { positionPubkey: string; side: string; liquidationPrice: string; borrowFees: string; sizeUsdDelta: string; collateralUsd: string; entryPrice: string }[];
 }
+/** wallet-00-empty.json (owner = System Program, no positions) first, then wallet-01..NN (synthetic owners, see
+ *  test/synthetic.ts); several tests take custodies / slot / time from fixtures[0]. */
 export function jupiterFixtures(): JupFixture[] {
-  return fs.readdirSync(fixtureDir("jupiter")).filter((f) => f.endsWith(".json")).map((f) => readFixture("jupiter", f));
+  return fs.readdirSync(fixtureDir("jupiter")).filter((f) => f.endsWith(".json")).sort().map((f) => readFixture("jupiter", f));
 }
 export const fixtureData = (f: JupFixture) => Object.values(f.accounts).map((v) => (v ? b64ToBytes(v) : null));
 

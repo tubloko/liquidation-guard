@@ -110,7 +110,8 @@ address in this site's request logs. Every page carries a Content-Security-Polic
 third-party scripts, no framing; `connect-src` lists our API, Jupiter, Phoenix, the snapshot host and the public RPC,
 plus `https:` because your own RPC can be any https endpoint. Parity: our builder reproduces 3 mainnet
 `createIncreasePositionMarketRequest` (size 0) instructions byte for byte and the full messages of the 3 spike
-transactions that simulated successfully (`test/fixtures/sp2`).
+transactions that simulated successfully (`test/fixtures/sp2`; the wallets in those transactions are replaced by
+synthetic keys on both sides of the comparison, see below).
 
 ### Multi-wallet cockpit
 
@@ -167,7 +168,7 @@ and never signs):
 
 ```bash
 npm run build && npm run start -- --port 3200
-npm run screenshots -- --label after            # add --theme light for the light theme
+npm run screenshots -- --label after            # add --theme light for the light theme; --multi a,b,... adds wallets
 ```
 
 `/design` is the sample-data reference the multi-wallet cockpit was built from (watchlist, wallet groups, switch prompt,
@@ -215,7 +216,15 @@ Other scripts:
 - `node scripts/radar-screenshots.mjs --base http://localhost:3200` — screenshots of `/map/SOL` (Both / Lending) and the link card.
 - `RPC_URL=<an RPC endpoint> npx tsx scripts/verify-parity.ts jup:<wallet> phx:<wallet>` — compare the app's
   read path with the venues' APIs live (`/api/rpc` only answers pages of this site, not scripts).
-- `npm run record-fixtures -- <wallet>...` — record new Jupiter test fixtures.
+- `npm run record-fixtures -- <wallet>...` — record new Jupiter test fixtures (saved as `test/fixtures/jupiter/wallet-NN.json`
+  under a synthetic owner, never the real wallet).
+- `npx tsx scripts/scrub-fixtures.ts sp2|phoenix <files>` — replace the wallets in re-recorded transaction / Phoenix
+  fixtures with synthetic keys.
+
+Test data holds no real wallet address: fixtures, tests, scripts and docs use synthetic keys (`test/synthetic.ts`,
+derived from a fixed label; accounts derived from a wallet, such as position PDAs and ATAs, are re-derived from it), and
+`test/noRealWallets.test.ts` fails on any address that is neither one of those nor a protocol account listed in
+`test/known-accounts.json`.
 
 ## Architecture
 

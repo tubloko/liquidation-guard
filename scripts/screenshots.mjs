@@ -4,7 +4,10 @@
 // never signs anything (no wallet is connected).
 //
 //   npm run build && npm run start -- --port 3200
-//   npm run screenshots -- --label after [--base http://localhost:3200] [--wallet <address>] [--theme light]
+//   npm run screenshots -- --label after [--base http://localhost:3200] [--wallet <address>] [--multi <a,b,...>] [--theme light]
+//
+// No wallet address is kept in this file: by default the wallets are the home page's example links; --multi adds
+// more wallets (comma-separated) to the combined cockpit.
 import { chromium } from "playwright-core";
 import { mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -17,16 +20,11 @@ const BASE = arg("base", "http://localhost:3200");
 const LABEL = arg("label", "after");
 const THEME = arg("theme", "");
 const OUT = fileURLToPath(new URL("../docs/screenshots/", import.meta.url));
-// Public example wallets (same as the home page). The first one with an add-collateral button is used.
-const WALLETS = arg("wallet")
-  ? [arg("wallet")]
-  : ["8Mtzci2dVHHFe7kVkXFCt9NegD84scFwGLjUp1WRZzoH", "2sw6zoXbTeJzSpf1KVonwPUqtmPuWw7jYH2MUNW625se", "9o7hmuR2DpmuLEK5Xbyf97Ui6xrvqUu8vEXpgbvEDbqF"];
-// Combined cockpit: the examples plus the recorded fixture owners (public wallets with open Jupiter positions).
-const MULTI = [
-  ...WALLETS,
-  "5kQFLSrENo4SZn1r5LUcSBtRFnfKtxtn2zmUaKhZvHym", "A3sUdf2jPEPvp4y6ZsNJVy9NWt9NHRL8sLpL2YNykuK", "AhHdYm4exzexzUdndkUoj9SQUGq3PA1ruFhTQD5LEKQ7",
-  "EzsVdvEdKqD699VE25sndNKuBXBeLC9kv7mvEJTpzsvL", "XLNEqFBK5FwNmxqCNfy1iaJ5GDfNGzKz1NALTpgPnco", "5Lz69BqV6uMgbVMStFPzDphTrWUG367GV191ehKL888Q",
-];
+// --wallet, else the home page's example wallets (read from its /w/<address> links). The first one with an
+// add-collateral button is used.
+let WALLETS = arg("wallet") ? [arg("wallet")] : [];
+// Combined cockpit: those wallets plus --multi.
+const EXTRA = (arg("multi", "") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 const VIEWPORTS = [
   { name: "desktop-1440", width: 1440, height: 900, deviceScaleFactor: 1, isMobile: false },
   { name: "mobile-375", width: 375, height: 812, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
@@ -57,6 +55,11 @@ for (const vp of VIEWPORTS) {
   // 1. Home
   await page.goto(BASE, { waitUntil: "networkidle" });
   if (!(await page.getByPlaceholder(/wallet address/i).count())) note(`${name}/home: no address input`);
+  if (!WALLETS.length) {
+    WALLETS = [...new Set(await page.$$eval('a[href^="/w/"]', (as) => as.map((a) => a.getAttribute("href").slice(3))))];
+    if (!WALLETS.length) note(`${name}/home: no example wallet links; pass --wallet`);
+  }
+  const MULTI = [...new Set([...WALLETS, ...EXTRA])];
   await snap("home", { fullPage: true });
 
   // 2. Wallet cockpit
