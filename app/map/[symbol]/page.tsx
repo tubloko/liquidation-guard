@@ -1,6 +1,8 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import MapView from "@/components/map/MapView";
 import type { MarketSymbol } from "@/lib/jupiter/constants";
+import { waitlistEnv } from "@/lib/waitlist/waitlist";
 
 const SYMBOLS: MarketSymbol[] = ["SOL", "BTC", "ETH"];
 
@@ -8,11 +10,28 @@ export function generateStaticParams() {
   return SYMBOLS.map((symbol) => ({ symbol }));
 }
 
-export async function generateMetadata({ params }: { params: Promise<{ symbol: string }> }) {
-  const { symbol } = await params;
+/** Title and description of /map/<symbol>, also used for its link card text (og:/twitter:), not the site's defaults. */
+function mapMeta(symbol: string): { title: string; description: string } {
+  const s = symbol.toUpperCase();
   return {
-    title: `${symbol.toUpperCase()} liquidation map`,
-    description: `Where every open Jupiter Perps ${symbol.toUpperCase()} position gets liquidated: real on-chain open interest by liquidation price, against the live mark.`,
+    title: `${s} liquidation map`,
+    description:
+      s === "SOL"
+        ? "Where every open Jupiter Perps SOL position, and Kamino / marginfi / Jupiter Lend borrower debt, gets liquidated: real on-chain levels by price, against the live mark."
+        : `Where every open Jupiter Perps ${s} position gets liquidated: real on-chain open interest by liquidation price, against the live mark.`,
+  };
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ symbol: string }> }): Promise<Metadata> {
+  const { symbol } = await params;
+  const { title, description } = mapMeta(symbol);
+  const cardTitle = `${title} · Liquidation Guard`;
+  return {
+    title,
+    description,
+    // The og:image itself comes from ./opengraph-image.tsx (file metadata wins over these fields).
+    openGraph: { title: cardTitle, description, type: "website", siteName: "Liquidation Guard" },
+    twitter: { card: "summary_large_image", title: cardTitle, description },
   };
 }
 
@@ -20,5 +39,6 @@ export default async function MapPage({ params }: { params: Promise<{ symbol: st
   const { symbol } = await params;
   const s = symbol.toUpperCase() as MarketSymbol;
   if (!SYMBOLS.includes(s)) notFound();
-  return <MapView symbol={s} />;
+  // The waitlist form is shown only when its storage is configured (read on the server; never sent to the browser).
+  return <MapView symbol={s} waitlistEnabled={!!waitlistEnv(process.env)} />;
 }

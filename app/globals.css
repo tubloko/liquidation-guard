@@ -6,6 +6,7 @@
  *   surfaces: --bg < --surface < --surface-2 < --raised     lines: --border, --border-strong
  *   ink:      --text, --muted, --faint                       brand: --accent (+ --accent-ink on top of it)
  *   series:   --long, --short (CVD-checked pair; position left/right of the mark is the second encoding)
+ *             --lend-down, --lend-up (lending levels; violet / magenta, drawn as a step area behind the perps bars)
  *   status:   --safe, --risk (watch), --liquidated (danger)  always shipped with icon + text
  */
 :root {
@@ -28,6 +29,8 @@
   --long: #10ad9e;
   --short: #f2634c;
   --mark: #edf0f5;
+  --lend-down: #9a8cff;
+  --lend-up: #e46fc4;
   --shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 12px 40px -12px rgb(0 0 0 / 0.6);
   --grid: rgb(255 255 255 / 0.05);
   --radius: 12px;
@@ -53,6 +56,8 @@
   --long: #008f80;
   --short: #d83a2e;
   --mark: #0b0e13;
+  --lend-down: #5a44d6;
+  --lend-up: #b4278e;
   --shadow: 0 1px 2px rgb(16 24 40 / 0.05), 0 12px 32px -16px rgb(16 24 40 / 0.18);
   --grid: rgb(0 0 0 / 0.06);
 }
@@ -74,6 +79,8 @@
   --color-danger: var(--liquidated);
   --color-long: var(--long);
   --color-short: var(--short);
+  --color-lend-down: var(--lend-down);
+  --color-lend-up: var(--lend-up);
   --font-sans: var(--font-sans-loaded), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: var(--font-mono-loaded), ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }

@@ -3,10 +3,15 @@
 // x = liquidation price, bar = position size liquidating in that price bin. Longs sit below the mark (liquidated
 // when price falls), shorts above it. Linear y-axis from zero. Hover / touch / arrow keys give exact values.
 // The visible window is mark ± `windowPct`; the mark line follows live prices without refetching the map.
+// Optional second series (SOL): lending debt by liquidation price (lib/data/lendingSchema.ts). mode "perps" (default)
+// draws exactly the perps chart; "lending" draws the lending bars alone; "both" draws lending as a translucent
+// step area behind the perps bars on one shared, linear y-axis (both are USD). Lending levels are prices from a
+// snapshot up to a few hours old: a "SOL falls" level above the live mark (or a "SOL rises" level below it) has
+// already been passed, so it is faded (`crossed`) and left out of every "liquidated by a x% move" number.
 import { useMemo, useState } from "react";
-import type { MarketMap } from "@/lib/data/mapSchema";
+import type { BucketMap, MarketMap } from "@/lib/data/mapSchema";
 import { fmtPrice, fmtUsd } from "@/lib/format";
-import { niceMax, rebin, type Bin } from "@/components/ui/bins";
+import { binWidth, niceMax, rebin, rebinAbs, type Bin } from "@/components/ui/bins";
 import { useWidth } from "@/components/ui/hooks";
 
 interface Props {
@@ -19,11 +24,25 @@ interface Props {
   compact?: boolean;
   /** Extra vertical markers, e.g. a wallet's liquidation price. */
   markers?: { price: number; label: string }[];
+  /** Lending levels on the same price axis (SOL). Ignored unless `mode` is "lending" or "both". */
+  lending?: BucketMap | null;
+  mode?: SeriesMode;
 }
 
-const pct = (f: number) => `${f > 0 ? "+" : f < 0 ? "−" : ""}${(Math.abs(f) * 100).toFixed(1)}%`;
+export type SeriesMode = "perps" | "lending" | "both";
+/** A display bin: perps sides (long / short) and lending sides (down = SOL falls, up = SOL rises). */
+interface Row extends Bin { down: number; downN: number; up: number; upN: number }
+const withLending = (b: Bin): Row => ({ ...b, down: 0, downN: 0, up: 0, upN: 0 });
 
-export default function LiquidationHistogram({ map, mark, windowPct = 0.25, height = 320, compact = false, markers = [] }: Props) {
+const pct = (f: number) => `${f > 0 ? "+" : f < 0 ? "−" : ""}${(Math.abs(f) * 100).toFixed(1)}%`;
+/** Lending levels on the wrong side of the live mark: already passed since the snapshot. */
+export const crossed = (b: { p0: number; p1: number }, mark: number) => {
+  const mid = (b.p0 + b.p1) / 2;
+  return { down: mid > mark, up: mid < mark };
+};
+const FADE = 0.3;
+
+export default function LiquidationHistogram({ map, mark, windowPct = 0.25, height = 320, compact = false, markers = [], lending = null, mode: modeProp = "perps" }: Props) {
   const [ref, W] = useWidth<HTMLDivElement>(800);
   const [hover, setHover] = useState<number | null>(null);
   const small = W < 520;
@@ -32,16 +51,41 @@ export default function LiquidationHistogram({ map, mark, windowPct = 0.25, heig
   const hi = mark * (1 + windowPct);
   const plotW = W - PAD.l - PAD.r;
   const base = height - PAD.b;
-  const bins = useMemo(() => rebin(map, lo, hi, plotW, small ? 3 : 4), [map, lo, hi, plotW, small]);
-  const peak = Math.max(0, ...bins.map((b) => Math.max(b.long, b.short)));
+  const mode: SeriesMode = lending ? modeProp : "perps";
+  const showPerps = mode !== "lending";
+  const showLend = mode !== "perps";
+  const bins: Row[] = useMemo(() => {
+    if (mode === "perps" || !lending) return rebin(map, lo, hi, plotW, small ? 3 : 4).map(withLending);
+    // Shared absolute bins so both series line up even when their grids differ.
+    const w = binWidth(Math.max(map.step, lending.step), lo, hi, plotW, small ? 3 : 4);
+    const by = new Map<number, Row>();
+    const key = (b: Bin) => Math.round(b.p0 / w);
+    if (mode === "both") for (const b of rebinAbs(map, lo, hi, w)) by.set(key(b), withLending(b));
+    for (const b of rebinAbs(lending, lo, hi, w)) {
+      const r = by.get(key(b)) ?? withLending({ p0: b.p0, p1: b.p1, long: 0, longN: 0, short: 0, shortN: 0 });
+      r.down += b.long; r.downN += b.longN; r.up += b.short; r.upN += b.shortN;
+      by.set(key(b), r);
+    }
+    return [...by.values()].sort((a, b) => a.p0 - b.p0);
+  }, [map, lending, mode, lo, hi, plotW, small]);
+  const perpsPeak = Math.max(0, ...bins.map((b) => (showPerps ? Math.max(b.long, b.short) : 0)));
+  const lendVals = showLend ? bins.flatMap((b) => [b.down, b.up]).filter((v) => v > 0).sort((a, b) => a - b) : [];
+  const lendPeak = lendVals.length ? lendVals[lendVals.length - 1] : 0;
+  // "both": one linear axis from zero, but a few whale-sized lending bins must not flatten the perps bars. The axis
+  // stops at max(1.5 x the perps peak, the 95th percentile of lending bins); taller lending bins are clipped at the
+  // top and marked (▲), and the tooltip gives their exact value.
+  const cap = mode === "both" && lendVals.length ? Math.max(perpsPeak * 1.5, lendVals[Math.floor(lendVals.length * 0.95)] ?? 0) : Infinity;
+  const peak = Math.min(Math.max(perpsPeak, lendPeak), cap);
   const nice = niceMax(peak);
   const maxY = Math.max(1, peak * 1.06);
   const grid = [0.25, 0.5, 0.75, 1].map((k) => k * nice).filter((v) => v <= maxY);
   const x = (p: number) => PAD.l + ((p - lo) / (hi - lo)) * plotW;
-  const y = (v: number) => base - (v / maxY) * (base - PAD.t);
+  const y = (v: number) => base - (Math.min(v, maxY) / maxY) * (base - PAD.t);
+  const clipped = mode === "both" && lendPeak > maxY;
+  const anyCrossed = showLend && bins.some((b) => (b.down > 0 && crossed(b, mark).down) || (b.up > 0 && crossed(b, mark).up));
   const ticks = (small ? [-1, 0, 1] : [-1, -0.5, 0, 0.5, 1]).map((k) => mark * (1 + k * windowPct));
   const bands = [0.05, 0.1].filter((b) => b < windowPct);
-  const active: Bin | null = hover !== null ? bins[hover] ?? null : null;
+  const active: Row | null = hover !== null ? bins[hover] ?? null : null;
 
   const pick = (clientX: number, rect: DOMRect) => {
     const price = lo + ((clientX - rect.left - PAD.l) / plotW) * (hi - lo);
@@ -72,7 +116,7 @@ export default function LiquidationHistogram({ map, mark, windowPct = 0.25, heig
         style={{ height, touchAction: "pan-y" }}
         tabIndex={0}
         role="group"
-        aria-label={`${map.market} liquidation map. Use the left and right arrow keys to read each price bin.`}
+        aria-label={`${map.market} liquidation map${mode === "perps" ? "" : mode === "lending" ? " (lending debt)" : " (perps and lending)"}. Use the left and right arrow keys to read each price bin.`}
         onKeyDown={onKey}
         onBlur={() => setHover(null)}
         onPointerMove={(e) => pick(e.clientX, e.currentTarget.getBoundingClientRect())}
@@ -89,6 +133,18 @@ export default function LiquidationHistogram({ map, mark, windowPct = 0.25, heig
               <stop offset="0" stopColor="var(--short)" stopOpacity="1" />
               <stop offset="1" stopColor="var(--short)" stopOpacity="0.55" />
             </linearGradient>
+            {showLend && (
+              <>
+                <linearGradient id={`${gid}-d`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stopColor="var(--lend-down)" stopOpacity="1" />
+                  <stop offset="1" stopColor="var(--lend-down)" stopOpacity="0.55" />
+                </linearGradient>
+                <linearGradient id={`${gid}-u`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stopColor="var(--lend-up)" stopOpacity="1" />
+                  <stop offset="1" stopColor="var(--lend-up)" stopOpacity="0.55" />
+                </linearGradient>
+              </>
+            )}
           </defs>
 
           {/* y grid */}
@@ -120,6 +176,36 @@ export default function LiquidationHistogram({ map, mark, windowPct = 0.25, heig
             </g>
           ))}
 
+          {/* lending behind the perps bars ("both"): translucent steps with a top edge */}
+          {mode === "both" && (
+            <g aria-hidden>
+              {bins.map((b, i) => {
+                const bx = x(Math.max(b.p0, lo));
+                const bw = Math.max(1, x(Math.min(b.p1, hi)) - bx);
+                const dim = active && hover !== i ? 0.6 : 1;
+                const cx = crossed(b, mark);
+                return (
+                  <g key={`l${b.p0}`} opacity={dim}>
+                    {b.down > 0 && (
+                      <g opacity={cx.down ? FADE : 1}>
+                        <rect x={bx} y={y(b.down)} width={bw} height={Math.max(1, base - y(b.down))} fill="var(--lend-down)" opacity={0.34} />
+                        <line x1={bx} x2={bx + bw} y1={y(b.down)} y2={y(b.down)} stroke="var(--lend-down)" strokeWidth={1.5} />
+                        {b.down > maxY && <path d={`M${bx + bw / 2 - 4} ${PAD.t + 5}l4 -6l4 6z`} fill="var(--lend-down)" />}
+                      </g>
+                    )}
+                    {b.up > 0 && (
+                      <g opacity={cx.up ? FADE : 1}>
+                        <rect x={bx} y={y(b.up)} width={bw} height={Math.max(1, base - y(b.up))} fill="var(--lend-up)" opacity={0.34} />
+                        <line x1={bx} x2={bx + bw} y1={y(b.up)} y2={y(b.up)} stroke="var(--lend-up)" strokeWidth={1.5} />
+                        {b.up > maxY && <path d={`M${bx + bw / 2 - 4} ${PAD.t + 5}l4 -6l4 6z`} fill="var(--lend-up)" />}
+                      </g>
+                    )}
+                  </g>
+                );
+              })}
+            </g>
+          )}
+
           {/* bars */}
           <g className="bars-grow">
             {bins.map((b, i) => {
@@ -127,10 +213,13 @@ export default function LiquidationHistogram({ map, mark, windowPct = 0.25, heig
               const bw = Math.max(1, x(Math.min(b.p1, hi)) - bx - (plotW / bins.length > 5 ? 1.5 : 0.75));
               const dim = active && hover !== i ? 0.45 : 1;
               const r = Math.min(2, bw / 2);
+              const cx = crossed(b, mark);
               return (
                 <g key={b.p0} opacity={dim}>
-                  {b.long > 0 && <rect x={bx} y={y(b.long)} width={bw} height={Math.max(1, base - y(b.long))} rx={r} fill={`url(#${gid}-l)`} />}
-                  {b.short > 0 && <rect x={bx} y={y(b.short)} width={bw} height={Math.max(1, base - y(b.short))} rx={r} fill={`url(#${gid}-s)`} />}
+                  {showPerps && b.long > 0 && <rect x={bx} y={y(b.long)} width={bw} height={Math.max(1, base - y(b.long))} rx={r} fill={`url(#${gid}-l)`} />}
+                  {showPerps && b.short > 0 && <rect x={bx} y={y(b.short)} width={bw} height={Math.max(1, base - y(b.short))} rx={r} fill={`url(#${gid}-s)`} />}
+                  {mode === "lending" && b.down > 0 && <rect x={bx} y={y(b.down)} width={bw} height={Math.max(1, base - y(b.down))} rx={r} fill={`url(#${gid}-d)`} opacity={cx.down ? FADE : 1} />}
+                  {mode === "lending" && b.up > 0 && <rect x={bx} y={y(b.up)} width={bw} height={Math.max(1, base - y(b.up))} rx={r} fill={`url(#${gid}-u)`} opacity={cx.up ? FADE : 1} />}
                 </g>
               );
             })}
@@ -183,33 +272,78 @@ export default function LiquidationHistogram({ map, mark, windowPct = 0.25, heig
               {fmtPrice(active.p0)} – {fmtPrice(active.p1)}
             </div>
             <div className="num text-faint">{pct((active.p0 + active.p1) / 2 / mark - 1)} from mark</div>
-            <div className="mt-1.5 flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-muted">
-                <i className="h-2 w-2 rounded-sm bg-long" /> Longs
-              </span>
-              <span className="num font-medium">
-                {fmtUsd(active.long, { compact: true })} <span className="text-faint">· {active.longN}</span>
-              </span>
-            </div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-muted">
-                <i className="h-2 w-2 rounded-sm bg-short" /> Shorts
-              </span>
-              <span className="num font-medium">
-                {fmtUsd(active.short, { compact: true })} <span className="text-faint">· {active.shortN}</span>
-              </span>
-            </div>
+            {showPerps && (
+              <>
+                <div className="mt-1.5 flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 text-muted">
+                    <i className="h-2 w-2 rounded-sm bg-long" /> {showLend ? "Perps longs" : "Longs"}
+                  </span>
+                  <span className="num font-medium">
+                    {fmtUsd(active.long, { compact: true })} <span className="text-faint">· {active.longN}</span>
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 text-muted">
+                    <i className="h-2 w-2 rounded-sm bg-short" /> {showLend ? "Perps shorts" : "Shorts"}
+                  </span>
+                  <span className="num font-medium">
+                    {fmtUsd(active.short, { compact: true })} <span className="text-faint">· {active.shortN}</span>
+                  </span>
+                </div>
+              </>
+            )}
+            {showLend && (
+              <>
+                <div className={`${showPerps ? "" : "mt-1.5 "}flex items-center justify-between gap-2`}>
+                  <span className="flex items-center gap-1.5 text-muted">
+                    <i className="h-2 w-2 rounded-sm bg-lend-down" /> Lending ↓{active.down > 0 && crossed(active, mark).down ? " (passed)" : ""}
+                  </span>
+                  <span className="num font-medium">
+                    {fmtUsd(active.down, { compact: true })} <span className="text-faint">· {active.downN}</span>
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 text-muted">
+                    <i className="h-2 w-2 rounded-sm bg-lend-up" /> Lending ↑{active.up > 0 && crossed(active, mark).up ? " (passed)" : ""}
+                  </span>
+                  <span className="num font-medium">
+                    {fmtUsd(active.up, { compact: true })} <span className="text-faint">· {active.upN}</span>
+                  </span>
+                </div>
+              </>
+            )}
           </div>
         )}
       </div>
       <figcaption className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
-        <span className="flex items-center gap-1.5">
-          <i className="h-2.5 w-2.5 rounded-sm bg-long" /> Longs <span className="text-faint">liquidated if price falls</span>
-        </span>
-        <span className="flex items-center gap-1.5">
-          <i className="h-2.5 w-2.5 rounded-sm bg-short" /> Shorts <span className="text-faint">liquidated if price rises</span>
-        </span>
-        {!compact && <span className="num text-faint sm:ml-auto">tallest bar {fmtUsd(peak, { compact: true })} · linear scale</span>}
+        {showPerps && (
+          <>
+            <span className="flex items-center gap-1.5">
+              <i className="h-2.5 w-2.5 rounded-sm bg-long" /> {showLend ? "Perps longs" : "Longs"} <span className="text-faint">liquidated if price falls</span>
+            </span>
+            <span className="flex items-center gap-1.5">
+              <i className="h-2.5 w-2.5 rounded-sm bg-short" /> {showLend ? "Perps shorts" : "Shorts"} <span className="text-faint">liquidated if price rises</span>
+            </span>
+          </>
+        )}
+        {showLend && (
+          <>
+            <span className="flex items-center gap-1.5">
+              <i className="h-2.5 w-2.5 rounded-sm bg-lend-down" /> Lending debt <span className="text-faint">liquidated if SOL falls</span>
+            </span>
+            <span className="flex items-center gap-1.5">
+              <i className="h-2.5 w-2.5 rounded-sm bg-lend-up" /> Lending debt <span className="text-faint">liquidated if SOL rises</span>
+            </span>
+          </>
+        )}
+        {anyCrossed && <span className="text-faint">faded: lending levels the live mark has already passed</span>}
+        {!compact && (
+          <span className="num text-faint sm:ml-auto">
+            {clipped
+              ? `lending bins above ${fmtUsd(maxY, { compact: true })} clipped (▲; tallest ${fmtUsd(lendPeak, { compact: true })}) · linear scale`
+              : `tallest bar ${fmtUsd(peak, { compact: true })} · linear scale`}
+          </span>
+        )}
       </figcaption>
     </figure>
   );
