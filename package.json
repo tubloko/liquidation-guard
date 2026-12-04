@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "snapshot": "tsx scripts/snapshot.ts",
+    "lending-snapshot": "tsx scripts/lending-snapshot.ts",
     "record-fixtures": "tsx scripts/record-fixtures.ts",
     "verify-parity": "tsx scripts/verify-parity.ts",
     "screenshots": "node scripts/screenshots.mjs"

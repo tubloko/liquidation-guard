@@ -6,19 +6,25 @@ export const MAP_SCHEMA = 1;
 export type Bucket = [number, number, number, number, number];
 export interface SideTotal { usd: number; n: number; collateralUsd: number }
 
-export interface MarketMap {
-  schema: typeof MAP_SCHEMA;
+export interface Overflow { longUsd: number; longN: number; shortUsd: number; shortN: number }
+
+/** The bucket grid shared by the perps map and the lending map (lib/data/lendingSchema.ts); queries and charts take it. */
+export interface BucketMap {
   market: string;
   generatedAt: string; // ISO
-  slot: number;
-  mark: number; // mark at snapshot time
+  mark: number; // reference price at snapshot time (the grid is built around it)
   start: number;
   step: number;
   buckets: Bucket[];
-  /** Positions whose liquidation price falls outside [start, start + nBuckets*step]. */
-  overflow: { below: { longUsd: number; longN: number; shortUsd: number; shortN: number }; above: { longUsd: number; longN: number; shortUsd: number; shortN: number } };
+  /** Entries whose liquidation price falls outside [start, start + nBuckets*step]. */
+  overflow: { below: Overflow; above: Overflow };
   totals: { long: SideTotal; short: SideTotal };
   nBuckets: number;
+}
+
+export interface MarketMap extends BucketMap {
+  schema: typeof MAP_SCHEMA;
+  slot: number;
   scannedAccounts: number;
 }
 

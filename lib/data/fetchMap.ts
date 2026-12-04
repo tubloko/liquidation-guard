@@ -1,6 +1,7 @@
 // Reads the collector's snapshot: the `data` branch on GitHub (raw, CORS *) first, the copy bundled with the
 // deployment (/data/*.json) as fallback. Uses whichever is newer.
 import { isMapIndex, isMarketMap, type MapIndex, type MarketMap } from "./mapSchema";
+import { parseLendingMap, type LendingMap } from "./lendingSchema";
 
 export const DATA_BASE_URL = (
   process.env.NEXT_PUBLIC_DATA_BASE_URL || "https://raw.githubusercontent.com/tubloko/liquidation-guard/data"
@@ -15,17 +16,24 @@ async function getJson(url: string, signal?: AbortSignal): Promise<unknown> {
   return r.json();
 }
 
+/** A guard (x is T) or a parser that returns the cleaned value or null (the lending file: lendingSchema.parseLendingMap). */
+type Reader<T> = ((x: unknown) => x is T) | ((x: unknown) => T | null);
+export function readWith<T>(read: Reader<T>, x: unknown): T | null {
+  const r = (read as (x: unknown) => unknown)(x);
+  return r === true ? (x as T) : r && typeof r === "object" ? (r as T) : null;
+}
+
 async function newest<T extends { generatedAt: string }>(
   file: string,
-  guard: (x: unknown) => x is T,
+  read: Reader<T>,
   signal?: AbortSignal,
 ): Promise<T & { origin: Origin }> {
   const [remote, local] = await Promise.allSettled([
     getJson(`${DATA_BASE_URL}/${file}`, signal),
     getJson(`${BUNDLED}/${file}`, signal),
   ]);
-  const r = remote.status === "fulfilled" && guard(remote.value) ? remote.value : null;
-  const l = local.status === "fulfilled" && guard(local.value) ? local.value : null;
+  const r = remote.status === "fulfilled" ? readWith(read, remote.value) : null;
+  const l = local.status === "fulfilled" ? readWith(read, local.value) : null;
   if (!r && !l) throw new Error(`snapshot ${file} unavailable`);
   if (r && (!l || r.generatedAt >= l.generatedAt)) return { ...r, origin: "live" };
   return { ...(l as T), origin: "bundled" };
@@ -34,3 +42,6 @@ async function newest<T extends { generatedAt: string }>(
 export const fetchMarketMap = (symbol: string, signal?: AbortSignal) =>
   newest<MarketMap>(`map-${symbol}.json`, isMarketMap, signal);
 export const fetchMapIndex = (signal?: AbortSignal) => newest<MapIndex>("index.json", isMapIndex, signal);
+/** Lending liquidation levels (scripts/lending-snapshot.ts; SOL only for now), deep-checked: bad parts are dropped. */
+export const fetchLendingMap = (symbol: string, signal?: AbortSignal) =>
+  newest<LendingMap>(`lending-${symbol}.json`, parseLendingMap, signal);
