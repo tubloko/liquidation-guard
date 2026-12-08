@@ -28,7 +28,7 @@ import { venueStale, walletSummary } from "@/lib/multi/loader";
 import { accessFor, nextStep, viaFor } from "@/lib/watchlist/access";
 import type { WalletSummary, WalletTag } from "@/lib/watchlist/types";
 import { SUPPORTED_COLLATERAL } from "@/lib/tx/flow";
-import { shortAddr } from "@/lib/format";
+import { fmtPct, fmtPrice, shortAddr } from "@/lib/format";
 import AddCollateralSheet from "../collateral/AddCollateralSheet";
 import Board from "@/components/board/Board";
 import PresetSwitch from "@/components/board/PresetSwitch";
@@ -46,7 +46,10 @@ import { useExtensionSwitch } from "@/components/wallet/useExtensionSwitch";
 import { RpcSettingsButton, useCustomRpc } from "@/components/settings/RpcSettings";
 import { useCopy } from "@/components/ui/hooks";
 import { riskLevel } from "@/components/ui/risk";
-import { Alert, Check, Copy, External, Swap } from "@/components/ui/icons";
+import { Alert, Bell, Check, Copy, External, Swap } from "@/components/ui/icons";
+import { addLabel } from "@/components/cards/ClosestCard";
+import { parseAlertParams, resolveAlertFocus, type AlertParams } from "@/lib/alerts/deeplink";
+import { isReducedMotion } from "@/lib/ui/motion";
 
 const EMPTY = {};
 const SOL_ONLY: MarketSymbol[] = ["SOL"];
@@ -258,6 +261,25 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
     />
   ) : null;
 
+  // Alert -> action: /w/<wallet>?pos=<position>&act=add (the link in a Telegram alert, lib/alerts/deeplink.ts).
+  // The position is scrolled to and highlighted and a banner offers the add-collateral PREVIEW behind a button.
+  // Nothing opens by itself: the sheet is opened only by a click, as everywhere else on this page.
+  const [alertParams, setAlertParams] = useState<AlertParams>({ pos: null, add: false });
+  useEffect(() => {
+    if (initial) setAlertParams(parseAlertParams(window.location.search));
+  }, [initial]);
+  const alertFocus = useMemo(
+    () => (initial ? resolveAlertFocus(alertParams, initial, all.rows, summaries[initial]?.positions !== undefined, canAdd) : null),
+    [initial, alertParams, all.rows, summaries, canAdd],
+  );
+  const focusedId = alertFocus?.row?.id ?? null;
+  useEffect(() => {
+    if (!focusedId) return;
+    // Once, when the row is on the page and the cards above it have settled (deal-in, charts): bring it into view.
+    const id = setTimeout(() => document.querySelector(`[data-position="${CSS.escape(focusedId)}"]`)?.scrollIntoView({ behavior: isReducedMotion() ? "auto" : "smooth", block: "center" }), 1200);
+    return () => clearTimeout(id);
+  }, [focusedId]);
+
   // ---- board ------------------------------------------------------------------------------------------------------
   const { preset, layout, visible, more, reveal, hydrated, ref: boardRef, change: changePreset, focusCard, said } = useBoardLayout();
   const customRpc = useCustomRpc() !== null;
@@ -336,6 +358,7 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
     marks: marks.data ?? EMPTY,
     marksError: marks.error,
     incomplete,
+    highlight: focusedId,
     connected,
     alertsFor,
     openAlerts,
@@ -423,6 +446,35 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
           customRpc={customRpc}
           defaultOpen={addresses.length <= 12}
         />
+      )}
+
+      {alertFocus && (alertFocus.row || alertFocus.missing) && (
+        <div className="wcard-notice" role="status" data-level={alertFocus.row ? riskLevel(alertFocus.row.state, alertFocus.row.distance) : "unknown"} data-testid="alert-focus">
+          <Bell size={15} className="lvl-text mt-0.5 shrink-0" />
+          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
+            {alertFocus.row ? (
+              <span>
+                <b className="font-semibold">From your alert:</b> {alertFocus.row.venue === "jupiter" ? "Jupiter" : "Phoenix"} {alertFocus.row.market} {alertFocus.row.side} is{" "}
+                <span className="num lvl-text font-semibold">{alertFocus.row.state === "liquidated" ? "at or past its liquidation price" : alertFocus.row.distance === null ? "at an unknown distance" : `${fmtPct(alertFocus.row.distance)} from liquidation`}</span>
+                {alertFocus.row.liquidationPrice !== null ? <> (liquidates at <span className="num">{fmtPrice(alertFocus.row.liquidationPrice)}</span>)</> : null}. It is highlighted below.
+              </span>
+            ) : (
+              <span>
+                <b className="font-semibold">From your alert:</b> that position is not among this wallet&apos;s open positions now. It may have been closed or liquidated{incomplete ? ", or its venue could not be read" : ""}.
+              </span>
+            )}
+            <span className="flex items-center gap-1.5">
+              {alertFocus.offerAdd && alertFocus.row && (
+                <button className="btn btn-sm btn-primary" onClick={() => setAddId(alertFocus.row!.id)}>
+                  {addLabel(alertFocus.row.wallet?.access, connected).text}
+                </button>
+              )}
+              <button className="btn btn-sm btn-ghost" onClick={() => setAlertParams({ pos: null, add: false })}>
+                Dismiss
+              </button>
+            </span>
+          </div>
+        </div>
       )}
 
       {marks.error && (

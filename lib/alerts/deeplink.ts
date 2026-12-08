@@ -1,0 +1,69 @@
+// Alert -> action. A Telegram "below" alert carries a link back to the site:
+//   <site>/w/<wallet>?pos=<positionId>[&act=add]
+// The wallet cockpit scrolls to that position, highlights it and offers the add-collateral PREVIEW behind a button.
+// Nothing is opened, built, simulated or signed from the link itself: `act` is only a hint for which button to show,
+// and the sheet opens on a user click like everywhere else. Query strings never reach analytics
+// (components/SiteAnalytics.tsx drops them). Pure: used by the worker (lib/alerts/telegram.ts) and by the page.
+export const DEFAULT_SITE = "https://solana-liquidation-guard.vercel.app";
+
+/** Position ids as the venues produce them: "jup:<position account>" or "phx:<subaccount>:<symbol>". */
+const POSITION_ID = /^(jup:[1-9A-HJ-NP-Za-km-z]{32,44}|phx:\d{1,4}:[A-Za-z0-9_-]{1,24})$/;
+const WALLET = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+export const isPositionId = (s: unknown): s is string => typeof s === "string" && POSITION_ID.test(s);
+
+/** Site origin for links in messages: an https origin (http only for localhost), else the default. No path, no trailing slash. */
+export function siteOrigin(raw: string | undefined | null): string {
+  try {
+    const u = new URL(raw ?? "");
+    if (u.protocol === "https:" || (u.protocol === "http:" && (u.hostname === "localhost" || u.hostname === "127.0.0.1"))) return u.origin;
+  } catch {}
+  return DEFAULT_SITE;
+}
+
+/**
+ * Link for an alert about `positionId` of `wallet`, or null when either is not a well-formed id (the message is then
+ * sent without a link rather than with a broken one). `act=add` only for Jupiter positions: adding collateral is a
+ * Jupiter Perps action.
+ */
+export function alertLink(site: string | undefined | null, wallet: string, positionId: string): string | null {
+  if (!WALLET.test(wallet) || !isPositionId(positionId)) return null;
+  const q = new URLSearchParams({ pos: positionId });
+  if (positionId.startsWith("jup:")) q.set("act", "add");
+  return `${siteOrigin(site)}/w/${wallet}?${q.toString()}`;
+}
+
+export interface AlertParams {
+  /** Venue position id to highlight, or null when absent or malformed. */
+  pos: string | null;
+  /** The link suggested the add-collateral preview (a hint for a button; never an automatic action). */
+  add: boolean;
+}
+
+/** Parse `?pos=&act=` from a location search string. Anything malformed is ignored. */
+export function parseAlertParams(search: string): AlertParams {
+  let q: URLSearchParams;
+  try {
+    q = new URLSearchParams(search);
+  } catch {
+    return { pos: null, add: false };
+  }
+  const pos = q.get("pos");
+  if (!isPositionId(pos)) return { pos: null, add: false };
+  return { pos, add: q.get("act") === "add" && pos.startsWith("jup:") };
+}
+
+export interface AlertFocus<R> {
+  /** The row the alert was about, when it is among the wallet's open positions. */
+  row: R | null;
+  /** Show the add-collateral preview button: the link asked for it AND this position can take collateral now. */
+  offerAdd: boolean;
+  /** Positions are loaded and the one from the alert is not there (closed, liquidated, or its venue was not read). */
+  missing: boolean;
+}
+
+/** What the cockpit shows for an alert link. Never returns an instruction to act: only what to offer. */
+export function resolveAlertFocus<R extends { id: string }>(params: AlertParams, wallet: string, rows: R[], loaded: boolean, canAdd: (r: R) => boolean): AlertFocus<R> | null {
+  if (!params.pos) return null;
+  const row = rows.find((r) => r.id === `${wallet}|${params.pos}`) ?? null;
+  return { row, offerAdd: !!row && params.add && canAdd(row), missing: !row && loaded };
+}

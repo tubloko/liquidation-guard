@@ -12,6 +12,6 @@ export async function GET(req: Request): Promise<Response> {
   if (!env) return Response.json({ error: "telegram alerts are not configured" }, { status: 404 });
   const auth = req.headers.get("authorization") ?? "";
   if (!safeEqual(auth.replace(/^Bearer /, ""), env.cronSecret)) return Response.json({ error: "unauthorized" }, { status: 401 });
-  const r = await runAlerts({ store: upstashStore(env.redisUrl, env.redisToken), send: telegramSender(env.botToken), read: readWatched });
+  const r = await runAlerts({ store: upstashStore(env.redisUrl, env.redisToken), send: telegramSender(env.botToken), read: readWatched, site: process.env.NEXT_PUBLIC_SITE_URL });
   return Response.json(r);
 }

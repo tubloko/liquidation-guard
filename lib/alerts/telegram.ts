@@ -1,7 +1,8 @@
 // S1 Telegram alerts: deep-link payload, webhook command handling and the scheduled evaluation. All I/O is injected
 // (store, Telegram sender, position reader) so it is unit-tested with fakes. Enabled only when the server env has
 // TELEGRAM_BOT_TOKEN + UPSTASH_REDIS_REST_URL/TOKEN (+ TELEGRAM_WEBHOOK_SECRET, CRON_SECRET); see README "Telegram alerts".
-import { asReadResult, detectCrossings, type ReadResult, type Watched } from "./crossing";
+import { asReadResult, detectCrossings, type AlertEvent, type ReadResult, type Watched } from "./crossing";
+import { alertLink } from "./deeplink";
 
 export const MAX_WALLETS_PER_CHAT = 3;
 export const MAX_SUBSCRIPTIONS = 300;
@@ -90,6 +91,18 @@ export async function handleUpdate(
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 
 /**
+ * Text of a "below" alert. The last line links back to this wallet's cockpit with the position highlighted; for a
+ * Jupiter position the page also offers the add-collateral preview there (behind a button: nothing is built or
+ * signed from the link). Sent with disable_web_page_preview, so the link shows no card.
+ */
+export function belowMessage(e: Pick<AlertEvent, "id" | "label" | "distance">, s: Pick<Sub, "wallet" | "threshold">, site?: string): string {
+  const head = `⚠️ ${e.label} (${short(s.wallet)}): ${e.distance === null ? "at or past its liquidation price" : `${(e.distance * 100).toFixed(1)}% to liquidation`} — below your ${(s.threshold * 100).toFixed(1)}% alert.`;
+  const link = alertLink(site, s.wallet, e.id);
+  if (!link) return head;
+  return `${head}\n${e.id.startsWith("jup:") ? "Open the position (you can preview adding collateral there)" : "Open the position"}: ${link}`;
+}
+
+/**
  * Scheduled evaluation: for each subscription read the wallet's positions, detect crossings against the stored
  * per-subscription state, send at most one "below" message per position per hour and one "recovered" message.
  */
@@ -97,6 +110,8 @@ export async function runAlerts(deps: {
   store: Store;
   send: Send;
   read: (wallet: string) => Promise<Watched[] | ReadResult>;
+  /** Site origin for the link in a "below" message (lib/alerts/deeplink.ts); the public site when absent. */
+  site?: string;
 }): Promise<{ subs: number; sent: number; errors: number }> {
   const subs = await listSubs(deps.store);
   const cache = new Map<string, Promise<ReadResult>>();
@@ -116,7 +131,7 @@ export async function runAlerts(deps: {
         if (e.kind === "below") {
           const fresh = await deps.store.set(`dedupe:${s.chatId}:${e.id}`, "1", { exSeconds: DEDUPE_SECONDS, nx: true });
           if (!fresh) continue;
-          await deps.send(s.chatId, `⚠️ ${e.label} (${short(s.wallet)}): ${e.distance === null ? "at or past its liquidation price" : `${(e.distance * 100).toFixed(1)}% to liquidation`} — below your ${(s.threshold * 100).toFixed(1)}% alert.`);
+          await deps.send(s.chatId, belowMessage(e, s, deps.site));
         } else {
           await deps.send(s.chatId, `✅ ${e.label} (${short(s.wallet)}) is back above ${(s.threshold * 100).toFixed(1)}%: ${((e.distance ?? 0) * 100).toFixed(1)}% to liquidation.`);
         }

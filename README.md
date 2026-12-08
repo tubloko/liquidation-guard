@@ -156,6 +156,9 @@ and the RPC button says "fallback".
   `t.me/<bot>?start=<wallet>_<bps>`; `/api/telegram` stores the subscription in Upstash Redis (3 wallets per chat, 300
   total); `.github/workflows/alerts.yml` calls `/api/alerts/run` every 5 min (GitHub runs it every 5–15 min), which
   messages once per crossing (60 min dedupe) and once on recovery. `/status` and `/stop` in the chat.
+  A "below" alert ends with a link back to the site (`/w/<wallet>?pos=<position>&act=add`): the cockpit scrolls to that
+  position, highlights it and, for a Jupiter position that can take collateral, shows a button for the add-collateral
+  preview. The link itself never opens, builds or signs anything; query strings are not sent to analytics.
 
 ## Design
 

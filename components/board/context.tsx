@@ -35,6 +35,8 @@ export interface BoardData {
   marksError?: string;
   /** What the rows may be missing because a venue could not be read for some wallet (fail closed), or null. */
   incomplete: string | null;
+  /** Position to highlight in the positions tables (the one an alert link pointed at), or null. */
+  highlight?: string | null;
   /** A wallet adapter account is connected (signing is possible for wallets it owns). */
   connected: boolean;
   /** Wallet whose alert settings are open in the Wallet groups card. */

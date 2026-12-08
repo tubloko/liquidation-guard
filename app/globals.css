@@ -994,6 +994,12 @@ table.pos {
 .pos tbody tr { transition: background-color var(--t-fast); }
 .pos tbody tr:hover { background: color-mix(in srgb, var(--text) 3%, transparent); }
 .pos td:first-child { box-shadow: inset 3px 0 0 var(--lvl); }
+/* the position an alert link pointed at: an accent outline and tint (not colour alone: the banner above names it) */
+.pos tr[data-focus] {
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
 .pos .sub {
   display: block;
   font-size: 11.5px;

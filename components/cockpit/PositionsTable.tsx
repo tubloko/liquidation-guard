@@ -47,6 +47,8 @@ interface Props {
   onAlert?: (id: string) => void;
   /** Show the wallet chip on each row (combined multi-wallet list). */
   showWallet?: boolean;
+  /** Position to mark (the one an alert link pointed at). */
+  highlightId?: string | null;
 }
 
 const pnlClass = (v: number | null) => (v === null || v === 0 ? "" : v > 0 ? "text-long" : "text-short");
@@ -90,17 +92,17 @@ function Actions({ r, onAdd, canAdd, access, onAlert, full = false }: { r: Row; 
 const YES: CanAdd = () => true;
 const NO: CanAdd = () => false;
 
-interface RowProps { r: Row; addable: boolean; access: WalletAccess; showWallet: boolean; onAddCollateral?: (id: string) => void; onAlert?: (id: string) => void }
+interface RowProps { r: Row; focused: boolean; addable: boolean; access: WalletAccess; showWallet: boolean; onAddCollateral?: (id: string) => void; onAlert?: (id: string) => void }
 
 /** What a row shows. Rows are rebuilt from the loader on every tick; a row whose shown values did not change is not re-rendered. */
 const rowSig = (r: Row) =>
   [r.id, r.state, r.distance, r.markPrice, r.pnlUsd, r.liquidationPrice, r.sizeUsd, r.collateralUsd, r.entryPrice, r.burnPerHourUsd, r.burnMethod, r.ahead?.usd, r.ahead?.n, r.aheadAt, r.wallet?.access, r.wallet?.label, r.wallet?.color, r.notes.length].join("|");
 
 const PositionRow = memo(
-  function PositionRow({ r, addable, access, showWallet, onAddCollateral, onAlert }: RowProps) {
+  function PositionRow({ r, focused, addable, access, showWallet, onAddCollateral, onAlert }: RowProps) {
     const level = riskLevel(r.state, r.distance);
     return (
-    <tr role="row" data-position={r.id} data-state={r.state} data-level={level} title={r.notes.join("\n")}>
+    <tr role="row" data-position={r.id} data-focus={focused || undefined} aria-current={focused || undefined} data-state={r.state} data-level={level} title={r.notes.join("\n")}>
       <td role="cell">
         <div className="flex items-center gap-2">
           <span className="text-[15px] font-semibold tracking-tight">{r.market}</span>
@@ -158,10 +160,10 @@ const PositionRow = memo(
     </tr>
     );
   },
-  (a, b) => a.addable === b.addable && a.access === b.access && a.showWallet === b.showWallet && a.onAddCollateral === b.onAddCollateral && a.onAlert === b.onAlert && rowSig(a.r) === rowSig(b.r),
+  (a, b) => a.focused === b.focused && a.addable === b.addable && a.access === b.access && a.showWallet === b.showWallet && a.onAddCollateral === b.onAddCollateral && a.onAlert === b.onAlert && rowSig(a.r) === rowSig(b.r),
 );
 
-export default function PositionsTable({ rows, onAddCollateral, canAdd, access = "watch", onAlert, showWallet = false }: Props) {
+export default function PositionsTable({ rows, onAddCollateral, canAdd, access = "watch", onAlert, showWallet = false, highlightId = null }: Props) {
   return (
     <section aria-label="Positions" className="pos-wrap">
       <table className="pos" role="table">
@@ -183,7 +185,7 @@ export default function PositionsTable({ rows, onAddCollateral, canAdd, access =
         <tbody role="rowgroup">
           {rows.map((r) => {
             // Explicit ARIA roles: the stacked layout changes `display`, which would otherwise drop table semantics.
-            return <PositionRow key={r.id} r={r} addable={canAdd ? canAdd(r) : true} access={access} showWallet={showWallet} onAddCollateral={onAddCollateral} onAlert={onAlert} />;
+            return <PositionRow key={r.id} r={r} focused={r.id === highlightId} addable={canAdd ? canAdd(r) : true} access={access} showWallet={showWallet} onAddCollateral={onAddCollateral} onAlert={onAlert} />;
           })}
         </tbody>
       </table>
