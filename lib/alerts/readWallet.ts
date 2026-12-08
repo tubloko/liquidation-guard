@@ -22,9 +22,12 @@ export interface ReadDeps {
   lending?: (wallet: string) => Promise<LendingWallet>;
 }
 
+/** Time limit of each lending RPC call on the server. */
+export const LENDING_CALL_TIMEOUT_MS = 8_000;
+
 /** One wallet's borrow positions on the server: discovery + one batched read (~5 calls, docs/lending-positions.md). */
 export async function readLendingWallet(wallet: string): Promise<LendingWallet> {
-  const io = rpcLendingIo();
+  const io = rpcLendingIo({ timeoutMs: LENDING_CALL_TIMEOUT_MS });
   const d = await discover(wallet, io);
   return (await readWallets([{ owner: wallet, discovery: d }], io)).wallets[wallet];
 }
@@ -59,6 +62,8 @@ async function phoenixOrNull(wallet: string): Promise<PhoenixAccount | null> {
 }
 
 const DEFAULT_DEPS: ReadDeps = { jupiter: readJupiterWalletChain, marks: fetchMarks, phoenix: phoenixOrNull, lending: readLendingWallet };
+/** The production reads, with the borrow positions replaced (the worker passes its batched reader). */
+export const readDeps = (lending?: ReadDeps["lending"]): ReadDeps => ({ ...DEFAULT_DEPS, ...(lending ? { lending } : null) });
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 120);
 
 export async function readWatched(wallet: string, deps: ReadDeps = DEFAULT_DEPS): Promise<ReadResult> {

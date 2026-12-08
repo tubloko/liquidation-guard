@@ -1,7 +1,9 @@
 // GET /api/alerts/run — scheduled Telegram alert check (S1, optional), called by .github/workflows/alerts.yml with
 // "Authorization: Bearer $CRON_SECRET". Disabled (404) unless all alert env vars are set.
 import { runAlerts, safeEqual, telegramEnv, telegramSender, upstashStore } from "@/lib/alerts/telegram";
-import { readWatched } from "@/lib/alerts/readWallet";
+import { LENDING_CALL_TIMEOUT_MS, readDeps, readWatched } from "@/lib/alerts/readWallet";
+import { lendingBatch } from "@/lib/alerts/lendingBatch";
+import { rpcLendingIo } from "@/lib/lending/io";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,6 +14,19 @@ export async function GET(req: Request): Promise<Response> {
   if (!env) return Response.json({ error: "telegram alerts are not configured" }, { status: 404 });
   const auth = req.headers.get("authorization") ?? "";
   if (!safeEqual(auth.replace(/^Bearer /, ""), env.cronSecret)) return Response.json({ error: "unauthorized" }, { status: 401 });
-  const r = await runAlerts({ store: upstashStore(env.redisUrl, env.redisToken), send: telegramSender(env.botToken), read: readWatched, site: process.env.NEXT_PUBLIC_SITE_URL });
-  return Response.json(r);
+  const store = upstashStore(env.redisUrl, env.redisToken);
+  // Borrow positions of all the run's wallets in one batched read; discovery kept in the store (lib/alerts/lendingBatch.ts).
+  const io = rpcLendingIo({ timeoutMs: LENDING_CALL_TIMEOUT_MS });
+  const lending = lendingBatch(store, io);
+  const deps = readDeps(lending.lending);
+  const r = await runAlerts({
+    store,
+    send: telegramSender(env.botToken),
+    read: (w) => readWatched(w, deps),
+    prefetch: lending.prefetch,
+    site: process.env.NEXT_PUBLIC_SITE_URL,
+    budgetMs: 40_000, // maxDuration is 60 s: what is left after 40 s is the next run's
+    concurrency: 4,
+  });
+  return Response.json({ ...r, lending: { ...lending.stats, calls: io.count } });
 }

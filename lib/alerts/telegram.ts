@@ -70,7 +70,7 @@ export async function handleUpdate(
       const sub: Sub = { chatId: chat, wallet: p.wallet, threshold: p.threshold, createdAt: deps.now ?? Date.now() };
       await deps.store.set(subKey(chat, p.wallet), JSON.stringify(sub));
       await deps.store.sadd(SUBS, `${chat}:${p.wallet}`);
-      reply = `Subscribed: ${short(p.wallet)} — I will message when a Jupiter Perps or Phoenix position, or a Kamino / marginfi / Jupiter Lend borrow position (by the SOL move to its liquidation threshold), is closer than ${(p.threshold * 100).toFixed(1)}% to liquidation. Checked every 5–15 min: an early warning, not a guarantee. /stop to unsubscribe, /status for current distances.`;
+      reply = `Subscribed: ${short(p.wallet)} — I will message when a Jupiter Perps or Phoenix position, or a Kamino / marginfi / Jupiter Lend borrow position (by the SOL move to its liquidation threshold), is closer than ${(p.threshold * 100).toFixed(1)}% to liquidation. Borrow positions that no SOL price move liquidates (SOL on both sides, no SOL leg, a JLP leg) alert only once they are past their threshold. Checked every 5–15 min: an early warning, not a guarantee. /stop to unsubscribe, /status for current distances.`;
     }
   } else if (cmd === "/stop") {
     for (const s of subs) {
@@ -105,6 +105,10 @@ export function belowMessage(e: Pick<AlertEvent, "id" | "label" | "distance">, s
 /**
  * Scheduled evaluation: for each subscription read the wallet's positions, detect crossings against the stored
  * per-subscription state, send at most one "below" message per position per hour and one "recovered" message.
+ * Bounded: wallets are read `concurrency` at a time, nothing new starts after `budgetMs` (kept below the route's
+ * maxDuration), and the start rotates (`alerts:cursor` in the store) so the wallets left for the next run are not
+ * always the same ones. `prefetch` (optional) reads what can be batched for the run's wallets first (borrow positions,
+ * lib/alerts/lendingBatch.ts), within the same budget.
  */
 export async function runAlerts(deps: {
   store: Store;
@@ -112,37 +116,81 @@ export async function runAlerts(deps: {
   read: (wallet: string) => Promise<Watched[] | ReadResult>;
   /** Site origin for the link in a "below" message (lib/alerts/deeplink.ts); the public site when absent. */
   site?: string;
-}): Promise<{ subs: number; sent: number; errors: number }> {
+  prefetch?: (wallets: string[], deadline: number) => Promise<void>;
+  budgetMs?: number;
+  concurrency?: number;
+  /** Time limit of one wallet's read; past it the wallet counts as an error for this run. */
+  readTimeoutMs?: number;
+  now?: () => number;
+}): Promise<{ subs: number; sent: number; errors: number; checked: number; skipped: number }> {
+  const now = deps.now ?? Date.now;
+  const t0 = now();
+  const deadline = t0 + (deps.budgetMs ?? 40_000);
   const subs = await listSubs(deps.store);
-  const cache = new Map<string, Promise<ReadResult>>();
-  let sent = 0, errors = 0;
-  for (const s of subs) {
+  // Wallets in a rotating order: this run starts where the last one stopped.
+  const all = [...new Set(subs.map((s) => s.wallet))].sort();
+  const cursor = Number((await deps.store.get(CURSOR)) ?? 0) || 0;
+  const start = all.length ? cursor % all.length : 0;
+  const order = [...all.slice(start), ...all.slice(0, start)];
+  if (deps.prefetch && order.length) await deps.prefetch(order, deadline).catch(() => {});
+  let sent = 0, errors = 0, checked = 0, done = 0, next = 0;
+  const bySub = new Map<string, Sub[]>();
+  for (const s of subs) bySub.set(s.wallet, [...(bySub.get(s.wallet) ?? []), s]);
+  const timeout = deps.readTimeoutMs ?? 15_000;
+  const readOne = (w: string): Promise<ReadResult> => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    return Promise.race([
+      deps.read(w).then(asReadResult),
+      new Promise<never>((_, rej) => (timer = setTimeout(() => rej(new Error("read timed out")), timeout))),
+    ]).finally(() => clearTimeout(timer));
+  };
+  const handle = async (wallet: string) => {
+    let res: ReadResult;
     try {
-      if (!cache.has(s.wallet)) cache.set(s.wallet, deps.read(s.wallet).then(asReadResult));
-      const { items, errors: readErrors } = await cache.get(s.wallet)!;
-      // A venue that could not be read is an error for this run (positions there are unknown, not absent); the
-      // positions that were read are still checked. Unknown distances keep their alert state (detectCrossings).
-      if (readErrors.length) errors++;
-      const armedKey = `armed:${s.chatId}:${s.wallet}`;
-      const armed = new Set<string>(JSON.parse((await deps.store.get(armedKey)) ?? "[]"));
-      const { events, next } = detectCrossings(items, s.threshold, armed);
-      await deps.store.set(armedKey, JSON.stringify([...next]));
-      for (const e of events) {
-        if (e.kind === "below") {
-          const fresh = await deps.store.set(`dedupe:${s.chatId}:${e.id}`, "1", { exSeconds: DEDUPE_SECONDS, nx: true });
-          if (!fresh) continue;
-          await deps.send(s.chatId, belowMessage(e, s, deps.site));
-        } else {
-          await deps.send(s.chatId, `✅ ${e.label} (${short(s.wallet)}) is back above ${(s.threshold * 100).toFixed(1)}%: ${((e.distance ?? 0) * 100).toFixed(1)}% to liquidation.`);
-        }
-        sent++;
-      }
+      res = await readOne(wallet);
     } catch {
-      errors++;
+      errors += bySub.get(wallet)!.length;
+      return;
     }
-  }
-  return { subs: subs.length, sent, errors };
+    for (const s of bySub.get(wallet)!) {
+      checked++;
+      try {
+        const { items, errors: readErrors } = res;
+        // A venue that could not be read is an error for this run (positions there are unknown, not absent); the
+        // positions that were read are still checked. Unknown distances keep their alert state (detectCrossings).
+        if (readErrors.length) errors++;
+        const armedKey = `armed:${s.chatId}:${s.wallet}`;
+        const armed = new Set<string>(JSON.parse((await deps.store.get(armedKey)) ?? "[]"));
+        const { events, next: nextArmed } = detectCrossings(items, s.threshold, armed);
+        await deps.store.set(armedKey, JSON.stringify([...nextArmed]));
+        for (const e of events) {
+          if (e.kind === "below") {
+            const fresh = await deps.store.set(`dedupe:${s.chatId}:${e.id}`, "1", { exSeconds: DEDUPE_SECONDS, nx: true });
+            if (!fresh) continue;
+            await deps.send(s.chatId, belowMessage(e, s, deps.site));
+          } else {
+            await deps.send(s.chatId, `✅ ${e.label} (${short(s.wallet)}) is back above ${(s.threshold * 100).toFixed(1)}%: ${((e.distance ?? 0) * 100).toFixed(1)}% to liquidation.`);
+          }
+          sent++;
+        }
+      } catch {
+        errors++;
+      }
+    }
+  };
+  const worker = async () => {
+    while (next < order.length && now() < deadline) {
+      const w = order[next++];
+      await handle(w);
+      done++;
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, deps.concurrency ?? 4) }, worker));
+  if (all.length) await deps.store.set(CURSOR, String((start + done) % all.length)).catch(() => false);
+  const skipped = order.slice(next).reduce((n, w) => n + bySub.get(w)!.length, 0);
+  return { subs: subs.length, sent, errors, checked, skipped };
 }
+const CURSOR = "alerts:cursor";
 
 // ---- production adapters (fetch-based; no SDKs) ------------------------------------------------------------------
 export function upstashStore(url: string, token: string, fetchImpl: typeof fetch = fetch): Store {

@@ -90,7 +90,21 @@ per-IP bucket (a read 1, a transaction 5; the cost is taken from the parsed meth
 and one token of a separate per-IP scan budget: 30 at once, then 15 per minute (per Edge instance). Worst case per
 IP and instance: 45 scans in the first minute, 15 per minute after. Any upstream answer over 2 MB is refused (413,
 not buffered, not retried on the next upstream), e.g. the token accounts of an address that owns thousands. The Telegram worker reads on the server's own RPC (`SOLANA_RPC_URL`,
-else the public endpoint): ~5 calls per subscribed wallet per run.
+else the public endpoint), see below.
+
+### Telegram worker (`/api/alerts/run`, every 5–15 min)
+
+`lib/alerts/lendingBatch.ts` + `runAlerts`: each lending RPC call has an 8 s limit, each wallet's whole read 15 s;
+wallets are read 4 at a time; nothing new starts after 40 s (maxDuration 60 s) and the start rotates
+(`alerts:cursor`), so the wallets left over are the next run's first. Discovery results are kept in the alert store
+(`lend:disc:<wallet>`, 24 h) and repeated when older than 10 min, at most 40 wallets per run (oldest first); then one
+batched read of all the run's wallets. A wallet not listed yet is an error for that run, never "no positions".
+Lending calls per run, estimated from the code (not measured on the deployment):
+
+| Subscriptions (= wallets) | Listing scans | Batched account reads | Note |
+|---|---|---|---|
+| 10 | 0 within 10 min of the last listing, else 30–60 | 2–4 `getMultipleAccounts` | |
+| 300 | ≤ 40 wallets × 3–6 = 120–240 | ~10–15 (accounts ~6–9 calls, shared reserves / banks / oracles 2–4) | each wallet re-listed about every 8 runs (lists up to ~1–2 h old); how many wallets one run gets through is bounded by the perps reads (1 `getMultipleAccounts` + 2 HTTP per wallet, 4 at a time within 40 s): not measured |
 
 ## Parity (2026-12-08, `scripts/lending-wallet-parity.ts`, public endpoint)
 
