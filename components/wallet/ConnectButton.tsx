@@ -15,7 +15,7 @@ const rank = (n: string) => (ORDER.indexOf(n) === -1 ? ORDER.length : ORDER.inde
 
 interface Props {
   navigate?: boolean;
-  /** Button text when disconnected (default "Connect wallet"; e.g. "Connect this wallet to act"). */
+  /** Button text when disconnected (default "Connect"; e.g. "Connect this wallet to act"). */
   label?: string;
   /** Shorter text below 640 px. */
   shortLabel?: string;
@@ -27,7 +27,7 @@ interface Props {
   small?: boolean;
 }
 
-export default function ConnectButton({ navigate = true, label = "Connect wallet", shortLabel = "Connect", variant = "primary", align = "right", className = "", small = false }: Props) {
+export default function ConnectButton({ navigate = true, label = "Connect", shortLabel = "Connect", variant = "primary", align = "right", className = "", small = false }: Props) {
   const { wallets, wallet, select, connect, disconnect, connected, connecting, publicKey } = useWallet();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -116,7 +116,7 @@ export default function ConnectButton({ navigate = true, label = "Connect wallet
           </p>
           {detected.length === 0 && (mobile ? (
             <div className="rounded-lg bg-surface-2 px-3 py-3 text-[13px] leading-relaxed text-muted">
-              <p>Phone browsers have no wallet extensions. Open this page in your wallet app&apos;s browser to connect and sign:</p>
+              <p>On a phone, open this page in your wallet app&apos;s browser:</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {browseLinks.map((l) => (
                   <a key={l.name} className="btn btn-sm" href={l.href} rel="noreferrer">
@@ -124,11 +124,11 @@ export default function ConnectButton({ navigate = true, label = "Connect wallet
                   </a>
                 ))}
               </div>
-              <p className="mt-2 text-xs text-faint">Other wallet app: copy this page&apos;s address into its built-in browser. Watching works here without connecting.</p>
+              <p className="mt-2">Watching works without connecting.</p>
             </div>
           ) : (
             <p className="rounded-lg bg-surface-2 px-3 py-3 text-[13px] leading-relaxed text-muted">
-              No wallet extension found. Install Solflare or Phantom, or paste any address on the home page to look without connecting.
+              No wallet extension found. Install Solflare or Phantom, or paste an address to look.
             </p>
           ))}
           {detected.map((w) => (

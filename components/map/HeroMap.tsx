@@ -8,7 +8,7 @@ import { fetchMarketMap } from "@/lib/data/fetchMap";
 import { liquidatedWithin } from "@/lib/data/queries";
 import { useLiveMark } from "@/lib/hooks/useLiveMarks";
 import type { MarketSymbol } from "@/lib/jupiter/constants";
-import { fmtAge, fmtPrice, fmtUsd } from "@/lib/format";
+import { fmtAge, fmtUsd } from "@/lib/format";
 import { ArrowDown, ArrowRight, ArrowUp } from "@/components/ui/icons";
 import LiquidationHistogram from "./LiquidationHistogram";
 
@@ -56,7 +56,7 @@ export default function HeroMap({ sol }: { sol?: PollState<MarketMap> }) {
           <div className="num mt-1 text-xl font-semibold tracking-tight sm:text-2xl">
             {w ? fmtUsd(w.long.usd, { compact: true }) : <span className="skeleton">$00.0M</span>}
           </div>
-          <div className="num text-xs text-faint">{w ? `${w.long.n.toLocaleString("en-US")} longs` : " "}</div>
+          <div className="num text-[13px] text-muted">{w ? `${w.long.n.toLocaleString("en-US")} longs` : " "}</div>
         </div>
         <div className="tile p-3">
           <div className="flex items-center gap-1.5 text-xs text-muted">
@@ -65,7 +65,7 @@ export default function HeroMap({ sol }: { sol?: PollState<MarketMap> }) {
           <div className="num mt-1 text-xl font-semibold tracking-tight sm:text-2xl">
             {w ? fmtUsd(w.short.usd, { compact: true }) : <span className="skeleton">$00.0M</span>}
           </div>
-          <div className="num text-xs text-faint">{w ? `${w.short.n.toLocaleString("en-US")} shorts` : " "}</div>
+          <div className="num text-[13px] text-muted">{w ? `${w.short.n.toLocaleString("en-US")} shorts` : " "}</div>
         </div>
       </div>
 
@@ -73,10 +73,10 @@ export default function HeroMap({ sol }: { sol?: PollState<MarketMap> }) {
         {m && mark !== null ? (
           <LiquidationHistogram key={symbol} map={m} mark={mark} windowPct={0.25} height={220} compact />
         ) : map.error && !map.loading ? (
-          <div className="grid h-[220px] place-items-center rounded-lg border border-dashed border-line-strong text-center text-sm text-muted">
+          <div className="grid h-[220px] place-items-center rounded-lg border border-dashed border-line-strong text-center text-[13px] text-muted">
             <div>
-              <p className="font-medium text-ink">The map snapshot is not reachable right now.</p>
-              <p className="mt-1">It retries on its own. Wallet lookups still work.</p>
+              <p className="font-medium text-ink">Map unavailable.</p>
+              <p className="mt-1">Wallet lookups still work.</p>
             </div>
           </div>
         ) : (
@@ -84,18 +84,16 @@ export default function HeroMap({ sol }: { sol?: PollState<MarketMap> }) {
         )}
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-xs text-muted">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-[13px] text-muted">
         <span className="num">
           {m && mark !== null ? (
-            <>
-              mark {fmtPrice(mark)} · snapshot {age !== null ? fmtAge(age) : "?"} old
-            </>
+            <>{age !== null ? fmtAge(age) : "?"} old</>
           ) : (
             "rebuilt from chain every 10 minutes"
           )}
         </span>
         <TLink href={`/map/${symbol}`} className="btn btn-ghost btn-sm -mr-2 text-accent">
-          Open the full map <ArrowRight size={13} />
+          Full map <ArrowRight size={13} />
         </TLink>
       </div>
     </div>

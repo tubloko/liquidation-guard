@@ -1,5 +1,5 @@
 "use client";
-// Watchlist: any number of wallets, kept only in this browser. Built for many (20–50+): a collapsed strip of chips,
+// Wallets list (internally "watchlist"): any number of wallets, kept only in this browser. Built for many (20–50+): a collapsed strip of chips,
 // and an expanded list with search, collapsible groups, per-wallet load state (rows fill in as wallets arrive),
 // rename / colour / group / remove. Presentation only: the parent owns the list (useWatchlist) and the data.
 //
@@ -38,6 +38,8 @@ interface Props {
 }
 
 const SEARCH_FROM = 7;
+/** Above this many wallets the shared endpoint is noticeably slow: show the own-RPC hint. */
+const SLOW_FROM = 7;
 const STRIP_MAX = 6;
 
 export default function WatchlistPanel({
@@ -140,7 +142,7 @@ export default function WatchlistPanel({
               <button className="btn btn-ghost btn-icon !min-h-7 !w-7" onClick={() => setEditing(w.address)} aria-label={`Rename ${walletName(w)}`} title="Label, colour, group">
                 <Pencil size={13} />
               </button>
-              <button className="btn btn-ghost btn-icon !min-h-7 !w-7" onClick={() => onRemove(w.address)} aria-label={`Remove ${walletName(w)} from the watchlist`} title="Remove">
+              <button className="btn btn-ghost btn-icon !min-h-7 !w-7" onClick={() => onRemove(w.address)} aria-label={`Remove ${walletName(w)} from Wallets`} title="Remove">
                 <Trash size={13} />
               </button>
             </span>
@@ -151,11 +153,11 @@ export default function WatchlistPanel({
   };
 
   return (
-    <section aria-label="Watchlist" className="card overflow-hidden">
+    <section aria-label="Wallets" className="card overflow-hidden">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 sm:px-4">
         <button className="flex items-center gap-2 text-sm font-semibold" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
           <Chevron size={15} className={`text-muted transition-transform ${open ? "" : "-rotate-90"}`} />
-          Watchlist
+          Wallets
           <span className="num rounded-md bg-surface-2 px-1.5 py-0.5 text-xs font-medium text-muted">{wallets.length}</span>
         </button>
         {summaries && counts.loading > 0 && (
@@ -204,12 +206,12 @@ export default function WatchlistPanel({
         <div className="border-t border-line px-3 py-3 sm:px-4">
           <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
             <label htmlFor="wl-add" className="sr-only">
-              Addresses to add
+              Paste addresses
             </label>
             <input
               id="wl-add"
               className="field num !min-h-10 flex-1 text-[13px]"
-              placeholder="Paste one or many addresses (space, comma or new line)"
+              placeholder="Paste addresses"
               value={paste}
               onChange={(e) => {
                 setPaste(e.target.value);
@@ -244,7 +246,7 @@ export default function WatchlistPanel({
                 placeholder={`Search ${wallets.length} wallets by label, group or address`}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                aria-label="Search the watchlist"
+                aria-label="Search wallets"
               />
               {query && (
                 <button className="btn btn-ghost btn-icon absolute right-1 top-1/2 !min-h-7 !w-7 -translate-y-1/2" onClick={() => setQuery("")} aria-label="Clear search">
@@ -256,7 +258,7 @@ export default function WatchlistPanel({
 
           <div className="-mx-1 mt-2 max-h-[340px] overflow-y-auto px-1">
             {shown.length === 0 && (
-              <p className="py-6 text-center text-sm text-muted">{wallets.length ? `No wallet matches “${query}”.` : "No wallets yet. Paste an address above."}</p>
+              <p className="py-6 text-center text-sm text-muted">{wallets.length ? `No wallet matches “${query}”.` : "No wallets yet. Paste an address or connect a wallet."}</p>
             )}
             {groups.map(({ group, wallets: ws }) => {
               const k = group ?? "";
@@ -279,12 +281,10 @@ export default function WatchlistPanel({
             })}
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-xs text-faint">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-[13px] text-muted">
             <span>
-              The list is stored only in this browser; reading positions sends the addresses to the RPC and to the Jupiter / Phoenix APIs.
-              {!customRpc && wallets.length > 2 && (
-                <> Loading {wallets.length} wallets may take a few seconds on the shared free endpoint: add your own RPC for instant refresh.</>
-              )}
+              Stored only in this browser.
+              {!customRpc && wallets.length > SLOW_FROM && <> Slow with {wallets.length} wallets? Add your own RPC.</>}
             </span>
             {rpcControl}
           </div>

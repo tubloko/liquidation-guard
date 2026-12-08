@@ -141,7 +141,7 @@ describe("health-buffer alerts (owner decision 2026-12-08)", () => {
     await run(); // still below: no second message
     expect(sent).toHaveLength(1);
     expect(sent[0]).toContain("Kamino JitoSOL / SOL");
-    expect(sent[0]).toContain("health buffer 3.8% — below your 10.0% alert.");
+    expect(sent[0]).toContain("health buffer 3.8% (alert at 10.0%)");
     cur = [item(0.2, "buffer")];
     await run();
     await run();
@@ -155,7 +155,7 @@ describe("health-buffer alerts (owner decision 2026-12-08)", () => {
     let cur = [item(0.041, "sol")];
     const run = () => runAlerts({ store, send: async (_c, t) => void sent.push(t), read: async () => cur });
     await run();
-    expect(sent[0]).toContain("4.1% SOL move to liquidation — below your 10.0% alert.");
+    expect(sent[0]).toContain("4.1% SOL move to liquidation (alert at 10.0%)");
     cur = [item(0.05, "buffer")];
     await run();
     cur = [item(0.03, "sol")];

@@ -63,14 +63,19 @@ export async function handleUpdate(
   const subs = (await listSubs(deps.store)).filter((s) => s.chatId === chat);
   if (cmd === "/start") {
     const p = parseStartPayload(arg);
-    if (!p) reply = "Open this bot from the Liquidation Guard site (Subscribe in Telegram) to choose a wallet and threshold.";
+    if (!p) reply = "Start from the site: Alerts → Subscribe in Telegram.";
     else if (!subs.some((s) => s.wallet === p.wallet) && subs.length >= MAX_WALLETS_PER_CHAT) reply = `This chat already follows ${MAX_WALLETS_PER_CHAT} wallets. Send /stop first.`;
     else if (!subs.some((s) => s.wallet === p.wallet) && (await deps.store.smembers(SUBS)).length >= MAX_SUBSCRIPTIONS) reply = "The alert service is full right now. Try again later.";
     else {
       const sub: Sub = { chatId: chat, wallet: p.wallet, threshold: p.threshold, createdAt: deps.now ?? Date.now() };
       await deps.store.set(subKey(chat, p.wallet), JSON.stringify(sub));
       await deps.store.sadd(SUBS, `${chat}:${p.wallet}`);
-      reply = `Subscribed: ${short(p.wallet)} — I will message when a Jupiter Perps or Phoenix position, or a Kamino / marginfi / Jupiter Lend borrow position (by the SOL move to its liquidation threshold), is closer than ${(p.threshold * 100).toFixed(1)}% to liquidation. Borrow positions that no SOL price move liquidates (SOL on both sides, no SOL leg, a JLP leg) alert on their health buffer with the same %: how much their weighted collateral can lose before the protocol's threshold. Checked every 5–15 min: an early warning, not a guarantee. /stop to unsubscribe, /status for current distances.`;
+      reply = [
+        `Subscribed: ${short(p.wallet)}, alert below ${(p.threshold * 100).toFixed(1)}%.`,
+        "Perps: distance to the liquidation price. Borrows: the SOL move to liquidation, or the health buffer when SOL does not trigger it.",
+        "Checked every 5–15 min. An early warning, not a guarantee.",
+        "/status · /stop",
+      ].join("\n");
     }
   } else if (cmd === "/stop") {
     for (const s of subs) {
@@ -96,10 +101,10 @@ const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
  * signed from the link). Sent with disable_web_page_preview, so the link shows no card.
  */
 export function belowMessage(e: Pick<AlertEvent, "id" | "label" | "distance" | "metric">, s: Pick<Sub, "wallet" | "threshold">, site?: string): string {
-  const head = `⚠️ ${e.label} (${short(s.wallet)}): ${distanceText(e)} — below your ${(s.threshold * 100).toFixed(1)}% alert.`;
+  const head = `⚠️ ${e.label} (${short(s.wallet)}): ${distanceText(e)} (alert at ${(s.threshold * 100).toFixed(1)}%)`;
   const link = alertLink(site, s.wallet, e.id);
   if (!link) return head;
-  return `${head}\n${e.id.startsWith("jup:") ? "Open the position (you can preview adding collateral there)" : "Open the position"}: ${link}`;
+  return `${head}\n${link}`;
 }
 
 /**

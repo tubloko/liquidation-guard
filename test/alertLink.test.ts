@@ -41,14 +41,14 @@ describe("Telegram below message", () => {
   it("keeps the alert line and adds the link on its own line", () => {
     const t = belowMessage({ id: POS, label: "Jupiter SOL long", distance: 0.042 }, sub, "https://example.org");
     const [head, link] = t.split("\n");
-    expect(head).toBe(`⚠️ Jupiter SOL long (${W.slice(0, 4)}…${W.slice(-4)}): 4.2% to liquidation — below your 10.0% alert.`);
-    expect(link).toBe(`Open the position (you can preview adding collateral there): https://example.org/w/${W}?pos=${encodeURIComponent(POS)}&act=add`);
+    expect(head).toBe(`⚠️ Jupiter SOL long (${W.slice(0, 4)}…${W.slice(-4)}): 4.2% to liquidation (alert at 10.0%)`);
+    expect(link).toBe(`https://example.org/w/${W}?pos=${encodeURIComponent(POS)}&act=add`);
     expect(t.split("\n")).toHaveLength(2);
   });
   it("a Phoenix position links without the add hint; a liquidated one says so; a bad id sends no link", () => {
     const phx = belowMessage({ id: PHX, label: "Phoenix SOL long", distance: null }, sub, "https://example.org");
     expect(phx).toContain("at or past its liquidation price");
-    expect(phx).toContain(`Open the position: https://example.org/w/${W}?pos=${encodeURIComponent(PHX)}`);
+    expect(phx.split("\n")[1]).toBe(`https://example.org/w/${W}?pos=${encodeURIComponent(PHX)}`);
     expect(phx).not.toContain("act=add");
     expect(belowMessage({ id: "jup:x", label: "Jupiter SOL long", distance: 0.05 }, sub)).not.toContain("http");
   });

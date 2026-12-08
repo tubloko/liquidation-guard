@@ -16,7 +16,7 @@ export default function AddressInput({ initial = "", size = "md" }: { initial?: 
         e.preventDefault();
         const v = value.trim();
         if (!isValidAddress(v)) {
-          setError(v ? "That is not a valid Solana address. Check for a missing or extra character." : "Paste a Solana wallet address first.");
+          setError(v ? "Not a valid Solana address." : "Paste an address first.");
           return;
         }
         setError(null);
@@ -51,7 +51,7 @@ export default function AddressInput({ initial = "", size = "md" }: { initial?: 
         </button>
       </div>
       {error && (
-        <p id="addr-error" role="alert" className="text-sm text-danger">
+        <p id="addr-error" role="alert" className="text-[13px] text-danger">
           {error}
         </p>
       )}

@@ -22,16 +22,11 @@ import { fmtPrice, fmtUsd, shortAddr } from "@/lib/format";
 
 export interface ExampleWallet { label: string; venue: string; address: string }
 const SOL_ONLY: MarketSymbol[] = ["SOL"];
-const ROLE_CHIPS: Record<PresetId, string[]> = {
-  perps: ["Positions", "What-if", "Map", "5% / 10%", "Alerts"],
-  borrower: ["Lending levels", "Borrows (planned)", "Alerts", "Add collateral"],
-  all: [`All ${PRESETS.all.order.length} cards`, "Perps", "Lending"],
-};
 const PROOF = [
-  { Icon: Lock, title: "No keys, no account", body: "Looking needs no signature. The one write, adding collateral, is built, guarded, simulated and shown before your wallet opens." },
-  { Icon: Layers, title: "Computed from chain", body: "Positions and the map are decoded from Solana accounts. 189 liquidation prices checked against Jupiter's API: all within $0.005." },
-  { Icon: Clock, title: "Age is always shown", body: "Every card says how old its data is. Map snapshots older than 6 h are not used at all." },
-  { Icon: Code, title: "Open source, MIT", body: "The maths, the transaction guard and this interface are public. Aggregates only: no wallet or position addresses are published." },
+  { Icon: Lock, title: "No keys, no account", body: "Add collateral, the only transaction, is simulated and shown before your wallet opens." },
+  { Icon: Layers, title: "Computed from chain", body: "189 liquidation prices checked against Jupiter's API: all within $0.005." },
+  { Icon: Clock, title: "Age is always shown", body: "Map snapshots older than 6 h are not used." },
+  { Icon: Code, title: "Open source, MIT", body: "Only aggregates are published, never wallet addresses." },
 ];
 
 /** M6: adds .in once when the element enters the viewport (static under reduced motion / without the observer). */
@@ -91,13 +86,12 @@ export default function Landing({ examples, displayClass }: { examples: ExampleW
             Know your liquidation price <em>before the market does.</em>
           </h1>
           <p className="lede rise rise-3">
-            Paste a wallet. Every perps position becomes a card: the exact price that liquidates it, how far away that is, what it costs per hour, and
-            how much real open interest is liquidated before you.
+            Paste a wallet. See each position&apos;s exact liquidation price, the distance to it, and what gets liquidated before you.
           </p>
           <div className="rise rise-3 flex max-w-xl flex-col gap-3">
             <AddressInput size="lg" />
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="text-muted">No wallet handy? Try</span>
+            <div className="flex flex-wrap items-center gap-2 text-[13px]">
+              <span className="text-muted">Try:</span>
               {examples.map((e) => (
                 <TLink key={e.address} href={`/w/${e.address}`} className="btn btn-sm group" title={`${e.venue} · ${e.address}`}>
                   <span className="text-muted">{e.venue}</span>
@@ -108,10 +102,10 @@ export default function Landing({ examples, displayClass }: { examples: ExampleW
               ))}
             </div>
           </div>
-          <ul className="rise rise-4 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted">
-            <li className="flex items-center gap-1.5"><Lock size={14} className="text-safe" /> Nothing to sign to look</li>
-            <li className="flex items-center gap-1.5"><Shield size={14} className="text-safe" /> No keys, no account, no custody</li>
-            <li className="flex items-center gap-1.5"><Code size={14} className="text-safe" /> Open source (MIT)</li>
+          <ul className="rise rise-4 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-muted">
+            <li className="flex items-center gap-1.5"><Lock size={14} className="text-safe" /> Read-only</li>
+            <li className="flex items-center gap-1.5"><Shield size={14} className="text-safe" /> No keys</li>
+            <li className="flex items-center gap-1.5"><Code size={14} className="text-safe" /> Open source</li>
           </ul>
         </div>
         <div ref={stage} className="stage3d rise rise-2 min-w-0" onPointerMove={tilt} onPointerLeave={untilt}>
@@ -119,10 +113,10 @@ export default function Landing({ examples, displayClass }: { examples: ExampleW
             <HeroMap sol={sol} />
             <aside className="wcard float" data-level="watch" aria-label="Example of a cockpit card">
               <div className="wcard-b !gap-1.5 !p-3.5">
-                <span className="eyebrow">Example · closest to liquidation</span>
+                <span className="eyebrow">Example · closest</span>
                 <span className="num lvl-text text-[22px] font-semibold leading-tight">5.8%</span>
                 <DistanceBar distance={0.058} level="watch" />
-                <span className="text-[11.5px] text-muted">
+                <span className="text-[13px] text-muted">
                   SOL long · liquidates at <span className="num">{mark ? fmtPrice(mark * (1 - 0.058)) : "—"}</span>
                 </span>
               </div>
@@ -134,59 +128,46 @@ export default function Landing({ examples, displayClass }: { examples: ExampleW
       <SweepStory map={sol.data ?? null} mark={mark} />
 
       <section className="lsection">
-        <p className="eyebrow rv">Built from cards</p>
         <h2 className="display rv">
           Every feature is a card. <em>Deal your own hand.</em>
         </h2>
-        <p className="lede rv">Pick a role and get a cockpit that already makes sense. The choice stays in this browser.</p>
+        <p className="lede rv">Pick a role. Switch any time.</p>
         <div className="deck" aria-hidden>
           <div className="wcard mini w" data-level="watch" style={{ ["--fx" as string]: "28%", ["--fy" as string]: "60px", ["--fr" as string]: "-7deg" }}>
-            <span className="eyebrow">Closest to liquidation · example</span>
+            <span className="eyebrow">Closest</span>
             <span className="mid num lvl-text">5.8%</span>
             <DistanceBar distance={0.058} level="watch" />
           </div>
           <div className="wcard mini" style={{ ["--fx" as string]: "-90%", ["--fy" as string]: "40px", ["--fr" as string]: "6deg" }}>
-            <span className="eyebrow">Liquidated by a 5% move</span>
+            <span className="eyebrow">5% SOL move</span>
             <span className="mid num">{five ? fmtUsd(five.long.usd, { compact: true }) : "—"}</span>
-            <span className="text-xs text-muted">SOL longs, real snapshot</span>
           </div>
           <div className="wcard mini" style={{ ["--fx" as string]: "100%", ["--fy" as string]: "-70px", ["--fr" as string]: "9deg" }}>
-            <span className="eyebrow">What-if slider</span>
+            <span className="eyebrow">What-if</span>
             <span className="mid">Drag the price</span>
-            <span className="text-xs text-muted">nothing is fetched while you drag</span>
           </div>
           <div className="wcard mini" style={{ ["--fx" as string]: "0%", ["--fy" as string]: "-90px", ["--fr" as string]: "-4deg" }}>
             <span className="eyebrow">Alerts</span>
-            <span className="mid">Closer than <span className="num">10%</span></span>
-            <span className="text-xs text-muted">in this tab · Telegram</span>
+            <span className="mid">Below <span className="num">10%</span></span>
           </div>
           <div className="wcard mini" style={{ ["--fx" as string]: "-100%", ["--fy" as string]: "-110px", ["--fr" as string]: "-10deg" }}>
             <span className="eyebrow">Lending levels</span>
             <span className="mid">Debt by SOL price</span>
-            <span className="text-xs text-muted">Kamino · marginfi · Jupiter Lend</span>
           </div>
           <div className="wcard mini" style={{ ["--fx" as string]: "-28%", ["--fy" as string]: "-200px", ["--fr" as string]: "5deg" }}>
-            <span className="eyebrow">Wallet groups</span>
+            <span className="eyebrow">Wallets</span>
             <span className="mid">Many wallets, one view</span>
-            <span className="text-xs text-muted">stored only in this browser</span>
           </div>
           <div className="wcard mini w" style={{ ["--fx" as string]: "-56%", ["--fy" as string]: "-190px", ["--fr" as string]: "-3deg" }}>
-            <span className="eyebrow">Positions · Jupiter Perps · Phoenix</span>
+            <span className="eyebrow">Positions</span>
             <span className="mid">One table per venue</span>
-            <span className="text-xs text-muted">exact liquidation price, distance, burn per hour</span>
           </div>
         </div>
         <div className="roles">
           {PRESET_IDS.map((p, i) => (
             <button key={p} className="wcard role rv" style={{ ["--d" as string]: i }} onClick={() => pick(p)} data-preset={p}>
-              <span className="eyebrow">Preset</span>
               <span className="role-name">{PRESETS[p].label}</span>
               <span className="text-[13px] text-muted">{PRESETS[p].hint}</span>
-              <span className="flex flex-wrap gap-1.5">
-                {ROLE_CHIPS[p].map((c) => (
-                  <span key={c} className="chip">{c}</span>
-                ))}
-              </span>
               <span className="flex items-center gap-1.5 text-[13px] font-semibold text-accent">
                 Open <ArrowRight size={13} />
               </span>
@@ -196,7 +177,6 @@ export default function Landing({ examples, displayClass }: { examples: ExampleW
       </section>
 
       <section className="lsection !pt-0">
-        <p className="eyebrow rv">Why you can trust a number here</p>
         <h2 className="display rv">
           Read-only. <em>Checkable.</em>
         </h2>

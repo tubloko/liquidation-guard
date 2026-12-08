@@ -37,7 +37,7 @@ export function SwitchPrompt({ wallet, state = "waiting", currentAddress, onCanc
               Switch to <WalletDot color={wallet.color} /> <span className={wallet.label ? "" : "num"}>{walletName(wallet)}</span> in {via}
             </p>
             <p className="mt-1 text-[13px] leading-relaxed text-muted">
-              Open {via} and pick this account. This step continues on its own the moment it changes: nothing to reload or re-enter.
+              Pick this account in {via}. It continues automatically.
             </p>
             {state === "wrong-account" && currentAddress && (
               <p className="mt-1.5 flex items-center gap-1.5 text-[13px] text-watch">

@@ -184,18 +184,18 @@ export default function SweepStory({ map, mark }: { map: MarketMap | null; mark:
     {
       eyebrow: "01 · The book",
       title: <>Every bar is <em>real money.</em></>,
-      body: <><span className="num">{facts ? facts.positions.toLocaleString("en-US") : "Every"}</span> open Jupiter Perps positions on SOL, stacked at the exact price that liquidates each one. Decoded from chain accounts, not modelled.</>,
+      body: <><span className="num">{facts ? facts.positions.toLocaleString("en-US") : "Every"}</span> open SOL positions on Jupiter Perps, each at its liquidation price.</>,
     },
-    { eyebrow: "02 · The move", title: <>Now the price <em>starts to fall.</em></>, body: <>Your scroll is the price. Every bar the line crosses is a long that no longer exists: its collateral is gone and its size was sold into the drop.</> },
+    { eyebrow: "02 · The move", title: <>Now the price <em>starts to fall.</em></>, body: <>Your scroll is the price. Every bar the line crosses is a liquidated long.</> },
     {
       eyebrow: "03 · The cascade",
       title: <>Liquidations <em>feed liquidations.</em></>,
-      body: <>A 10% drop force-sells <span className="num text-ink" data-testid="story-ten">{facts ? fmtUsd(facts.tenPercent.usd, { compact: true }) : "—"}</span> of longs ({facts ? facts.tenPercent.n.toLocaleString("en-US") : "—"} positions). That selling is what pushes the price toward the next cluster.</>,
+      body: <>A 10% drop force-sells <span className="num text-ink" data-testid="story-ten">{facts ? fmtUsd(facts.tenPercent.usd, { compact: true }) : "—"}</span> of longs ({facts ? facts.tenPercent.n.toLocaleString("en-US") : "—"} positions) and pushes the price toward the next cluster.</>,
     },
     {
       eyebrow: "04 · You",
       title: <>Where are you <em>in this queue?</em></>,
-      body: <>The marker is an example: a long that is liquidated 15% below the mark, at <span className="num">{facts ? fmtPrice(facts.exampleLiq) : "—"}</span>. <span className="num text-ink" data-testid="story-before">{facts ? fmtUsd(facts.beforeExample.usd, { compact: true }) : "—"}</span> in {facts ? facts.beforeExample.n.toLocaleString("en-US") : "—"} positions goes before it. Paste a wallet to see yours.</>,
+      body: <>Example: a long liquidated at <span className="num">−15%</span><span className="sr-only"> ({facts ? fmtPrice(facts.exampleLiq) : "—"})</span>. <span className="num text-ink" data-testid="story-before">{facts ? fmtUsd(facts.beforeExample.usd, { compact: true }) : "—"}</span> in {facts ? facts.beforeExample.n.toLocaleString("en-US") : "—"} positions goes first.</>,
     },
   ];
 
@@ -265,9 +265,9 @@ export default function SweepStory({ map, mark }: { map: MarketMap | null; mark:
               }
             />
           </div>
-          <p className="text-[11.5px] text-muted">
-            {map ? <>Real snapshot: Jupiter Perps SOL, {age} old. Buckets of {fmtPrice(map.step)}; no wallet or position addresses are published.</> : "Loading the latest snapshot…"}{" "}
-            <TLink href="/map/SOL" className="text-accent">Open the full map</TLink>
+          <p className="text-[13px] text-muted">
+            {map ? <>Jupiter Perps SOL · {age} old ·</> : "Loading the snapshot…"}{" "}
+            <TLink href="/map/SOL" className="text-accent">Full map</TLink>
           </p>
         </div>
       </div>
