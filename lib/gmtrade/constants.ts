@@ -29,7 +29,8 @@ export const POSITION_SIZE_SLICE = { offset: 216, length: 16 } as const;
 export const USD_UNIT = 10n ** 20n;
 export const FUNDING_ADJ = 10n ** 10n;
 
-/** GMTrade's public keeper API (GraphQL, CORS *): token prices by mint. Only token mints are ever sent to it. */
+/** GMTrade's public keeper API (GraphQL, CORS *): token prices. The cockpit asks for every Store token, so no wallet
+ *  and not even the set of a wallet's markets is sent to it. */
 export const KEEPER_API = "https://keeper-prod-api.gmtrade.xyz/graphql";
 
 /** Max age of a keeper price used for a risk state. The API reports heartbeatDuration = 120 s for its tokens; a price

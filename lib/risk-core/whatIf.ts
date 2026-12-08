@@ -18,10 +18,10 @@ import { aheadInQueue, sumInRange, type SideSum } from "../data/queries";
 export type WhatIfModel =
   | { kind: "jupiter"; collateralUsd: number; maxLossUsd: number; feesUsd: number }
   | { kind: "phoenix"; inputs: PositionMarginInputs }
-  /** GMTrade (lib/gmtrade/math.ts): equity = collateral (scaled with the price when it is the index token, `linkedRef`
-   *  = the price it was valued at) + tokens x P - size (long; sign flipped for shorts) - fees; liquidated at
-   *  equity = threshold. Fees are held at their current value while dragging. */
-  | { kind: "gmtrade"; tokens: number; sizeUsd: number; collateralUsd: number; linkedRef: number | null; feesUsd: number; thresholdUsd: number };
+  /** GMTrade (lib/gmtrade/math.ts Valuation.model): margin buffer(P) = scaledUsd x P / ref + fixedUsd + s x (tokens x P
+   *  - size), s = +1 long / -1 short, P = the liquidation-side price (the position's `mark` here is that price, so the
+   *  buffer is 0 exactly at `liq`); scaledUsd = index-token collateral net of the funding owed in it. Fees held. */
+  | { kind: "gmtrade"; tokens: number; sizeUsd: number; scaledUsd: number; fixedUsd: number; ref: number; feesUsd: number };
 
 export interface WhatIfPosition {
   id: string;
@@ -86,9 +86,8 @@ export function evaluate(p: WhatIfPosition, move: number): WhatIfResult {
   } else if (p.model.kind === "gmtrade") {
     const g = p.model;
     const before = p.side === "long" ? g.tokens * price - g.sizeUsd : g.sizeUsd - g.tokens * price;
-    const coll = g.linkedRef ? (g.collateralUsd * price) / g.linkedRef : g.collateralUsd;
     pnl = before - g.feesUsd;
-    buffer = coll + before - g.feesUsd - g.thresholdUsd;
+    buffer = (g.ref > 0 ? (g.scaledUsd * price) / g.ref : 0) + g.fixedUsd + before;
   } else {
     pnl = p.model.inputs.q * (price - p.model.inputs.entry);
     buffer = marginBuffer(p.model.inputs, price);

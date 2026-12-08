@@ -11,7 +11,7 @@
 import { PublicKey } from "@solana/web3.js";
 import { DISC, GMTRADE_PROGRAM, GMTRADE_STORE, MAX_PRICE_AGE_S, POSITION_DISC_B58, POSITION_OWNER_AT, POSITION_SIZE, POSITION_SIZE_SLICE } from "./constants";
 import { decodeMarket, decodePosition, type GmMarket, type GmPosition, type Side } from "./layout";
-import { borrowRatePerSecond, holdingPerHour, valuate, type Prices, type Valuation } from "./math";
+import { borrowRatePerSecond, fundingRate, holdingPerHour, valuate, type Prices, type Valuation } from "./math";
 import { distance } from "../risk-core/unify";
 import { riskState, type BurnMethod, type RiskState } from "../risk-core/types";
 
@@ -150,8 +150,9 @@ export function positionRow(pos: GmPosition, m: GmMarket, px: Prices, nowSec: nu
   }
   const model = borrowRatePerSecond(m, pos.side, px);
   const rate = measured ?? model;
-  const v = valuate(pos, m, idx, col, nowSec, rate);
-  const hold = holdingPerHour(pos, m, rate);
+  const fr = fundingRate(m, nowSec);
+  const v = valuate(pos, m, idx, col, nowSec, rate, fr);
+  const hold = holdingPerHour(pos, m, rate, fr);
   const age = Math.max(0, nowSec - Math.min(idx.ts, col.ts));
   const d = distance(pos.side, v.mark, v.liqPrice);
   // Liquidatable at the keeper's current prices = Liquidated, even when the mid-price distance is a hair above 0.

@@ -7,7 +7,7 @@ import { b64ToBytes } from "../lib/jupiter/bytes";
 import { GMTRADE_PROGRAM, GMTRADE_STORE, POSITION_DISC_B58, POSITION_SIZE, POSITION_SIZE_SLICE, USD_UNIT } from "../lib/gmtrade/constants";
 import { decodeMarket, decodePosition, type GmPosition } from "../lib/gmtrade/layout";
 import { isLiquidatable, minCollateralUsd, pendingFees, poolValue, pricePnl, valuate, type Prices, type TokenPrice } from "../lib/gmtrade/math";
-import { parsePrices, pricesQuery } from "../lib/gmtrade/prices";
+import { fetchPrices, parsePrices, pricesQuery } from "../lib/gmtrade/prices";
 import { discover, discoveryFilters, marketPda, newReadCache, positionRow, readWallets, type GmtradeIo } from "../lib/gmtrade/wallet";
 import { GmtradeLoader } from "../lib/gmtrade/loader";
 import { syntheticKey } from "./synthetic";
@@ -158,6 +158,22 @@ describe("GMTrade prices (keeper API)", () => {
     expect(q).toContain("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
     expect(q).not.toMatch(/user|owner|position/);
   });
+  it("asks for every Store token (no mint list), then by mint only for what is missing, 100 per request", async () => {
+    const bodies: string[] = [];
+    const usdc = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+    const fake = (async (_u: string, init: { body: string }) => {
+      bodies.push(JSON.parse(init.body).query);
+      const tok = (k: string) => ({ pubkey: k, price: { ts: 1, min: "100", max: "101", isOpen: true }, meta: { name: "T", decimals: 6 } });
+      return { ok: true, json: async () => ({ data: { tokens: bodies.length === 1 ? [tok(usdc)] : [] } }) };
+    }) as unknown as typeof fetch;
+    const extra = Array.from({ length: 150 }, (_, i) => syntheticKey(`gmtrade/mint-${i}`));
+    const p = await fetchPrices([usdc, ...extra], { fetchImpl: fake });
+    expect(Object.keys(p)).toEqual([usdc]);
+    expect(bodies[0]).not.toContain("pubkeys");
+    expect(bodies.length).toBe(3); // 150 missing mints: 100 + 50
+    expect(bodies[1]).toContain(extra[0]);
+    expect(bodies[1]).not.toContain(usdc);
+  });
   it("drops malformed prices", () => {
     const ok = { pubkey: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", price: { ts: 1, min: "100", max: "101", isOpen: true }, meta: { name: "USDC", decimals: 6 } };
     const p = parsePrices({ data: { tokens: [ok, { ...ok, pubkey: "So11111111111111111111111111111111111111112", price: { ...ok.price, min: "-1" } }, { ...ok, pubkey: "bad", price: null }] } });
@@ -211,7 +227,7 @@ describe("GMTrade wallet read", () => {
     await readWallets(entries, io, cache);
     expect(calls.gma.length).toBe(3);
     expect(calls.gma[2].sort()).toEqual([...fx.positions.map((p) => p.pubkey), fx.market.pubkey].sort());
-    for (const m of calls.prices.flat()) expect(fx.positions.some((p) => p.owner === m || p.pubkey === m)).toBe(false);
+    for (const m of calls.prices.flat()) expect(fx.positions.some((p) => p.owner === m || p.pubkey === m)).toBe(false); // io.prices: mints only
     for (const p of Object.values(r1.wallets).flatMap((w) => w.positions)) expect(p.state).not.toBe("safe");
   });
   it("a wallet whose listing fails is an error, never an empty list; a rate limit is still loading", async () => {
@@ -295,7 +311,7 @@ describe("GMTrade in the cockpit", () => {
   it("what-if: margin buffer is 0 at the liquidation price and the position is never Safe", () => {
     const [p] = gmtradeWhatIf(W, { positions: [long], listedAt: 1 });
     const at = evaluate(p, p.liq! / p.mark - 1);
-    expect(Math.abs(at.bufferUsd)).toBeLessThan(p.sizeUsd * 1e-3); // mid vs min/max price: within the spread
+    expect(Math.abs(at.bufferUsd)).toBeLessThan(p.sizeUsd * 1e-9); // the what-if runs on the liquidation-side price
     const fp = gmtradeWhatIf(W, { positions: [far], listedAt: 1 })[0];
     expect(evaluate(fp, 0).state).toBe("unknown");
     expect(evaluate(p, (p.side === "long" ? -1 : 1) * 0.5).state).toBe("liquidated");
@@ -324,5 +340,37 @@ describe("GMTrade in the cockpit", () => {
     const s = await statusText(W, { ...base, gmtrade: async () => { throw new Error("HTTP 502"); } });
     expect(s).toMatch(/could not read GMTrade: HTTP 502/);
     expect(s).not.toMatch(/no open/);
+  });
+});
+
+describe("GMTrade: collateral in the index token (funding owed in that token moves with the price)", () => {
+  const nowSec = fx.nowSec;
+  const idx = prices[market.indexToken];
+  // A short on the fixture market with SOL-priced collateral ("WSOL", 9 decimals) and a large unpaid funding fee.
+  const wsol: TokenPrice = { ...idx, name: "WSOL", decimals: 9 };
+  const short = positions[1];
+  const sol = (usd: number) => BigInt(Math.round((usd / (Number(idx.min) / 1e11)) * 1e9)); // whole SOL -> raw, idx price per raw x1e20
+  it("solves the rule with collateral and funding both scaled with the price; the rule flips exactly there", () => {
+    const sizeUsd = 10_000;
+    const pos = { ...short, sizeInUsd: 10_000n * USD_UNIT, sizeInTokens: sol(10_000), collateralAmount: sol(2_000) }; // 5x, entry = price
+    const m2 = { ...market, pools: { ...market.pools, fundingAmountPerSize: { ...market.pools.fundingAmountPerSize, short: { pure: true, long: 2n * (short.fundingFeeAmountPerSize + (sol(sizeUsd * 0.05) * 10n ** 10n) / BigInt(Math.round(sizeUsd))), short: 0n } } } };
+    const v = valuate(pos, m2, idx, wsol, nowSec, null);
+    expect(v.linked).toBe(true);
+    expect(v.fees.funding).toBeGreaterThan(sizeUsd * 0.04); // 500 USD owed in SOL
+    expect(v.liqPrice).not.toBeNull();
+    const fees = pendingFees(pos, m2, wsol, nowSec, null);
+    const at = (x: number) => {
+      const raw = BigInt(Math.round((x * 1e20) / 10 ** idx.decimals));
+      return { i: { ...idx, min: raw, max: raw }, c: { ...wsol, min: (wsol.min * raw) / idx.max } };
+    };
+    for (const [x, liq] of [[v.liqPrice! * 1.0001, true], [v.liqPrice! * 0.9999, false]] as const) {
+      const p = at(x);
+      // remaining with the funding valued in tokens at the moved collateral price
+      const f2 = { ...fees, funding: fees.fundingTokens * p.c.min, total: fees.borrow + fees.close + fees.fundingTokens * p.c.min };
+      expect(isLiquidatable(pos, m2, p.i, p.c, f2), String(x)).toBe(liq);
+    }
+    // Holding the funding at its USD value instead would put the liquidation price far later (the bug this fixes).
+    const usdHeld = (sizeUsd - v.thresholdUsd - v.fees.borrow - v.fees.close - v.fees.funding) / (v.tokens - v.collateralUsd / v.ref);
+    expect(usdHeld === Infinity || usdHeld < 0 || usdHeld > v.liqPrice!).toBe(true);
   });
 });

@@ -261,6 +261,8 @@ describe("/api/rpc: per-wallet lending discovery scans (exact shapes only)", () 
     expect(status(gpa(GMTRADE_PROGRAM, [size, disc, { memcmp: { offset: 88, bytes: W } }], GMT_SLICE))).toBe(403); // by market, not owner
     expect(status(gpa(GMTRADE_PROGRAM, gmtFilters(W), null))).toBe(403); // full accounts
     expect(status(gpa(GMTRADE_PROGRAM, gmtFilters(W), { offset: 0, length: 680 }))).toBe(403);
+    expect(status(gpa(GMTRADE_PROGRAM, gmtFilters(W), { offset: 56, length: 32 }))).toBe(403); // slice pinned to size_in_usd
+    expect(status(gpa(GMTRADE_PROGRAM, gmtFilters(W), { offset: 216, length: 0 }))).toBe(403);
     expect(GMT_DISC).toBe((disc as { memcmp: { bytes: string } }).memcmp.bytes);
   });
 

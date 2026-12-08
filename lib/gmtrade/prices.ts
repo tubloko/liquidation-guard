@@ -9,9 +9,10 @@ import type { Prices } from "./math";
 const B58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const INT = /^\d{1,40}$/;
 
-export const pricesQuery = (mints: string[]) =>
-  `{ tokens(store: "${GMTRADE_STORE}", pubkeys: ${JSON.stringify(mints)}) { pubkey price { ts min max isOpen } meta { name decimals } } }`;
-
+/** With `mints` the listed tokens; without, EVERY token of the Store (76 on 2026-12-08, ~14 KB), which is what the
+ *  cockpit asks for so the request does not reveal which markets a watched wallet trades. */
+export const pricesQuery = (mints?: string[]) =>
+  `{ tokens(store: "${GMTRADE_STORE}"${mints ? `, pubkeys: ${JSON.stringify(mints)}` : ""}) { pubkey price { ts min max isOpen } meta { name decimals } } }`;
 interface Row { pubkey?: unknown; price?: { ts?: unknown; min?: unknown; max?: unknown; isOpen?: unknown } | null; meta?: { name?: unknown; decimals?: unknown } | null }
 
 /** Parses the API answer; tokens without a well-formed price are left out (their rows become Unknown). */
@@ -31,17 +32,26 @@ export function parsePrices(json: unknown): Prices {
   return out;
 }
 
-/** One POST for all mints (deduplicated, at most 100). */
-export async function fetchPrices(mints: string[], o: { signal?: AbortSignal; fetchImpl?: typeof fetch } = {}): Promise<Prices> {
-  const list = [...new Set(mints)].filter((m) => B58.test(m)).slice(0, 100);
-  if (!list.length) return {};
+async function post(query: string, o: { signal?: AbortSignal; fetchImpl?: typeof fetch }): Promise<Prices> {
   const r = await (o.fetchImpl ?? fetch)(KEEPER_API, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ query: pricesQuery(list) }),
+    body: JSON.stringify({ query }),
     signal: o.signal,
     cache: "no-store",
   });
   if (!r.ok) throw new Error(`GMTrade prices: HTTP ${r.status}`);
   return parsePrices(await r.json());
+}
+
+/**
+ * Prices of every Store token in one request (no mint list sent). Mints in `need` that the answer lacks (a token
+ * listed after the Store's list was served, say) are asked for by mint, 100 per request; never silently dropped:
+ * a mint still without a price makes its rows Unknown.
+ */
+export async function fetchPrices(need: string[], o: { signal?: AbortSignal; fetchImpl?: typeof fetch } = {}): Promise<Prices> {
+  const out = await post(pricesQuery(), o);
+  const missing = [...new Set(need)].filter((m) => B58.test(m) && !out[m]);
+  for (let i = 0; i < missing.length; i += 100) Object.assign(out, await post(pricesQuery(missing.slice(i, i + 100)), o));
+  return out;
 }

@@ -56,6 +56,15 @@ export interface GmMarket {
     borrowingFeeAboveOptimal: Record<Side, bigint>;
     reserveFactor: bigint;
     openInterestReserveFactor: bigint;
+    fundingFeeExponent: bigint;
+    fundingFeeMaxFactorPerSecond: bigint;
+    fundingFeeMinFactorPerSecond: bigint;
+    fundingFeeIncreaseFactorPerSecond: bigint;
+    fundingFeeDecreaseFactorPerSecond: bigint;
+    fundingFeeThresholdForStableFunding: bigint;
+    fundingFeeThresholdForDecreaseFunding: bigint;
+    marketClosedBorrowingFeeBase: bigint;
+    marketClosedBorrowingFeeAboveOptimal: bigint;
   };
   pools: {
     primary: Pool;
@@ -93,7 +102,10 @@ export const MKT = {
   borrowingFeeFactorLong: 664, borrowingFeeFactorShort: 680, borrowingFeeExponentLong: 696, borrowingFeeExponentShort: 712,
   borrowingFeeOptimalUsageLong: 728, borrowingFeeOptimalUsageShort: 744, borrowingFeeBaseLong: 760, borrowingFeeBaseShort: 776,
   borrowingFeeAboveOptimalLong: 792, borrowingFeeAboveOptimalShort: 808,
+  fundingFeeExponent: 824, fundingFeeMaxFactorPerSecond: 856, fundingFeeMinFactorPerSecond: 872, fundingFeeIncreaseFactorPerSecond: 888,
+  fundingFeeDecreaseFactorPerSecond: 904, fundingFeeThresholdForStableFunding: 920, fundingFeeThresholdForDecreaseFunding: 936,
   reserveFactor: 952, openInterestReserveFactor: 968,
+  marketClosedBorrowingFeeBase: 1288, marketClosedBorrowingFeeAboveOptimal: 1304,
   minCollateralFactorForLiquidation: 1256, marketClosedMinCollateralFactorForLiquidation: 1272,
   clockBorrowing: 4032, clockFunding: 4040, fundingFactorPerSecond: 4136,
 } as const;
@@ -154,6 +166,15 @@ export function decodeMarket(pubkey: string, b: Uint8Array): GmMarket {
       borrowingFeeAboveOptimal: both(MKT.borrowingFeeAboveOptimalLong, MKT.borrowingFeeAboveOptimalShort),
       reserveFactor: r.u128n(MKT.reserveFactor),
       openInterestReserveFactor: r.u128n(MKT.openInterestReserveFactor),
+      fundingFeeExponent: r.u128n(MKT.fundingFeeExponent),
+      fundingFeeMaxFactorPerSecond: r.u128n(MKT.fundingFeeMaxFactorPerSecond),
+      fundingFeeMinFactorPerSecond: r.u128n(MKT.fundingFeeMinFactorPerSecond),
+      fundingFeeIncreaseFactorPerSecond: r.u128n(MKT.fundingFeeIncreaseFactorPerSecond),
+      fundingFeeDecreaseFactorPerSecond: r.u128n(MKT.fundingFeeDecreaseFactorPerSecond),
+      fundingFeeThresholdForStableFunding: r.u128n(MKT.fundingFeeThresholdForStableFunding),
+      fundingFeeThresholdForDecreaseFunding: r.u128n(MKT.fundingFeeThresholdForDecreaseFunding),
+      marketClosedBorrowingFeeBase: r.u128n(MKT.marketClosedBorrowingFeeBase),
+      marketClosedBorrowingFeeAboveOptimal: r.u128n(MKT.marketClosedBorrowingFeeAboveOptimal),
     },
     pools: {
       primary: pool(r, POOL_AT.primary),

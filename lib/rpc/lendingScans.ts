@@ -6,7 +6,7 @@
 import { KLEND_PROGRAM, KAMINO_MAIN_MARKET, OBLIGATION_SIZE, RESERVE_SIZE } from "../lending/kamino";
 import { ACCOUNT_SIZE, MARGINFI_GROUP, MARGINFI_PROGRAM } from "../lending/marginfi";
 import { DISC, JLEND_VAULTS_PROGRAM } from "../lending/jlend";
-import { GMTRADE_PROGRAM, POSITION_DISC_B58, POSITION_OWNER_AT, POSITION_SIZE } from "../gmtrade/constants";
+import { GMTRADE_PROGRAM, POSITION_DISC_B58, POSITION_OWNER_AT, POSITION_SIZE, POSITION_SIZE_SLICE } from "../gmtrade/constants";
 
 export const HAS_LENDING_SCAN = new Set(["getProgramAccounts", "getTokenAccountsByOwner"]);
 export const TOKEN_PROGRAM_ID = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
@@ -27,6 +27,8 @@ const SHAPES: Record<string, Want[][]> = {
   // a wallet's GMTrade Position accounts
   [GMTRADE_PROGRAM]: [[{ dataSize: POSITION_SIZE }, { memcmp: { offset: 0, bytes: POSITION_DISC_B58 } }, { memcmp: { offset: POSITION_OWNER_AT, bytes: ANY } }]],
 };
+/** Programs whose scan must use exactly this data slice (GMTrade: Position.size_in_usd only). */
+const SLICE_PIN: Record<string, { offset: number; length: number }> = { [GMTRADE_PROGRAM]: POSITION_SIZE_SLICE };
 const GPA_KEYS = new Set(["encoding", "commitment", "filters", "dataSlice"]);
 const TOK_KEYS = new Set(["encoding", "commitment", "dataSlice"]);
 const COMMITMENTS = new Set(["processed", "confirmed", "finalized"]);
@@ -73,7 +75,11 @@ export function checkLendingScan(method: string, params: unknown): string | null
     const filters = (params[1] as { filters?: unknown }).filters;
     if (!Array.isArray(filters)) return "filters are required";
     const ok = shapes.some((want) => want.length === filters.length && want.every((w, i) => filterMatches(filters[i], w)));
-    return ok ? null : "filters not allowed";
+    if (!ok) return "filters not allowed";
+    const pin = SLICE_PIN[params[0]];
+    const sl = (params[1] as { dataSlice?: { offset?: unknown; length?: unknown } }).dataSlice;
+    if (pin && (sl?.offset !== pin.offset || sl?.length !== pin.length)) return `dataSlice must be ${pin.offset}+${pin.length}`;
+    return null;
   }
   if (method === "getTokenAccountsByOwner") {
     if (params.length !== 3 || typeof params[0] !== "string" || !ADDR.test(params[0])) return "expected [owner, { programId }, config]";

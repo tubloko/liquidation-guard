@@ -53,7 +53,7 @@ export function gmtradeWhatIf(owner: string, w: GmtradeWallet | undefined): What
   const out: WhatIfPosition[] = [];
   for (const p of w?.positions ?? []) {
     const v = p.valuation;
-    if (!v || p.mark === null || !(p.mark > 0)) continue;
+    if (!v || !(v.ref > 0)) continue;
     out.push({
       id: scopedId(owner, p.id),
       venue: "gmtrade",
@@ -62,19 +62,12 @@ export function gmtradeWhatIf(owner: string, w: GmtradeWallet | undefined): What
       side: p.side,
       sizeUsd: v.sizeUsd,
       entry: v.entry,
-      mark: p.mark,
+      // The liquidation-side price (long: min, short: max), the price the rule and `liq` are on.
+      mark: v.ref,
       liq: p.liquidationPrice,
       liqUnknown: p.liquidationPrice === null,
       neverSafe: true,
-      model: {
-        kind: "gmtrade",
-        tokens: v.tokens,
-        sizeUsd: v.sizeUsd,
-        collateralUsd: v.collateralUsd,
-        linkedRef: v.linked ? p.mark : null,
-        feesUsd: v.fees.total,
-        thresholdUsd: v.thresholdUsd,
-      },
+      model: { kind: "gmtrade", tokens: v.tokens, sizeUsd: v.sizeUsd, scaledUsd: v.model.scaledUsd, fixedUsd: v.model.fixedUsd, ref: v.ref, feesUsd: v.fees.total },
     });
   }
   return out;
