@@ -6,6 +6,7 @@
 // never logged or returned.
 import { checkStructure } from "../tx/structural";
 import { parseTransaction } from "../tx/wire";
+import { HAS_LENDING_SCAN, checkLendingScan } from "./lendingScans";
 
 export const PUBLIC_RPC = "https://api.mainnet-beta.solana.com";
 
@@ -19,6 +20,8 @@ export const ALLOWED_METHODS = new Set([
   "getSignatureStatuses",
   "getSlot",
   "getBlockHeight", // expiry check of a signed request (finalized height vs lastValidBlockHeight)
+  "getProgramAccounts", //     per-wallet lending discovery only: the exact filter shapes in ./lendingScans.ts
+  "getTokenAccountsByOwner", // per-wallet lending discovery only: SPL Token, a 72-byte slice (./lendingScans.ts)
   "simulateTransaction", // add-collateral tx only, sigVerify false (see checkTxParams)
   "sendTransaction", //     add-collateral tx only, signed (see checkTxParams)
 ]);
@@ -130,6 +133,10 @@ export function validate(raw: string): { ok: true; req: { id: unknown; method: s
     return { ok: false, res: rpcError(400, req.id, -32602, `getMultipleAccounts takes 1..${MAX_KEYS} keys`) };
   const readErr = checkReadParams(req.method, req.params);
   if (readErr) return { ok: false, res: rpcError(400, req.id, -32602, `${req.method}: ${readErr}`) };
+  if (HAS_LENDING_SCAN.has(req.method)) {
+    const err = checkLendingScan(req.method, req.params);
+    if (err) return { ok: false, res: rpcError(403, req.id, -32602, `${req.method} refused: ${err}`) };
+  }
   if (req.method === "simulateTransaction" || req.method === "sendTransaction") {
     const err = checkTxParams(req.method, req.params);
     if (err) return { ok: false, res: rpcError(403, req.id, -32602, `${req.method} refused: ${err}`) };

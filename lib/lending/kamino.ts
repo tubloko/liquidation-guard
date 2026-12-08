@@ -9,6 +9,7 @@
 import { Le } from "./bytes";
 import { emptyExposure, type Exposure } from "./exposure";
 import { isPartlySol, isSolGroup } from "./groups";
+import { parseScopeEntry } from "./marginfi";
 
 export const KLEND_PROGRAM = "KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD";
 export const KAMINO_MAIN_MARKET = "7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF";
@@ -158,4 +159,40 @@ export function kaminoHealth(e: Exposure): { ltv: number; liquidationLtv: number
     liquidationLtv: e.collateralUsd > 0 ? unhealthy / e.collateralUsd : 0,
     hf: debt > 0 ? unhealthy / debt : Infinity,
   };
+}
+
+// ---- Scope prices (what refresh_reserve writes before any liquidation) ----------------------------------------------
+// Reserve.config.token_info.scope_configuration: price_feed (a Scope OraclePrices account) @5112 and price_chain
+// [u16; 4] @5144 (u16::MAX ends the chain); the price is the product of the chain's entries. Offsets checked on
+// mainnet bytes 2026-12-08: for every main-market reserve whose cached price was refreshed in the same second as its
+// Scope entries, the chain product equals Reserve.liquidity.market_price_sf exactly (docs/lending-positions.md).
+// The per-wallet view prices with it, so a reserve nobody refreshed for minutes is not read at a minutes-old price;
+// the market-wide levels keep the cached price (one snapshot every ~3 h).
+export const SCOPE_FEED_AT = 5112;
+export const SCOPE_CHAIN_AT = 5144;
+
+export function parseScopeConfig(bytes: Uint8Array): { feed: string | null; chain: number[] } {
+  const r = new Le(bytes);
+  if (r.length < RESERVE_SIZE) throw new Error("klend reserve: short account");
+  const chain: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    const c = r.u16(SCOPE_CHAIN_AT + 2 * i);
+    if (c === 0xffff) break;
+    chain.push(c);
+  }
+  return { feed: r.pubkeyOrNull(SCOPE_FEED_AT), chain };
+}
+
+/** Product of the chain's Scope entries and the oldest entry's time; null when the chain is empty or an entry is missing. */
+export function scopeChainPrice(feed: Uint8Array, chain: number[]): { price: number; ts: number } | null {
+  if (!chain.length) return null;
+  let price = 1;
+  let ts = Infinity;
+  for (const i of chain) {
+    const e = parseScopeEntry(feed, i);
+    if (!e || !(e.price > 0)) return null;
+    price *= e.price;
+    ts = Math.min(ts, e.ts);
+  }
+  return { price, ts };
 }

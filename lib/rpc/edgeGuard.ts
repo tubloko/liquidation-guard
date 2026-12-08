@@ -8,7 +8,8 @@
 // and the method/params allow-list bound.
 //
 // Rate limit (per IP, per Edge instance; instances do not share state, so the global ceiling is a multiple):
-// token bucket, BURST tokens, refilled at REFILL_PER_S. A read costs 1, simulateTransaction / sendTransaction cost 5.
+// token bucket, BURST tokens, refilled at REFILL_PER_S. A read costs 1, a lending discovery scan (getProgramAccounts /
+// getTokenAccountsByOwner, exact shapes only) 3, simulateTransaction / sendTransaction 5.
 // Default 60 burst + 2/s ≈ 120 reads/min steady per IP: the cockpit needs ~1 read per 7 wallets every 20 s plus the
 // add-collateral flow, so a normal user stays far below it.
 import { MAX_BODY_BYTES } from "./proxy";
@@ -20,6 +21,8 @@ const LOCAL_RE = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/;
 export const BURST = 60;
 export const REFILL_PER_S = 2;
 export const TX_COST = 5;
+/** Per-wallet lending discovery scans (lib/rpc/lendingScans.ts): heavier for the upstream than an account read. */
+export const SCAN_COST = 3;
 
 export function allowedOrigins(env: Record<string, string | undefined>): Set<string> {
   const out = new Set<string>([PRODUCTION_ORIGIN]);
@@ -116,7 +119,8 @@ export async function readCapped(req: Request, max = MAX_BODY_BYTES): Promise<st
 export type GateResult = { ok: true; raw: string } | { ok: false; status: number; message: string; headers?: Record<string, string> };
 
 /** Cost of a request for the limiter, from a cheap look at the raw body (before full validation). */
-export const costOf = (raw: string) => (/"method"\s*:\s*"(simulateTransaction|sendTransaction)"/.test(raw) ? TX_COST : 1);
+export const costOf = (raw: string) =>
+  /"method"\s*:\s*"(simulateTransaction|sendTransaction)"/.test(raw) ? TX_COST : /"method"\s*:\s*"(getProgramAccounts|getTokenAccountsByOwner)"/.test(raw) ? SCAN_COST : 1;
 
 export async function gate(req: Request, env: Record<string, string | undefined>, limiter: TokenBucket, nowMs = Date.now()): Promise<GateResult> {
   const origin = requestOrigin(req.headers);

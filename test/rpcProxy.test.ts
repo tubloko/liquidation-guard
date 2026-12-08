@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { forward, PUBLIC_RPC, upstreamChain, validate } from "../lib/rpc/proxy";
+import { checkLendingScan, TOKEN_PROGRAM_ID } from "../lib/rpc/lendingScans";
+import * as K from "../lib/lending/kamino";
+import * as M from "../lib/lending/marginfi";
+import * as J from "../lib/lending/jlend";
 
 const body = (method: string, params: unknown[] = []) => JSON.stringify({ jsonrpc: "2.0", id: 7, method, params });
 const SECRET = "https://example-rpc.invalid/?api-key=SECRET123";
@@ -119,7 +123,7 @@ describe("/api/rpc transaction methods (add-collateral only)", async () => {
 });
 
 // ---- H4: origin, rate limit, size cap, no upstream leaks ----------------------------------------------------------
-import { allowedOrigins, clientIp, costOf, gate, isAllowedOrigin, readCapped, requestOrigin, TokenBucket, BURST, REFILL_PER_S, TX_COST } from "../lib/rpc/edgeGuard";
+import { allowedOrigins, clientIp, costOf, gate, isAllowedOrigin, readCapped, requestOrigin, TokenBucket, BURST, REFILL_PER_S, SCAN_COST, TX_COST } from "../lib/rpc/edgeGuard";
 import { checkReadParams, redactUpstream } from "../lib/rpc/proxy";
 
 const req = (headers: Record<string, string>, b = body("getSlot")) => new Request("https://x.invalid/api/rpc", { method: "POST", headers, body: b });
@@ -209,5 +213,46 @@ describe("/api/rpc: account reads and upstream secrecy", () => {
     expect(r.body).not.toContain("SECRET123");
     expect(r.body).not.toContain("example-rpc.invalid");
     expect(redactUpstream("plain", "https://api.mainnet-beta.solana.com")).toBe("plain");
+  });
+});
+
+describe("/api/rpc: per-wallet lending discovery scans (exact shapes only)", () => {
+  const W = "11111111111111111111111111111112"; // an address-shaped placeholder (the system-program-like key + 1)
+  const gpa = (program: string, filters: unknown[], slice: unknown = { offset: 0, length: 0 }, extra: Record<string, unknown> = {}) =>
+    validate(body("getProgramAccounts", [program, { encoding: "base64", commitment: "confirmed", filters, ...(slice === null ? {} : { dataSlice: slice }), ...extra }]));
+  const ok = (r: ReturnType<typeof validate>) => r.ok;
+  const status = (r: ReturnType<typeof validate>) => (r.ok ? 200 : r.res.status);
+
+  it("forwards the four discovery shapes lib/lending/wallet.ts sends", () => {
+    expect(ok(gpa(K.KLEND_PROGRAM, [{ dataSize: K.OBLIGATION_SIZE }, { memcmp: { offset: 64, bytes: W } }]))).toBe(true);
+    expect(ok(gpa(K.KLEND_PROGRAM, [{ dataSize: K.RESERVE_SIZE }, { memcmp: { offset: 32, bytes: K.KAMINO_MAIN_MARKET } }], { offset: 128, length: 32 }))).toBe(true);
+    expect(ok(gpa(M.MARGINFI_PROGRAM, [{ dataSize: M.ACCOUNT_SIZE }, { memcmp: { offset: 8, bytes: M.MARGINFI_GROUP } }, { memcmp: { offset: 40, bytes: W } }]))).toBe(true);
+    expect(ok(gpa(J.JLEND_VAULTS_PROGRAM, [{ memcmp: { offset: 0, bytes: J.DISC.position } }, { memcmp: { offset: 14, bytes: W } }]))).toBe(true);
+    expect(ok(validate(body("getTokenAccountsByOwner", [W, { programId: TOKEN_PROGRAM_ID }, { encoding: "base64", dataSlice: { offset: 0, length: 72 } }])))).toBe(true);
+  });
+
+  it("refuses any other program, filter set, encoding or slice", () => {
+    const own = [{ dataSize: K.OBLIGATION_SIZE }, { memcmp: { offset: 64, bytes: W } }];
+    expect(status(gpa("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", own))).toBe(403); // other program
+    expect(status(gpa(K.KLEND_PROGRAM, [{ dataSize: K.OBLIGATION_SIZE }]))).toBe(403); // whole program scan
+    expect(status(gpa(K.KLEND_PROGRAM, [{ dataSize: K.OBLIGATION_SIZE }, { memcmp: { offset: 63, bytes: W } }]))).toBe(403); // shifted offset
+    expect(status(gpa(K.KLEND_PROGRAM, [...own, { memcmp: { offset: 0, bytes: W } }]))).toBe(403); // extra filter
+    expect(status(gpa(K.KLEND_PROGRAM, [{ dataSize: K.OBLIGATION_SIZE }, { memcmp: { offset: 64, bytes: "not-an-address" } }]))).toBe(403);
+    expect(status(gpa(K.KLEND_PROGRAM, [{ dataSize: K.RESERVE_SIZE }, { memcmp: { offset: 32, bytes: W } }], { offset: 128, length: 32 }))).toBe(403); // another market's reserves
+    expect(status(gpa(K.KLEND_PROGRAM, own, null))).toBe(403); // no slice: full accounts
+    expect(status(gpa(K.KLEND_PROGRAM, own, { offset: 0, length: 73 }))).toBe(403); // slice too long
+    expect(status(gpa(K.KLEND_PROGRAM, own, { offset: 0, length: 0 }, { withContext: true }))).toBe(403); // unknown config key
+    expect(status(validate(body("getProgramAccounts", [K.KLEND_PROGRAM, { encoding: "jsonParsed", filters: own, dataSlice: { offset: 0, length: 0 } }])))).toBe(403);
+    expect(status(validate(body("getTokenAccountsByOwner", [W, { programId: "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb" }, { encoding: "base64", dataSlice: { offset: 0, length: 72 } }])))).toBe(403); // Token-2022
+    expect(status(validate(body("getTokenAccountsByOwner", [W, { mint: W }, { encoding: "base64", dataSlice: { offset: 0, length: 72 } }])))).toBe(403);
+    expect(status(validate(body("getTokenAccountsByOwner", [W, { programId: TOKEN_PROGRAM_ID }, { encoding: "base64" }])))).toBe(403); // no slice
+    expect(checkLendingScan("getProgramAccounts", [K.KLEND_PROGRAM])).toMatch(/expected/);
+  });
+
+  it("a discovery scan costs 3 tokens (between a read and a transaction)", () => {
+    expect(costOf(body("getProgramAccounts", []))).toBe(SCAN_COST);
+    expect(costOf(body("getTokenAccountsByOwner", []))).toBe(SCAN_COST);
+    expect(SCAN_COST).toBeGreaterThan(1);
+    expect(SCAN_COST).toBeLessThan(TX_COST);
   });
 });
