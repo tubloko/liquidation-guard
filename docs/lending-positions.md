@@ -133,6 +133,12 @@ legs): **12 PASS**; LTV diff ≤ 0.0002, liq. LTV diff 0.0000, SOL liq. price di
 with each reserve's cached price, 1 of 8 failed (deposits +0.14 %, SOL liq. price −0.47 % with a 6.6-min-old reserve
 price): that is why the per-wallet view prices with Scope.
 
+**Kamino, other markets** (`--only kamino-other`, 2026-12-08): the 3 largest non-main markets by obligations with
+debt (~1,500 each), 4 positions per market, same bar on LTV and liquidation LTV (none of the sampled positions had a
+SOL trigger: JLP legs and non-SOL pairs, debt < $1k to $10k–100k): **12 PASS**; deposits, debt, LTV and liquidation
+LTV all equal to Kamino's API (diff 0.0000). These rows stay labelled "not parity-checked" in the card until the
+owner removes the label.
+
 **marginfi** vs the program (simulated `lending_account_pulse_health`, nothing signed or sent), bar: A and L
 within 0.3 %. 12 accounts (Pyth push, PythLST, PythMSOL, Fixed; SOL-down / SOL-up / hedged / no SOL leg): **12 PASS**;
 A within 0.051 %, L within 0.038 %, health ratio identical to 3 decimals in 11 of 12 (1.0812 vs 1.0808 in one).
@@ -153,8 +159,9 @@ unpriced, failures per protocol.
 
 - Sample sizes are small and mostly small borrowers (largest checked: Kamino $10k–100k, Jupiter Lend $1k–10k);
   whales were checked for the shared decoders in `docs/lending-levels.md`, not through this path.
-- Kamino markets other than the main market are read with the same rule and their own reserves / elevation groups,
-  but no other market was in the parity sample.
+- Kamino markets other than the main market: 12 positions in the 3 largest passed (above), but no SOL-triggered one
+  was in that sample and the smaller markets were not checked; the rows carry a visible "not parity-checked" label
+  (with the reason, also on phones).
 - Browser check (2026-12-08, local `next dev` only, not the deployment): one public Kamino borrower opened at
   `/w/<wallet>` read through the local `/api/rpc` (3 discovery scans + 3 account reads on the cold start) and showed
   the same LTV / liquidation LTV, deposits and debt as Kamino's API (57.6 % / 80 %, $41.8k / $24.1k); the server path

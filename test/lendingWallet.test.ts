@@ -108,6 +108,8 @@ describe("per-wallet Kamino (recorded main-market reserves, obligations rebuilt 
       expect(p, `case ${i + 1}`).toBeDefined();
       expect(p.protocol).toBe("kamino");
       expect(p.market).toBe("Main market");
+      expect(p.notParityChecked).toBeUndefined();
+      expect(p.marketAddress).toBe(K.KAMINO_MAIN_MARKET);
       expect(solMove(p)).toBe(c.expected.kind);
       if (c.expected.liq !== null && p.liqPrice !== null) expect(rel(p.liqPrice, c.expected.liq)).toBeLessThan(1e-9);
       expect(rel(p.debtUsd, c.expected.debtUsd)).toBeLessThan(1e-9);
@@ -123,6 +125,22 @@ describe("per-wallet Kamino (recorded main-market reserves, obligations rebuilt 
       expect(p.health).toBeGreaterThan(1);
       expect(positionPair(p)).toMatch(/ \/ /);
     }
+  });
+
+  it("an obligation in another Kamino market is read with the same rule and marked not parity-checked", async () => {
+    const other = new FakeChain(chain.now);
+    for (const [k, v] of chain.accounts) other.add(k, chain.programOf.get(k)!, v);
+    const market = syntheticKey("lending/kamino-other-market");
+    other.add(market, K.KLEND_PROGRAM, bytes(fx.market));
+    const owner2 = syntheticKey("lending/kamino-owner-other-market");
+    const b = new Uint8Array(K.OBLIGATION_SIZE);
+    put(b, 32, market);
+    put(b, 64, owner2);
+    b.set(bytes(fx.cases[0].obligation), K.OBLIGATION_SLICE.offset);
+    other.add(syntheticKey("lending/kamino-obligation-other-market"), K.KLEND_PROGRAM, b);
+    const [p] = (await read(other, owner2)).positions;
+    expect(p).toMatchObject({ notParityChecked: true, marketAddress: market, market: `Market ${market.slice(0, 4)}…` });
+    expect(rel(p.debtUsd, fx.cases[0].expected.debtUsd)).toBeLessThan(1e-9);
   });
 
   it("a second refresh with the same cache is ONE getMultipleAccounts (dependencies requested up front)", async () => {

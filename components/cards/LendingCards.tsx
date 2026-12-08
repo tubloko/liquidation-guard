@@ -150,6 +150,9 @@ export function BorrowPositionsCard(slot: CardSlot) {
   );
 }
 
+const NOT_PARITY_CHECKED =
+  "Kamino markets other than the main market are read with the same rule and their own reserves, but only the main market was compared with Kamino's own API (docs/lending-positions.md).";
+
 const TRIGGER_TEXT: Record<Trigger, string> = {
   "sol-down": "if SOL falls to",
   "sol-up": "if SOL rises to",
@@ -210,12 +213,18 @@ function BorrowRow({ r, showWallet, focused }: { r: LendingRow; showWallet: bool
         <div className="mt-1 flex flex-wrap items-center gap-1.5 whitespace-nowrap text-xs text-muted">
           {PROTOCOL_NAME[r.protocol]} · {r.market}
           {showWallet && r.wallet && <WalletChip wallet={r.wallet} />}
+          {r.notParityChecked && (
+            <span className="badge" data-level="unknown" data-not-parity-checked title={NOT_PARITY_CHECKED}>
+              not parity-checked
+            </span>
+          )}
           {r.stalePrice && r.priceAgeS !== null && (
             <span className="badge" data-level="watch" data-stale-price>
               stale price · {fmtAge(r.priceAgeS * 1000)} old
             </span>
           )}
         </div>
+        {r.notParityChecked && <div className="mt-0.5 whitespace-normal text-[11px] text-muted">Not parity-checked: only Kamino&apos;s main market was compared with Kamino&apos;s own numbers.</div>}
         {r.protocol === "jlend" && <div className="mt-0.5 whitespace-normal text-[11px] text-muted">Priced with Kamino oracle prices, not Jupiter Lend&apos;s own (±0.3%).</div>}
       </td>
       <td role="cell" className="num" data-l="Collateral">

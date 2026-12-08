@@ -102,6 +102,11 @@ export interface LendingPosition {
   account: string;
   /** "Main market", "market 7u3H…", "Main group", "Vault 1". */
   market: string;
+  /** Kamino: the lending market account. */
+  marketAddress?: string;
+  /** Kamino markets other than the main market: read with the same rule, but not compared with Kamino's API in the
+   *  parity runs (owner decision 2026-12-08: shown, labelled "not parity-checked"). */
+  notParityChecked?: boolean;
   collateral: LendingLeg[];
   debt: LendingLeg[];
   collateralUsd: number;
@@ -541,7 +546,10 @@ function kaminoPosition(addr: string, owner: string, f: Fetcher, ctx: Ctx): Lend
     ob.borrows.filter((x) => x.borrowedSf > 0).map((x) => ({ reserve: x.reserve, tokens: tok(x.reserve, (r) => (x.borrowedSf * (x.cumRate ? r.cumBorrowRate / x.cumRate : 1)) / 10 ** r.decimals) })),
   );
   const isMain = market === K.KAMINO_MAIN_MARKET;
-  const base = { id: `kamino:${addr}`, protocol: "kamino" as const, account: addr, market: isMain ? "Main market" : `Market ${market.slice(0, 4)}…`, collateral, debt, collateralUsd: sum(collateral), debtUsd: sum(debt) };
+  const base = {
+    id: `kamino:${addr}`, protocol: "kamino" as const, account: addr, market: isMain ? "Main market" : `Market ${market.slice(0, 4)}…`, marketAddress: market,
+    ...(isMain ? null : { notParityChecked: true }), collateral, debt, collateralUsd: sum(collateral), debtUsd: sum(debt),
+  };
   const allPriced = [...ob.deposits, ...ob.borrows].every((x) => (ctx.reserves.get(x.reserve)?.price ?? 0) > 0);
   if (!debt.length || (allPriced && !(base.debtUsd >= MIN_DEBT_USD))) return "deposit-only";
   // SOL reference: this market's SOL reserve when the obligation uses one, else the main market's.

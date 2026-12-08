@@ -262,6 +262,13 @@ describe("board", () => {
     expect(p).toContain("past the liquidation threshold now");
     expect(p).not.toContain("liquidated if SOL");
   });
+  it("a Kamino row outside the main market is labelled 'not parity-checked' in visible text, with the reason", () => {
+    const other = lrow(6, { market: "Market Ab12…", notParityChecked: true });
+    const c = card(render(presetLayout("borrower"), data(rows, { lending: lendingData([other, lrow(7, {})]) })), "borrow");
+    expect(c.match(/data-not-parity-checked/g)).toHaveLength(1);
+    expect(c).toContain(">not parity-checked</span>");
+    expect(c).toContain("Not parity-checked: only Kamino&#x27;s main market was compared with Kamino&#x27;s own numbers.");
+  });
   it("Borrow rows show a stale price and the Jupiter Lend pricing caveat as visible text (phones have no tooltips)", () => {
     const jl = lrow(5, { protocol: "jlend", id: "jlend:L5", rowId: `${OWNER}|jlend:L5`, market: "Vault 1", stalePrice: true, priceAgeS: 250 });
     const c = card(render(presetLayout("borrower"), data(rows, { lending: lendingData([jl]) })), "borrow");

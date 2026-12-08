@@ -81,16 +81,18 @@ const spaced = <T>(xs: T[], n: number) => Array.from({ length: Math.min(n, xs.le
 const solKind = (p: LendingPosition) => p.trigger === "sol-down" || p.trigger === "sol-up";
 
 // ---- Kamino ---------------------------------------------------------------------------------------------------------
-async function kamino() {
-  const obl = await io.gpa(K.KLEND_PROGRAM, [{ dataSize: K.OBLIGATION_SIZE }, { memcmp: { offset: 32, bytes: K.KAMINO_MAIN_MARKET } }, K.HAS_DEBT_FILTER], { offset: 64, length: 32 });
-  const owners = spaced([...new Set(obl.map((a) => b58encode(a.data)))].sort(), N * 3);
+/** `market`: the main market (SOL-triggered positions only), or another market (every position with a health). */
+async function kamino(market = K.KAMINO_MAIN_MARKET, tag = "K", want = N) {
+  const main = market === K.KAMINO_MAIN_MARKET;
+  const obl = await io.gpa(K.KLEND_PROGRAM, [{ dataSize: K.OBLIGATION_SIZE }, { memcmp: { offset: 32, bytes: market } }, K.HAS_DEBT_FILTER], { offset: 64, length: 32 });
+  const owners = spaced([...new Set(obl.map((a) => b58encode(a.data)))].sort(), want * 3);
   let n = 0;
   for (const owner of owners) {
-    if (n >= N) break;
+    if (n >= want) break;
     const o = await ours(owner);
-    const mine = o.positions.filter((p) => p.protocol === "kamino" && p.market === "Main market" && solKind(p));
+    const mine = o.positions.filter((p) => p.protocol === "kamino" && p.marketAddress === market && (main ? solKind(p) : p.health !== null));
     if (!mine.length) continue;
-    const api = await getJson(`https://api.kamino.finance/kamino-market/${K.KAMINO_MAIN_MARKET}/users/${owner}/obligations?env=mainnet-beta`);
+    const api = await getJson(`https://api.kamino.finance/kamino-market/${market}/users/${owner}/obligations?env=mainnet-beta`);
     for (const p of mine) {
       const st = Array.isArray(api) ? api.find((x: any) => x.obligationAddress === p.account)?.refreshedStats : null;
       n++;
@@ -103,9 +105,9 @@ async function kamino() {
       }
       const ltvD = st ? Math.abs(p.ltv! - Number(st.loanToValue)) : NaN;
       const lltvD = st ? Math.abs(p.liqLtv! - Number(st.liquidationLtv)) : NaN;
-      const liqD = rel(p.liqPrice!, apiLiq);
+      const liqD = solKind(p) ? rel(p.liqPrice!, apiLiq) : 0;
       rows.push({
-        protocol: "kamino", row: `K${n}`, side: p.trigger, debt: band(p.debtUsd), legs: `${p.collateral.length}c/${p.debt.length}d`,
+        protocol: main ? "kamino" : "kamino-other", row: `${tag}${n}`, side: p.trigger, debt: band(p.debtUsd), legs: `${p.collateral.length}c/${p.debt.length}d`,
         priceAgeS: p.priceAgeS, depositDiff: st ? pct(p.collateralUsd, Number(st.userTotalDeposit)) : "n/a", debtDiff: st ? pct(p.debtUsd, Number(st.userTotalBorrow)) : "n/a",
         ltvDiff: Number.isFinite(ltvD) ? ltvD.toFixed(4) : "n/a", liqLtvDiff: Number.isFinite(lltvD) ? lltvD.toFixed(4) : "n/a", liqPriceDiff: pct(p.liqPrice!, apiLiq),
         calls: `${o.calls.gpa} gPA + ${o.calls.tok} tok + ${o.calls.gma} gMA`,
@@ -113,6 +115,20 @@ async function kamino() {
       });
       await sleep(300);
     }
+  }
+}
+/** The largest other Kamino markets by obligations with debt, a few positions each (market addresses shortened). */
+async function kaminoOther() {
+  const all = await io.gpa(K.KLEND_PROGRAM, [{ dataSize: K.OBLIGATION_SIZE }, K.HAS_DEBT_FILTER], { offset: 32, length: 32 });
+  const count = new Map<string, number>();
+  for (const a of all) {
+    const m = b58encode(a.data);
+    if (m !== K.KAMINO_MAIN_MARKET) count.set(m, (count.get(m) ?? 0) + 1);
+  }
+  const top = [...count].sort((a, b) => b[1] - a[1]).slice(0, Number(arg("--markets") ?? 3));
+  for (const [i, [m, c]] of top.entries()) {
+    console.log(`other market ${i + 1}: ${m.slice(0, 4)}…, ${c} obligations with debt`);
+    await kamino(m, `KO${i + 1}.`, Number(arg("--per-market") ?? 4));
   }
 }
 /** The protocol's weighted totals split into SOL / non-SOL legs in our weighted proportions (as scripts/lending-parity.ts). */
@@ -234,11 +250,12 @@ async function jlend() {
 
 async function main() {
   if (ONLY.includes("kamino")) await kamino();
+  if (ONLY.includes("kamino-other")) await kaminoOther();
   if (ONLY.includes("marginfi")) await marginfi();
   if (ONLY.includes("jlend")) await jlend();
   console.table(rows);
   const by = (p: string) => rows.filter((r) => r.protocol === p);
-  for (const p of ["kamino", "marginfi", "jlend"]) console.log(`${p}: ${by(p).filter((r) => r.pass === "PASS").length} PASS / ${by(p).filter((r) => r.pass === "FAIL").length} FAIL / ${by(p).filter((r) => r.pass === "no ref").length} no reference`);
+  for (const p of ["kamino", "kamino-other", "marginfi", "jlend"]) console.log(`${p}: ${by(p).filter((r) => r.pass === "PASS").length} PASS / ${by(p).filter((r) => r.pass === "FAIL").length} FAIL / ${by(p).filter((r) => r.pass === "no ref").length} no reference`);
   const out = arg("--json");
   if (out) fs.writeFileSync(out, JSON.stringify(rows, null, 1));
 }
