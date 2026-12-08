@@ -1,8 +1,9 @@
 "use client";
 // "Pro alerts (coming soon)": the demand test. Collects a Telegram username or an e-mail with explicit consent;
-// POST /api/waitlist stores it (Upstash) when configured. Without that config the block says sign-ups are not open
-// and shows no form. No billing.
+// POST /api/waitlist stores it (Upstash) when configured. Without that config nothing is rendered (copy review
+// 2026-12-08: there is nothing to do there). No billing.
 import { useState } from "react";
+import { TLink } from "@/components/ui/RouteTransition";
 import { Bell, Check, Spinner } from "@/components/ui/icons";
 import { CONSENT_TEXT, CONTACT_ERROR, HONEYPOT_FIELD, parseContact } from "@/lib/waitlist/contact";
 
@@ -32,26 +33,24 @@ export default function ProAlertsWaitlist({ enabled, page, bare = false }: { ena
     }
   };
 
+  if (!enabled) return null;
   return (
     <section className={bare ? "relative" : "card relative p-4 sm:p-5"} aria-labelledby={bare ? undefined : "pro-alerts-title"} aria-label={bare ? "Pro alerts waitlist" : undefined}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-2xl">
           {!bare && (
-            <h2 id="pro-alerts-title" className="flex items-center gap-2 text-sm font-semibold">
+            <h2 id="pro-alerts-title" className="flex items-center gap-2 text-[15px] font-semibold">
               <Bell size={16} /> Pro alerts <span className="badge">coming soon</span>
             </h2>
           )}
-          <p className={bare ? "text-[13px] text-muted" : "mt-1.5 text-sm text-muted"}>
-            A Telegram or e-mail message when SOL comes within your chosen distance of a large liquidation cluster (perps and lending), and
-            when a big one fires. Leave a contact to hear once when it opens. Free map stays free; no payment is asked here.
+          <p className={bare ? "text-[13px] text-muted" : "mt-1.5 text-[13px] text-muted"}>
+            A message when SOL nears a large liquidation cluster. Leave a contact; we write once when it opens.
           </p>
         </div>
       </div>
 
-      {!enabled ? (
-        <p className="mt-3 text-sm text-faint">Sign-ups are not open on this deployment yet.</p>
-      ) : state.kind === "done" ? (
-        <p className="mt-3 flex items-center gap-2 text-sm" role="status">
+      {state.kind === "done" ? (
+        <p className="mt-3 flex items-center gap-2 text-[13px]" role="status">
           <Check size={16} className="text-safe" /> {state.message}
         </p>
       ) : (
@@ -69,8 +68,8 @@ export default function ProAlertsWaitlist({ enabled, page, bare = false }: { ena
             </label>
             <input
               id="wl-contact"
-              className="field min-w-0 flex-1 text-sm"
-              placeholder="@telegram_username or you@example.com"
+              className="field min-w-0 flex-1 text-[13px]"
+              placeholder="@username or e-mail"
               autoComplete="email"
               maxLength={254}
               value={contact}
@@ -78,7 +77,7 @@ export default function ProAlertsWaitlist({ enabled, page, bare = false }: { ena
               aria-invalid={state.kind === "error" && state.message === CONTACT_ERROR}
             />
             <button type="submit" className="btn btn-primary" disabled={state.kind === "busy"}>
-              {state.kind === "busy" ? <Spinner size={14} /> : null} Join the waitlist
+              {state.kind === "busy" ? <Spinner size={14} /> : null} Notify me
             </button>
           </div>
           {/* Honeypot: hidden from people and assistive tech, with a name and label no autofill recognises; bots that fill
@@ -87,20 +86,20 @@ export default function ProAlertsWaitlist({ enabled, page, bare = false }: { ena
             <label htmlFor="wl-hp">Leave this empty</label>
             <input id="wl-hp" name={HONEYPOT_FIELD} type="text" tabIndex={-1} autoComplete="off" data-1p-ignore data-lpignore="true" value={trap} onChange={(e) => setTrap(e.target.value)} />
           </div>
-          <label className="flex items-start gap-2 text-xs text-muted">
+          <label className="flex items-start gap-2 text-[13px] text-muted">
             <input type="checkbox" className="mt-0.5" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
             <span>{CONSENT_TEXT}</span>
           </label>
           {state.kind === "error" && (
-            <p className="text-xs text-danger" role="alert">
+            <p className="text-[13px] text-danger" role="alert">
               {state.message}
             </p>
           )}
         </form>
       )}
 
-      <details className="mt-3 text-xs text-muted">
-        <summary className="cursor-pointer text-faint">Privacy: what is stored, why, and how to delete it</summary>
+      <details className="mt-3 text-[13px] text-muted">
+        <summary className="cursor-pointer">Privacy and deletion</summary>
         <ul className="mt-2 flex max-w-3xl list-disc flex-col gap-1 pl-5">
           <li>
             Stored: the Telegram username or e-mail you enter, the time you agreed, the version of the consent text and the page you signed up on.
@@ -114,16 +113,17 @@ export default function ProAlertsWaitlist({ enabled, page, bare = false }: { ena
           </li>
           <li>
             Delete: type the same username or e-mail above and press{" "}
-            {enabled ? (
-              <button type="button" className="underline underline-offset-2" onClick={() => void send("delete")} disabled={state.kind === "busy"}>
-                Delete my entry
-              </button>
-            ) : (
-              "Delete my entry"
-            )}
+            <button type="button" className="underline underline-offset-2" onClick={() => void send("delete")} disabled={state.kind === "busy"}>
+              Delete my entry
+            </button>
             . The answer is the same whether or not it was on the list.
           </li>
         </ul>
+        <p className="mt-2">
+          <TLink href="/privacy#waitlist" className="underline underline-offset-2">
+            Privacy
+          </TLink>
+        </p>
       </details>
     </section>
   );

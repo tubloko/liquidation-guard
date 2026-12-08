@@ -1,7 +1,7 @@
 // Waitlist contact parsing and the user-facing texts. No Node imports: shared by the page (client) and the API.
-export const CONSENT_VERSION = "2026-12-04";
+export const CONSENT_VERSION = "2026-12-08";
 export const CONSENT_TEXT =
-  "I agree that Liquidation Guard stores this Telegram username or e-mail address to tell me when Pro alerts open. Nothing else is stored with it, and I can delete it at any time.";
+  "Store this contact to tell me once when Pro alerts open. I can delete it any time.";
 export const JOINED = "You are on the list. We will write once, when Pro alerts open.";
 export const DELETED = "If this contact was on the list, it has been deleted.";
 export const CONTACT_ERROR = "Enter an e-mail address or a Telegram username (5–32 letters, digits or _).";

@@ -51,7 +51,7 @@ describe("waitlist handler", () => {
     expect(r).toEqual({ status: 200, body: { ok: true, message: JOINED } });
     const id = contactId({ kind: "telegram", value: "@sol_trader" });
     const e = m.kv.get(entryKey(id))!;
-    expect(JSON.parse(e.v)).toEqual({ kind: "telegram", contact: "@sol_trader", consentAt: "2026-12-04T12:00:00.000Z", consentVersion: "2026-12-04", page: "/map/SOL" });
+    expect(JSON.parse(e.v)).toEqual({ kind: "telegram", contact: "@sol_trader", consentAt: "2026-12-04T12:00:00.000Z", consentVersion: "2026-12-08", page: "/map/SOL" });
     expect(e.ttl).toBe(31_536_000);
     expect(RETENTION_S).toBe(365 * 24 * 3600);
     expect(m.index().get(id)).toBe(NOW);
