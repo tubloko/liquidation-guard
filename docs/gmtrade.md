@@ -87,8 +87,12 @@ No constant was tuned to match; every rule above has its source or observation.
   (`test/fixtures/gmtrade/liquidations.json`): all executed 0.4–6.2 bps past our price.
 - **Rates** (before → after the review fixes, market updates seen between 30 s polls): funding 63 / 72 → 72 / 72 within 2%, borrow model 134 / 144 → 142 / 144.
 - **Forward check**: all ~7,100 open GMTrade positions were valued with the app's code 9 times over 25 min
-  (19:35–20:00 UTC): none was computed as liquidatable while it was still open (closest 0.11% from its liquidation
-  price; 680–714 within 0.5%). No liquidation happened in that window, so no forward price comparison yet.
+  (19:35–20:00 UTC): none was computed as liquidatable while it was still open (closest 0.11%). Four of them were
+  liquidated later (20:00–20:08 UTC; TSLA short x2, GMX short, SOL long): against the price we had computed 7–15 min
+  earlier, they executed 0.9, 1.2 and 0.3 bps past it and 1.5 bps before it (the SOL long; fees accrued in those
+  7 min and the user's fee discount are not in an old prediction). After the review fixes (2026-12-08 evening) the
+  300-liquidation check gives the same figures: PnL 300 / 300, 296 / 300 executed at or past our price (median 2.4 bps).
 - **Not checked**: GMTrade's own displayed liquidation price / PnL (needs a connected wallet), user fee discounts (we
   use the full close fee: liquidation prices are on the early side by up to ~2 bps of size / leverage), an off-hours
-  liquidation predicted live, and markets whose collateral is a different volatile token (held at its current price).
+  liquidation predicted live, markets whose collateral is a different volatile token (held at its current price), and
+  funding over intervals with several market updates (validated per update only).
