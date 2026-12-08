@@ -4,9 +4,13 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import WalletProvider from "@/components/wallet/WalletProvider";
 import ConnectButton from "@/components/wallet/ConnectButton";
-import ThemeToggle, { THEME_SCRIPT } from "@/components/ui/ThemeToggle";
+import ThemeToggle from "@/components/ui/ThemeToggle";
+import { THEME_SCRIPT } from "@/lib/ui/theme";
 import WalletsLink from "@/components/watchlist/WalletsLink";
 import { RpcSettingsButton } from "@/components/settings/RpcSettings";
+import MotionToggle from "@/components/ui/MotionToggle";
+import MarkTicker from "@/components/ui/MarkTicker";
+import { MOTION_SCRIPT } from "@/lib/ui/motion";
 import { Github, Layers, Logo } from "@/components/ui/icons";
 import SiteAnalytics from "@/components/SiteAnalytics";
 
@@ -37,7 +41,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" data-theme="dark" className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: `${THEME_SCRIPT};${MOTION_SCRIPT}` }} />
       </head>
       <body className="min-h-screen">
         <div className="backdrop" aria-hidden />
@@ -47,14 +51,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <WalletProvider>
           <header className="sticky top-0 z-30 border-b border-line bg-[color-mix(in_srgb,var(--bg)_82%,transparent)] backdrop-blur-md">
             <nav className="mx-auto flex h-14 max-w-6xl items-center gap-1 px-4 sm:gap-2" aria-label="Main">
-              <Link href="/" className="mr-1 flex items-center gap-2 rounded-lg py-1 pr-2 font-semibold tracking-tight sm:mr-3">
+              <Link href="/" aria-label="Liquidation Guard, home" className="mr-1 flex items-center gap-2 rounded-lg py-1 pr-2 font-semibold tracking-tight sm:mr-3">
                 <Logo size={26} />
-                <span className="whitespace-nowrap text-[15px]">
+                <span className="hidden whitespace-nowrap text-[15px] min-[480px]:inline">
                   Liquidation<span className="text-muted"> Guard</span>
                 </span>
               </Link>
               <Link href="/map/SOL" className="btn btn-ghost btn-sm">
-                <Layers size={15} />
+                <Layers size={15} className="hidden min-[400px]:block" />
                 <span>
                   <span className="hidden sm:inline">Liquidation </span>
                   <span className="sm:lowercase">Map</span>
@@ -62,6 +66,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               </Link>
               <WalletsLink />
               <div className="ml-auto flex items-center gap-1">
+                <MarkTicker className="mr-1 hidden xl:inline-flex" />
+                <MotionToggle className="hidden lg:inline-flex" />
+                <MotionToggle compact className="!border-0 !px-1 lg:hidden" />
                 <RpcSettingsButton header />
                 <ThemeToggle className="hidden sm:inline-flex" />
                 <ConnectButton />

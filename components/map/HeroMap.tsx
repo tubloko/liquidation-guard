@@ -5,7 +5,7 @@ import { useState } from "react";
 import { usePolling } from "@/lib/hooks/usePolling";
 import { fetchMarketMap } from "@/lib/data/fetchMap";
 import { liquidatedWithin } from "@/lib/data/queries";
-import { fetchMark } from "@/lib/jupiter/prices";
+import { useLiveMark } from "@/lib/hooks/useLiveMarks";
 import type { MarketSymbol } from "@/lib/jupiter/constants";
 import { fmtAge, fmtPrice, fmtUsd } from "@/lib/format";
 import { ArrowDown, ArrowRight, ArrowUp } from "@/components/ui/icons";
@@ -16,7 +16,7 @@ const SYMBOLS: MarketSymbol[] = ["SOL", "BTC", "ETH"];
 export default function HeroMap() {
   const [symbol, setSymbol] = useState<MarketSymbol>("SOL");
   const map = usePolling(`map:${symbol}`, (s) => fetchMarketMap(symbol, s), 120_000);
-  const live = usePolling(`mark:${symbol}`, (s) => fetchMark(symbol, s), 8_000);
+  const live = useLiveMark(symbol);
   const m = map.data;
   const mark = live.data ?? m?.mark ?? null;
   const w = m && mark !== null ? liquidatedWithin(m, mark, 0.1) : null;

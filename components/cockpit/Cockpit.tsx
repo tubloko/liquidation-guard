@@ -2,7 +2,7 @@
 // Combined cockpit: Jupiter Perps + Phoenix positions of EVERY watched wallet in one view, tagged by wallet, with a
 // wallet filter (the watchlist), totals, one what-if slider across all wallets and alerts that cover all of them.
 // Data: lib/multi/loader.ts (batched Jupiter reads, queued Phoenix reads, per-wallet load/error), refreshed every
-// 20 s while the tab is visible; Jupiter marks every 10 s, maps every 5 min.
+// 20 s while the tab is visible; Jupiter marks every 5 s (shared live source), maps every 5 min.
 // Acting: signing is offered only for positions owned by the adapter's current account (AddCollateralSheet keeps
 // its own owner check, guard and simulation gate). "Mine" wallets get "Switch to <label> in <extension>" and the
 // flow continues when the adapter reports that account. Watch-only wallets get "Connect to act".
@@ -12,7 +12,7 @@ import { useMultiWallet, POSITIONS_MS } from "@/lib/hooks/useMultiWallet";
 import { usePolling } from "@/lib/hooks/usePolling";
 import { useWatchlist } from "@/lib/hooks/useWatchlist";
 import { useMine } from "@/lib/hooks/useMine";
-import { fetchMarks } from "@/lib/jupiter/prices";
+import { useLiveMarks } from "@/lib/hooks/useLiveMarks";
 import type { CustodySymbol } from "@/lib/jupiter/constants";
 import { fetchMapIndex, fetchMarketMap } from "@/lib/data/fetchMap";
 import { mapFreshness, usableMaps } from "@/lib/data/freshness";
@@ -39,9 +39,10 @@ import { useExtensionSwitch } from "@/components/wallet/useExtensionSwitch";
 import { RpcSettingsButton, useCustomRpc } from "@/components/settings/RpcSettings";
 import { useCopy } from "@/components/ui/hooks";
 import { riskLevel, RiskBadge } from "@/components/ui/risk";
-import { Alert, Check, Copy, External, Flame } from "@/components/ui/icons";
+import { Alert, Check, Copy, External, Flame, Wallet as WalletIcon } from "@/components/ui/icons";
+import Odometer from "@/components/ui/Odometer";
+import Card from "@/components/card/Card";
 
-const MARKS_MS = 10_000;
 const EMPTY = {};
 
 export default function Cockpit({ initial = null }: { initial?: string | null }) {
@@ -71,7 +72,9 @@ export default function Cockpit({ initial = null }: { initial?: string | null })
   }, [wallets, initial]);
   const multi = useMultiWallet(addresses, watchlist.loaded);
 
-  const marks = usePolling(`marks`, (signal) => fetchMarks(signal), MARKS_MS);
+  // Live marks: one shared 5 s source for the tab (header ticker, cockpit, maps); held during view transitions.
+  const live = useLiveMarks();
+  const marks = useMemo(() => ({ data: live.updatedAt ? live.data : undefined, error: live.error }), [live]);
   const index = usePolling(`index`, (signal) => fetchMapIndex(signal), 300_000);
 
   const tags = useMemo(() => {
@@ -330,34 +333,44 @@ export default function Cockpit({ initial = null }: { initial?: string | null })
         defaultOpen={addresses.length <= 12}
       />
 
-      <section className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4" aria-label={only ? "Totals" : "Totals across wallets"} aria-busy={loadingFirst} data-testid="totals">
-        <Stat
-          label="Open positions"
-          value={loadingFirst ? null : String(t.positions)}
-          sub={loadingFirst ? undefined : only ? "Jupiter Perps + Phoenix" : `across ${t.wallets} of ${addresses.length} wallets`}
-          testId="total-positions"
-          raw={t.positions}
-        />
-        <Stat label="Total size" value={loadingFirst ? null : fmtUsd(t.size, { compact: true })} testId="total-size" raw={t.size} />
-        <Stat
-          label="Closest to liquidation"
-          value={loadingFirst ? null : t.closest ? fmtPct(t.closest.distance) : "—"}
-          sub={[t.closest ? `${t.closest.market} ${t.closest.side}${!only && t.closest.wallet ? ` · ${walletName(t.closest.wallet)}` : ""}` : "", t.unknown ? `${t.unknown} unknown` : ""].filter(Boolean).join(" · ") || undefined}
-          state={t.closest?.state}
-          level={closestLevel}
-          badge={closestLevel ? <RiskBadge level={closestLevel} /> : undefined}
-        />
-        <Stat
-          label="Burn per hour"
-          icon={<Flame size={13} />}
-          value={loadingFirst ? null : t.burn === null ? "—" : fmtUsd(t.burn, { sign: true })}
-          sub={t.burn === null ? undefined : t.burn >= 0 ? "fees + funding you pay" : "net funding you receive"}
-          testId="total-burn"
-          raw={t.burn ?? undefined}
-        />
-      </section>
+      <Card
+        title={only ? "Wallet summary" : "Summary of all wallets"}
+        icon={<WalletIcon size={14} />}
+        venue="Jupiter + Phoenix"
+        level={loadingFirst ? undefined : closestLevel}
+        state={loadingFirst ? "loading" : "live"}
+        provenance={`Computed from chain accounts and venue APIs. Positions refresh every ${POSITIONS_MS / 1000} s, marks every 5 s, while this tab is visible.`}
+      >
+        <section className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4" aria-label={only ? "Totals" : "Totals across wallets"} data-testid="totals">
+          <Stat
+            label="Open positions"
+            value={String(t.positions)}
+            sub={only ? "Jupiter Perps + Phoenix" : `across ${t.wallets} of ${addresses.length} wallets`}
+            testId="total-positions"
+            raw={t.positions}
+          />
+          <Stat label="Total size" value={fmtUsd(t.size, { compact: true })} testId="total-size" raw={t.size} />
+          <Stat
+            label="Closest to liquidation"
+            value={t.closest ? fmtPct(t.closest.distance) : "—"}
+            sub={[t.closest ? `${t.closest.market} ${t.closest.side}${!only && t.closest.wallet ? ` · ${walletName(t.closest.wallet)}` : ""}` : "", t.unknown ? `${t.unknown} unknown` : ""].filter(Boolean).join(" · ") || undefined}
+            state={t.closest?.state}
+            level={closestLevel}
+            badge={closestLevel ? <RiskBadge level={closestLevel} /> : undefined}
+            tint={t.closest?.distance ?? undefined}
+          />
+          <Stat
+            label="Burn per hour"
+            icon={<Flame size={13} />}
+            value={t.burn === null ? "—" : fmtUsd(t.burn, { sign: true })}
+            sub={t.burn === null ? undefined : t.burn >= 0 ? "fees + funding you pay" : "net funding you receive"}
+            testId="total-burn"
+            raw={t.burn ?? undefined}
+          />
+        </section>
+      </Card>
 
-      {marks.error && !marks.data && (
+      {marks.error && (
         <p className="tile flex items-center gap-2 px-3 py-2 text-[13px] text-watch">
           <Alert size={14} /> Jupiter mark prices unavailable: distances are not shown.
         </p>
@@ -492,7 +505,7 @@ function EmptyWatchlist() {
   );
 }
 
-export function Stat({ label, value, sub, state, level, badge, icon, testId, raw }: { label: string; value: string | null; sub?: string; state?: string; level?: string; badge?: React.ReactNode; icon?: React.ReactNode; testId?: string; raw?: number }) {
+export function Stat({ label, value, sub, state, level, badge, icon, testId, raw, tint }: { label: string; value: string | null; sub?: string; state?: string; level?: string; badge?: React.ReactNode; icon?: React.ReactNode; testId?: string; raw?: number; /** Number behind `value` when it is not `raw`: direction of the odometer tint. */ tint?: number }) {
   return (
     <div className="tile min-w-0 p-3 sm:p-4" data-state={state} data-level={level} data-testid={testId} data-value={raw}>
       <div className="flex items-center justify-between gap-2">
@@ -503,7 +516,7 @@ export function Stat({ label, value, sub, state, level, badge, icon, testId, raw
         <span className="hidden sm:inline-flex">{badge}</span>
       </div>
       <div className="num lvl-text mt-1.5 truncate text-xl font-semibold tracking-tight sm:text-[1.7rem] sm:leading-8">
-        {value === null ? <span className="skeleton">00000</span> : value}
+        {value === null ? <span className="skeleton">00000</span> : value === "—" ? value : <Odometer text={value} value={tint ?? raw} />}
       </div>
       {sub && <div className="mt-0.5 truncate text-[11px] text-faint">{sub}</div>}
     </div>

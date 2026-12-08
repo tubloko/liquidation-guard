@@ -68,3 +68,9 @@ export const Chevron = (p: P) => <svg {...base(p)}><path d="m6.500 9.500 5.500 5
 export const Gear = (p: P) => <svg {...base(p)}><circle cx="12" cy="12" r="3" /><path d="M12 3.500v2.200M12 18.300v2.200M3.500 12h2.200M18.300 12h2.200M6 6l1.600 1.600M16.400 16.400 18 18M18 6l-1.600 1.600M7.600 16.400 6 18" /></svg>;
 export const Bolt = (p: P) => <svg {...base(p)}><path d="M13 3 5 13.500h6L10.500 21 19 10.500h-6L13 3Z" /></svg>;
 export const Swap = (p: P) => <svg {...base(p)}><path d="M7 4.500 3.500 8 7 11.500M3.500 8h14M17 12.500l3.500 3.500-3.500 3.500M20.500 16h-14" /></svg>;
+export const Code = (p: P) => <svg {...base(p)}><path d="m8.500 7.500-5 4.500 5 4.500M15.500 7.500l5 4.500-5 4.500M13.500 5l-3 14" /></svg>;
+export const Clock = (p: P) => <svg {...base(p)}><circle cx="12" cy="12" r="8.500" /><path d="M12 7.500V12l3 2" /></svg>;
+export const Gauge = (p: P) => <svg {...base(p)}><path d="M4.500 17a8.500 8.500 0 1 1 15 0" /><path d="m12 13 4-4.500" /><circle cx="12" cy="13" r="1.300" /></svg>;
+export const Bank = (p: P) => <svg {...base(p)}><path d="M3.500 9.500 12 4l8.500 5.500M5 9.500h14M6.500 10v7M10.300 10v7M13.700 10v7M17.500 10v7M4 19.500h16" /></svg>;
+export const Expand = (p: P) => <svg {...base(p)}><path d="M14 4.500h5.500V10M19.500 4.500 13 11M10 19.500H4.500V14M4.500 19.500 11 13" /></svg>;
+export const Hourglass = (p: P) => <svg {...base(p)}><path d="M7 4h10M7 20h10M8 4c0 4 8 4.500 8 8s-8 4-8 8M16 4c0 4-8 4.500-8 8s8 4 8 8" /></svg>;

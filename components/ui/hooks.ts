@@ -1,10 +1,11 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { isReducedMotion } from "@/lib/ui/motion";
 
 const useIso = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
-export const prefersReducedMotion = () =>
-  typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+/** Effective reduced-motion setting: the header switch if used, else the system setting (lib/ui/motion.ts). */
+export const prefersReducedMotion = isReducedMotion;
 
 /** Width of an element in CSS px (charts are drawn 1:1 in px so text stays readable on phones). */
 export function useWidth<T extends HTMLElement>(fallback = 800): [React.RefObject<T | null>, number] {

@@ -1,12 +1,10 @@
 "use client";
 // Dark by default; the choice is stored in localStorage ("lg:theme") and applied before paint by the inline
-// script in app/layout.tsx.
+// script in app/layout.tsx (lib/ui/theme.ts).
 import { useEffect, useState } from "react";
 import { Moon, Sun } from "./icons";
+import { THEME_KEY } from "@/lib/ui/theme";
 
-export const THEME_KEY = "lg:theme";
-/** Runs in <head> before first paint (no flash). */
-export const THEME_SCRIPT = `try{var t=localStorage.getItem("${THEME_KEY}");document.documentElement.dataset.theme=t==="light"?"light":"dark"}catch(e){}`;
 
 export default function ThemeToggle({ className = "" }: { className?: string }) {
   const [theme, setTheme] = useState<"dark" | "light">("dark");

@@ -8,6 +8,10 @@
  *   series:   --long, --short (CVD-checked pair; position left/right of the mark is the second encoding)
  *             --lend-down, --lend-up (lending levels; violet / magenta, drawn as a step area behind the perps bars)
  *   status:   --safe, --risk (watch), --liquidated (danger)  always shipped with icon + text
+ * Waterline additions: --deep (bottom of chart wells), --shadow-lift, --radius-card, the two easings + --spring and
+ * the only four durations (--t-fast / --t-base / --t-slow / --t-scene). Text on cards uses --text / --muted and the
+ * status colours; --faint is for decoration only (it is below AA on --surface). Measured in test/contrast.test.ts.
+ * Motion: <html data-motion="reduce|full"> is set before paint (lib/ui/motion.ts); every effect has a calm fallback.
  */
 :root {
   color-scheme: dark;
@@ -34,6 +38,17 @@
   --shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 12px 40px -12px rgb(0 0 0 / 0.6);
   --grid: rgb(255 255 255 / 0.05);
   --radius: 12px;
+  /* Waterline (docs/design/2026-12-08-redesign/SPEC.md §2.2) */
+  --deep: #04060a;
+  --shadow-lift: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 28px 70px -18px rgb(0 0 0 / 0.85);
+  --radius-card: 18px;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-io: cubic-bezier(0.65, 0, 0.35, 1);
+  --spring: linear(0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%, 0.997 69.8%, 1.003 76.9%, 1.004 83.8%, 1);
+  --t-fast: 120ms;
+  --t-base: 240ms;
+  --t-slow: 420ms;
+  --t-scene: 700ms;
 }
 
 :root[data-theme="light"] {
@@ -60,6 +75,8 @@
   --lend-up: #b4278e;
   --shadow: 0 1px 2px rgb(16 24 40 / 0.05), 0 12px 32px -16px rgb(16 24 40 / 0.18);
   --grid: rgb(0 0 0 / 0.06);
+  --deep: #e9ecf1;
+  --shadow-lift: 0 2px 4px rgb(16 24 40 / 0.06), 0 30px 60px -20px rgb(16 24 40 / 0.32);
 }
 
 @theme inline {
@@ -335,12 +352,15 @@ body {
   background: color-mix(in srgb, var(--text) 9%, transparent);
   overflow: hidden;
 }
+/* The fill is full width and scaled (transform only, no layout): --v = 0..1 set by DistanceBar. */
 .gauge > i {
   position: absolute;
-  inset: 0 auto 0 0;
+  inset: 0;
   border-radius: 3px;
   background: var(--lvl, var(--muted));
-  transition: width 260ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 200ms;
+  transform-origin: 0 50%;
+  transform: scaleX(var(--v, 0));
+  transition: transform 600ms var(--ease-out), background-color 200ms;
 }
 .gauge::before,
 .gauge::after {
@@ -496,10 +516,281 @@ body {
   user-select: none;
 }
 
+/* Waterline components live in the components layer so Tailwind utilities (hidden, md:inline-flex, ...) still win. */
+@layer components {
+/* ---- Waterline: odometer (rolling digits; transform only) ------------------------------------------------------ */
+.odo {
+  display: inline-flex;
+  align-items: flex-start;
+  line-height: 1.15;
+  white-space: pre;
+  font-variant-numeric: tabular-nums;
+}
+.odo .od {
+  display: inline-block;
+  height: 1.15em;
+  overflow: hidden;
+}
+.odo .odc {
+  display: block;
+  transition: transform var(--t-scene) var(--spring);
+}
+.odo .odc > b {
+  display: block;
+  height: 1.15em;
+  font-weight: inherit;
+}
+.tick-up { animation: tint-up 900ms ease-out; }
+.tick-down { animation: tint-down 900ms ease-out; }
+@keyframes tint-up { from { color: var(--safe); } }
+@keyframes tint-down { from { color: var(--liquidated); } }
+
+/* ---- Waterline: tick ring (fills until the next mark) and header ticker ---------------------------------------- */
+.tick-ring {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  transform: rotate(-90deg);
+}
+.tick-ring circle {
+  fill: none;
+  stroke-width: 2.5;
+}
+.tick-ring .bg { stroke: var(--border-strong); }
+.tick-ring .fg {
+  stroke: var(--accent);
+  stroke-dasharray: 31.4;
+  stroke-dashoffset: 31.4;
+  animation: ring var(--ring-ms, 5000ms) linear forwards;
+}
+@keyframes ring { to { stroke-dashoffset: 0; } }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* ---- Waterline: switch ------------------------------------------------------------------------------------------ */
+.switch {
+  position: relative;
+  width: 34px;
+  height: 20px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  flex: none;
+  transition: background-color var(--t-base);
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform var(--t-base) var(--spring), background-color var(--t-base);
+}
+[aria-checked="true"] > .switch { background: color-mix(in srgb, var(--accent) 35%, var(--surface-2)); }
+[aria-checked="true"] > .switch::after {
+  transform: translateX(14px);
+  background: var(--accent);
+}
+.motion-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 8px;
+  border-radius: 9px;
+  border: 1px dashed var(--border-strong);
+  background: none;
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+.motion-toggle:hover { color: var(--text); }
+
+/* ---- Waterline: card shell (components/card/Card.tsx) ----------------------------------------------------------
+   header (icon chip, title, venue tag, age/status) · risk rail (only with data-level) · body · provenance footer.
+   container-type: internals respond to the card's own width, not the viewport. */
+.wcard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow);
+  container-type: inline-size;
+  isolation: isolate;
+}
+/* pointer spotlight (opacity only; position from two CSS variables) */
+.wcard::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: -1;
+  opacity: 0;
+  transition: opacity var(--t-base);
+  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 0%), color-mix(in srgb, var(--accent) 16%, transparent), transparent 60%);
+}
+@media (hover: hover) {
+  .wcard:hover::before { opacity: 1; }
+}
+/* risk rail */
+.wcard[data-level]::after {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: 18px;
+  bottom: 18px;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--lvl);
+  box-shadow: 0 0 18px 1px var(--lvl);
+}
+.wcard[data-level="watch"]::after,
+.wcard[data-level="danger"]::after { animation: breathe 2.6s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: 0.35; } }
+.wcard-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 10px 14px 0 16px;
+}
+.wcard-h h2,
+.wcard-h h3 {
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wcard-ic {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--border);
+  flex: none;
+}
+.wcard-venue {
+  font: 10.5px/1 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+@container (max-width: 230px) {
+  .wcard-venue { display: none; }
+}
+.wcard-age {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  flex: none;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.wcard-b {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 10px 16px 14px;
+}
+.wcard-f {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 16px;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.wcard-f > svg { flex: none; }
+/* states: loading / empty / error / planned replace the body; stale keeps it, desaturated (applied once) */
+.wcard-state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 96px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+.wcard-state b { color: var(--text); font-weight: 600; }
+.wcard[data-state="loading"] .wcard-state {
+  align-items: stretch;
+  justify-content: flex-start;
+}
+.wcard[data-state="stale"] .wcard-b {
+  filter: saturate(0.35);
+  opacity: 0.75;
+}
+.wcard[data-state="planned"] { border-style: dashed; border-color: var(--border-strong); }
+.wcard .big {
+  font-size: clamp(34px, 9cqw, 54px);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+}
+}
+
+/* ---- reduced motion: every effect has a calm fallback ------------------------------------------------------------
+   The attribute is set before paint by the inline script in app/layout.tsx (stored choice, else the system setting)
+   and by the header switch. Without JavaScript the attribute is missing and the system setting applies directly. */
+[data-motion="reduce"] *,
+[data-motion="reduce"] *::before,
+[data-motion="reduce"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  animation-delay: 0ms !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0ms !important;
+  scroll-behavior: auto !important;
+}
+[data-motion="reduce"] .live-dot::after { display: none; }
+[data-motion="reduce"] .tick-ring .fg { animation: none; stroke-dashoffset: 0; }
+[data-motion="reduce"] .wcard[data-level]::after { animation: none; opacity: 1; }
+[data-motion="reduce"] .wcard::before { display: none; }
+[data-motion="reduce"] .tick-up,
+[data-motion="reduce"] .tick-down { animation: none; }
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  html:not([data-motion]) *,
+  html:not([data-motion]) *::before,
+  html:not([data-motion]) *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     animation-delay: 0ms !important;

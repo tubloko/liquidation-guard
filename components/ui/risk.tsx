@@ -8,6 +8,10 @@ export const DANGER_BELOW = 0.05;
 /** Full scale of the distance gauge (40% away or more = full bar). */
 export const GAUGE_FULL = 0.4;
 
+/** Gauge fill 0..1 (scaleX of the bar; also the x of a dot on the depth strip). */
+export const gaugeFill = (distance: number | null | undefined): number =>
+  distance === null || distance === undefined || !Number.isFinite(distance) ? 0 : Math.max(0, Math.min(1, distance / GAUGE_FULL));
+
 export function riskLevel(state: RiskState, distance: number | null | undefined): RiskLevel {
   if (state === "liquidated") return "liquidated";
   if (state === "unknown") return "unknown";
@@ -33,12 +37,12 @@ export function RiskBadge({ level, label }: { level: RiskLevel; label?: string }
   );
 }
 
-/** Sparkline-style distance bar: left edge = liquidation, ticks at 5% and 10%, full at 40%+. Decorative (text is beside it). */
+/** Sparkline-style distance bar: left edge = liquidation, ticks at 5% and 10%, full at 40%+. Decorative (text is beside it).
+ *  The fill is scaled with a transform (--v), never resized: a tick costs no layout. */
 export function DistanceBar({ distance, level, className = "" }: { distance: number | null; level: RiskLevel; className?: string }) {
-  const f = distance === null || !Number.isFinite(distance) ? 0 : Math.max(0, Math.min(1, distance / GAUGE_FULL));
   return (
     <div className={`gauge ${className}`} data-level={level} aria-hidden>
-      <i style={{ width: `${level === "liquidated" ? 100 : f * 100}%`, opacity: level === "liquidated" ? 0.35 : 1 }} />
+      <i style={{ ["--v" as string]: level === "liquidated" ? 1 : gaugeFill(distance), opacity: level === "liquidated" ? 0.35 : 1 }} />
     </div>
   );
 }

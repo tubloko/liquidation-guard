@@ -6,7 +6,7 @@ import { fetchLendingMap, fetchMarketMap, type Origin } from "@/lib/data/fetchMa
 import { liquidatedWithin } from "@/lib/data/queries";
 import { lendingFreshness } from "@/lib/data/freshness";
 import { LENDING_PROTOCOLS, oldestPartAt, PROTOCOL_LABEL, type LendingMap } from "@/lib/data/lendingSchema";
-import { fetchMark } from "@/lib/jupiter/prices";
+import { useLiveMark } from "@/lib/hooks/useLiveMarks";
 import type { MarketSymbol } from "@/lib/jupiter/constants";
 import type { MarketMap } from "@/lib/data/mapSchema";
 import { fmtAge, fmtPrice, fmtUsd } from "@/lib/format";
@@ -30,7 +30,7 @@ type WithOrigin<T> = T & { origin?: Origin };
 
 export default function MapView({ symbol, waitlistEnabled = false }: { symbol: MarketSymbol; waitlistEnabled?: boolean }) {
   const map = usePolling(`map:${symbol}`, (s) => fetchMarketMap(symbol, s), 120_000);
-  const live = usePolling(`mark:${symbol}`, (s) => fetchMark(symbol, s), 5_000);
+  const live = useLiveMark(symbol);
   const lendingPoll = usePolling(LENDING_SYMBOLS.includes(symbol) ? `lending:${symbol}` : null, (s) => fetchLendingMap(symbol, s), 300_000);
   const [win, setWin] = useState(0.25);
   const [series, setSeries] = useState<SeriesMode>("perps");
