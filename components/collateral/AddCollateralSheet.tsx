@@ -17,7 +17,7 @@ import { fmtPct, fmtPrice, fmtUsd, shortAddr } from "@/lib/format";
 import ConnectButton from "../wallet/ConnectButton";
 import type { WalletTag } from "@/lib/watchlist/types";
 import { useTween } from "@/components/ui/hooks";
-import { DistanceBar, riskLevel, SidePill } from "@/components/ui/risk";
+import { DistanceBar, riskLevel } from "@/components/ui/risk";
 import { riskState } from "@/lib/risk-core/types";
 import { Alert, ArrowRight, Check, CheckCircle, Close, External, Eye, Lock, Shield, Spinner, XOctagon } from "@/components/ui/icons";
 import { SwitchPrompt } from "../wallet/WalletPrompts";
@@ -155,7 +155,7 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
     if (!isOwner || !p.sim.ok || Date.now() - p.preparedAt > MAX_AGE_MS) return;
     if (loadPending(position.pubkey)) return watch(loadPending(position.pubkey)!);
     if (!signTransaction) {
-      setPhase({ k: "error", msg: `${wallet?.adapter.name ?? "This wallet"} only offers sign-and-send, where the wallet may change the transaction and broadcast it itself. This app only sends transactions it can check after signing, so it does not ask this wallet to sign. Nothing was sent.` });
+      setPhase({ k: "error", msg: `${wallet?.adapter.name ?? "This wallet"} only offers sign-and-send, which lets it change the transaction. This app does not sign that way. Nothing was sent.` });
       return;
     }
     setPhase({ k: "signing", p });
@@ -216,10 +216,8 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
         <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-line-strong sm:hidden" aria-hidden />
         <div className="flex items-start justify-between gap-3 px-4 pt-3 sm:px-5 sm:pt-5">
           <div className="min-w-0">
-            <p className="eyebrow">Jupiter Perps · the only transaction this app can build</p>
-            <h2 id="ac-title" className="mt-1 flex flex-wrap items-center gap-2 text-lg font-semibold tracking-tight">
-              Add collateral · Jupiter {title}
-              <SidePill side={position.side} />
+            <h2 id="ac-title" className="text-lg font-semibold tracking-tight">
+              Add collateral · {position.market} {position.side}
             </h2>
           </div>
           <button className="btn btn-ghost btn-icon shrink-0" onClick={onClose} aria-label="Close" disabled={phase.k === "signing"}>
@@ -250,14 +248,12 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
 
         <div className="flex-1 overflow-y-auto px-4 pb-4 pt-4 sm:px-5 sm:pb-5">
           <p className="text-[13px] leading-relaxed text-muted">
-            Deposits {col?.symbol ?? "?"} into this existing position (size unchanged). One Jupiter Perps instruction; Jupiter&apos;s keeper executes it
-            seconds later.
+            Deposits {col?.symbol ?? "?"} into this position. Size does not change.
           </p>
-          <p className="mt-2 flex items-start gap-2 rounded-lg bg-surface-2 p-2.5 text-xs leading-relaxed text-muted">
+          <p className="mt-2 flex items-start gap-2 rounded-lg bg-surface-2 p-2.5 text-[13px] leading-relaxed text-ink">
             <Alert size={14} className="mt-0.5 shrink-0 text-watch" />
             <span>
-              <b className="text-ink">Not yet proven on mainnet by our build</b>: the code matches real mainnet transactions byte for byte and passes
-              simulation, but no transaction from this app has landed yet.
+              <b>Not yet proven on mainnet</b>: it passes simulation, but no transaction from this app has landed yet.
             </span>
           </p>
 
@@ -319,12 +315,6 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
                   <Side title="After (≈)" liq={preview?.liqAfter ?? null} dist={preview?.distAfter ?? null} strong />
                 </div>
                 <dl className="num mt-3 grid grid-cols-[1fr_auto_auto] gap-x-4 gap-y-1 border-t border-line pt-3 text-[13px]">
-                  <dt className="font-sans text-muted">Liquidation price</dt>
-                  <dd className="text-right text-muted">{fmtPrice(position.liquidationPrice)}</dd>
-                  <dd className="text-right font-semibold">{preview ? fmtPrice(preview.liqAfter) : "—"}</dd>
-                  <dt className="font-sans text-muted">Distance</dt>
-                  <dd className="text-right text-muted">{preview ? fmtPct(preview.distBefore) : fmtPct(distNow)}</dd>
-                  <dd className="text-right font-semibold">{preview ? fmtPct(preview.distAfter) : "—"}</dd>
                   <dt className="font-sans text-muted">Collateral</dt>
                   <dd className="text-right text-muted">{fmtUsd(position.collateralUsd)}</dd>
                   <dd className="text-right">{preview ? fmtUsd(preview.collateralAfterUsd) : "—"}</dd>
@@ -332,8 +322,8 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
                   <dd className="text-right text-muted">{(position.sizeUsd / position.collateralUsd).toFixed(2)}×</dd>
                   <dd className="text-right">{preview ? `${preview.leverageAfter.toFixed(2)}×` : "—"}</dd>
                 </dl>
-                <p className="mt-2 text-[11px] leading-relaxed text-faint">
-                  ≈: the keeper credits {col.symbol} at the oracle price when it executes{col.symbol === "SOL" ? ` (preview uses ${fmtPrice(collateralPrice)})` : " (≈ $1)"}.
+                <p className="mt-2 text-[13px] leading-relaxed text-muted">
+                  ≈ the keeper credits {col.symbol} at its oracle price{col.symbol === "SOL" ? ` (preview: ${fmtPrice(collateralPrice)})` : " (≈ $1)"}.
                 </p>
               </section>
             </>
@@ -341,7 +331,7 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
 
           {phase.k === "preparing" && (
             <ul className="mt-4 flex flex-col gap-1.5 text-[13px] text-muted" role="status">
-              {["Reading the position fresh from chain", "Building the transaction", "Checking every instruction and account (guard)", "Simulating on mainnet"].map((t) => (
+              {["Reading the position", "Building", "Checking every instruction", "Simulating on mainnet"].map((t) => (
                 <li key={t} className="flex items-center gap-2">
                   <Spinner size={13} /> {t}
                 </li>
@@ -366,8 +356,8 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
         {(phase.k === "ready" || phase.k === "signing") && (
           <div className="shrink-0 border-t border-line bg-surface px-4 py-3 sm:px-5">
             {phase.k === "signing" ? (
-              <p className="flex items-center gap-2 text-sm">
-                <Spinner size={15} /> Waiting for your wallet to sign… check the wallet window. Nothing is sent until the signed bytes are checked.
+              <p className="flex items-center gap-2 text-[13px]">
+                <Spinner size={15} /> Waiting for your wallet… Nothing is sent until the signed bytes are checked.
               </p>
             ) : !phase.p.sim.ok ? (
               <p className="flex items-start gap-2 text-sm text-danger">
@@ -434,32 +424,20 @@ function Review({ p, position, symbol, decimals, title, liqAfter }: { p: Prepare
   const amount = `${formatUnits(g.params.collateralTokenDelta, decimals)} ${symbol}`;
   return (
     <section aria-label="What you sign" className="mt-4 overflow-hidden rounded-xl border border-line">
-      <div data-level={p.sim.ok ? "safe" : "danger"} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-3"
-        style={{ background: "color-mix(in srgb, var(--lvl) 10%, transparent)" }}>
-        <span className="lvl-text flex items-center gap-2 text-[15px] font-semibold">
-          {p.sim.ok ? <CheckCircle size={18} /> : <XOctagon size={18} />}
-          {p.sim.ok ? "Simulation succeeded" : "Simulation failed"}
-        </span>
-        <span className="num text-xs text-muted">
-          {p.sim.unitsConsumed?.toLocaleString() ?? "?"} CU · fee ≤ {lamports(p.sim.feeLamports)}
-        </span>
-      </div>
       <div className="p-3.5 text-sm">
         <h3 className="flex items-center gap-2 font-semibold">
           <Shield size={15} className="text-accent" /> What you sign
         </h3>
-        <p className="mt-1.5 leading-relaxed">
+        <p className="mt-1.5 text-[15px] leading-relaxed">
           You deposit <b className="num">{amount}</b> into your <b>{title}</b> on Jupiter Perps. The position size does not change
           {liqAfter !== null && (
             <>
               ; the liquidation price moves to about <b className="num">{fmtPrice(liqAfter)}</b>
             </>
           )}
-          . This transaction cannot do anything else. Your wallet is asked only to sign; the app then checks that the signed
-          bytes are exactly these (same instructions, accounts and blockhash) and broadcasts them itself. If the wallet changed
-          anything, nothing is sent.
+          . This transaction cannot do anything else. If your wallet changes anything while signing, nothing is sent.
         </p>
-        <ul className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+        <ul className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted">
           <li className="flex items-center gap-1.5">
             <Check size={13} className="text-safe" strokeWidth={2.5} /> Fresh position read
           </li>
@@ -489,11 +467,11 @@ function Review({ p, position, symbol, decimals, title, liqAfter }: { p: Prepare
           <dd className="num font-semibold">{amount}</dd>
           <dt className="text-muted">Funds go to</dt>
           <dd>
-            the request escrow{" "}
+            request escrow{" "}
             <a className="num underline decoration-[var(--border-strong)] underline-offset-2" href={explorer("account", g.positionRequestAta)} target="_blank" rel="noreferrer">
               {shortAddr(g.positionRequestAta)}
             </a>{" "}
-            (owned by request <span className="num">{shortAddr(g.positionRequest)}</span>) until Jupiter&apos;s keeper executes; if it rejects, the keeper returns them.
+            until Jupiter&apos;s keeper executes; returned if rejected.
           </dd>
           <dt className="text-muted">Price bound</dt>
           <dd className="num">
@@ -504,7 +482,7 @@ function Review({ p, position, symbol, decimals, title, liqAfter }: { p: Prepare
             ≤ {lamports(p.sim.feeLamports)} · {p.sim.unitsConsumed?.toLocaleString() ?? "?"} CU used (limit {g.cuLimit.toLocaleString()})
           </dd>
           <dt className="text-muted">Rent</dt>
-          <dd>≈ 0.0037 SOL for the request accounts, refunded to you when the keeper closes the request</dd>
+          <dd>≈ 0.0037 SOL, refunded when the request closes</dd>
           {g.path === "sol" && (
             <>
               <dt className="text-muted">wSOL</dt>
@@ -566,8 +544,7 @@ function Status({ rec, st, onForget }: { rec: PendingRequest; st: PostSignState 
         {st?.k === "unknown" && <p>Status unknown: {st.reason}. Still checking; do not sign again. You can look the transaction up yourself: {tx}.</p>}
         {st?.k === "expired" && (
           <p>
-            Not landed: the transaction&apos;s blockhash expired (finalized block height passed its limit) and the network never recorded it{st.refused ? ` (refused: ${st.refused})` : ""}.
-            Nothing moved. You can prepare a new deposit.
+            Not landed: the transaction expired and was never recorded{st.refused ? ` (refused: ${st.refused})` : ""}. Nothing moved. You can try again.
           </p>
         )}
         {st?.k === "failed" && (
@@ -591,11 +568,10 @@ function Status({ rec, st, onForget }: { rec: PendingRequest; st: PostSignState 
           </p>
         )}
         {working && (k === "pending-keeper" || k === "unknown" || slow) && (
-          <p className="text-xs text-muted">
-            Only Jupiter&apos;s keeper can execute or close a request (the program&apos;s <code>closePositionRequest</code> requires the keeper&apos;s signature), so this app has no
-            cancel button. Request account: {link("account", rec.positionRequest)}. You can also check the position on{" "}
-            <a className="underline" href={JUP_PERPS_UI} target="_blank" rel="noreferrer">jup.ag/perps</a>. You can close this window: the request is remembered in this
-            browser and a new deposit for this position stays blocked until its outcome is known.
+          <p className="text-[13px] text-muted">
+            No cancel button: only Jupiter&apos;s keeper can execute or close a request. Request: {link("account", rec.positionRequest)} ·{" "}
+            <a className="underline" href={JUP_PERPS_UI} target="_blank" rel="noreferrer">jup.ag/perps</a>. You can close this window; a new deposit stays blocked until this
+            one resolves.
           </p>
         )}
         {working && age > FORGET_AFTER_MS && (
