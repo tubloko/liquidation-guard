@@ -64,7 +64,10 @@ Where the docs are silent, the rule was derived from on-chain observations, and 
 | Prices (same refresh) | 1 POST to `keeper-prod-api.gmtrade.xyz/graphql` for every token of the Store (no wallet, no mint list). Its origin is in the CSP `connect-src` (`lib/security/csp.mjs`). |
 
 So a wallet costs 1 account read share + 1 price request share per refresh and 1 scan per 5 min. The Telegram worker
-does the same per wallet on the server's RPC.
+(`lib/alerts/gmtradeBatch.ts`, like the lending one) keeps each wallet's listing in its Redis store (`gmt:disc:<wallet>`,
+re-listed after 10 min, at most 40 listings per run, 4 at a time, none after an RPC rate limit or past the run's time
+budget), then reads every listed wallet in one batch: one `getMultipleAccounts` per 100 keys and one price request per
+run. `/status` reads its wallet on its own.
 
 ## Self-check (2026-12-08)
 

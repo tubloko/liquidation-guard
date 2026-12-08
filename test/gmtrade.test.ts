@@ -404,3 +404,50 @@ describe("GMTrade rates as of now (validated on chain, docs/gmtrade.md)", () => 
     expect(r).toBeGreaterThan(Number(market.cfg.borrowingFeeAboveOptimal[side]) / 1e20);
   });
 });
+
+import { gmtradeBatch, DISCOVERY_TTL_MS as GMT_TTL } from "../lib/alerts/gmtradeBatch";
+import type { Store } from "../lib/alerts/telegram";
+const mapStore = (): Store & { m: Map<string, string> } => {
+  const m = new Map<string, string>();
+  return {
+    m,
+    get: async (k) => m.get(k) ?? null,
+    set: async (k, v) => (m.set(k, v), true),
+    del: async (k) => void m.delete(k),
+    sadd: async () => {},
+    srem: async () => {},
+    smembers: async () => [],
+  };
+};
+
+describe("GMTrade for the Telegram worker (batched, listings cached in the store)", () => {
+  const owners = fx.positions.map((p) => p.owner);
+  it("lists each wallet once per TTL, reads all wallets in one batch, reuses the cached listings", async () => {
+    const store = mapStore();
+    const { io, calls } = fakeIo();
+    let t = 1_000_000;
+    const b = gmtradeBatch(store, io, () => t);
+    await b.prefetch(owners, t + 30_000);
+    expect(calls.gpa.length).toBe(2);
+    expect(calls.gma.length).toBe(2); // positions, then their market (a fresh cache per run)
+    expect(calls.prices.length).toBe(1);
+    expect((await b.gmtrade(owners[0])).positions).toHaveLength(1);
+    expect([...store.m.keys()].sort()).toEqual(owners.map((o) => `gmt:disc:${o}`).sort());
+    t += 60_000;
+    await b.prefetch(owners, t + 30_000);
+    expect(calls.gpa.length).toBe(2); // cached listing reused
+    expect(b.stats).toMatchObject({ discovered: 0, reused: 2, notListed: 0 });
+    t += GMT_TTL;
+    await b.prefetch(owners, t + 30_000);
+    expect(calls.gpa.length).toBe(4);
+  });
+  it("after a rate limit no new listing starts; an unlisted wallet is an error, never 'no positions'", async () => {
+    const store = mapStore();
+    const { io, calls } = fakeIo({ failGpa: "getProgramAccounts: HTTP 429" });
+    const b = gmtradeBatch(store, io, () => 1);
+    await b.prefetch([W, W2, ...owners], 30_000);
+    expect(calls.gpa.length).toBeLessThanOrEqual(4); // at most one per concurrent worker, then stop
+    expect(b.stats.rateLimited).toBe(true);
+    await expect(b.gmtrade(W)).rejects.toThrow(/not listed/);
+  });
+});

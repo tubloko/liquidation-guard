@@ -28,7 +28,8 @@ export interface ReadDeps {
   gmtrade?: (wallet: string) => Promise<GmtradeWallet>;
 }
 
-/** One wallet's GMTrade positions on the server: one listing, one account read, one price request (docs/gmtrade.md). */
+/** One wallet's GMTrade positions on the server (the /status command): one listing, one account read, one price
+ *  request. The scheduled run reads all its wallets in one batch instead (./gmtradeBatch.ts). */
 export async function readGmtradeWallet(wallet: string): Promise<GmtradeWallet> {
   const io = rpcGmtradeIo({ timeoutMs: LENDING_CALL_TIMEOUT_MS });
   const d = await discoverGmtrade(wallet, io);
@@ -77,8 +78,8 @@ async function phoenixOrNull(wallet: string): Promise<PhoenixAccount | null> {
 }
 
 const DEFAULT_DEPS: ReadDeps = { jupiter: readJupiterWalletChain, marks: fetchMarks, phoenix: phoenixOrNull, lending: readLendingWallet, gmtrade: readGmtradeWallet };
-/** The production reads, with the borrow positions replaced (the worker passes its batched reader). */
-export const readDeps = (lending?: ReadDeps["lending"]): ReadDeps => ({ ...DEFAULT_DEPS, ...(lending ? { lending } : null) });
+/** The production reads, with the borrow / GMTrade positions replaced (the worker passes its batched readers). */
+export const readDeps = (lending?: ReadDeps["lending"], gmtrade?: ReadDeps["gmtrade"]): ReadDeps => ({ ...DEFAULT_DEPS, ...(lending ? { lending } : null), ...(gmtrade ? { gmtrade } : null) });
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 120);
 
 export async function readWatched(wallet: string, deps: ReadDeps = DEFAULT_DEPS): Promise<ReadResult> {
