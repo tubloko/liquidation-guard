@@ -1,5 +1,6 @@
 // GMTrade: decoders on real account bytes (owners replaced by synthetic keys), the liquidation rule against 14 real
 // liquidations, the wallet read (discovery shape, batching, fail-closed states) and the loader. docs/gmtrade.md.
+import { fileURLToPath } from "node:url";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -12,7 +13,7 @@ import { discover, discoveryFilters, marketPda, newReadCache, positionRow, readW
 import { GmtradeLoader } from "../lib/gmtrade/loader";
 import { syntheticKey } from "./synthetic";
 
-const FIX = path.join(path.dirname(new URL(import.meta.url).pathname), "fixtures/gmtrade");
+const FIX = path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures/gmtrade");
 const fx = JSON.parse(fs.readFileSync(path.join(FIX, "sol-usdc.json"), "utf8")) as {
   nowSec: number;
   market: { pubkey: string; data: string };
