@@ -56,7 +56,7 @@ export const paysFunding = (side: Side, f: bigint) => (side === "long" ? f > 0n 
 /**
  * Borrowing factor per second (x 1e20) for one side: the market's kink (or power) model at its current usage.
  * The usage definition was fitted on chain (docs/gmtrade.md): usage = max(reserved / (pool x reserve factor),
- * open interest / (pool x open-interest reserve factor)), capped at 1; reserved = open interest in tokens x index max
+ * reserved / (pool x open-interest reserve factor)), not capped at 1; reserved = open interest in tokens x index max
  * (longs) or open interest in USD (shorts); pool = the side's token amount x its min price (pure pools: half).
  * Only the side with the larger open interest pays (GMX docs). null when a price is missing.
  */
@@ -71,7 +71,7 @@ export function borrowRatePerSecond(m: GmMarket, side: Side, px: Prices): number
   const reserved = side === "long" ? u(poolTotal(m.pools.openInterestInTokens.long) * idx.max) : u(oi);
   const c = m.cfg;
   const rf = u(c.reserveFactor), orf = u(c.openInterestReserveFactor);
-  const usage = Math.min(1, Math.max(rf > 0 ? reserved / (poolUsd * rf) : 0, orf > 0 ? u(oi) / (poolUsd * orf) : 0));
+  const usage = Math.max(rf > 0 ? reserved / (poolUsd * rf) : 0, orf > 0 ? reserved / (poolUsd * orf) : 0);
   const opt = u(c.borrowingFeeOptimalUsage[side]);
   if (opt > 0) {
     const base = u(c.borrowingFeeBase[side]), above = u(c.borrowingFeeAboveOptimal[side]);
@@ -85,8 +85,9 @@ export function borrowRatePerSecond(m: GmMarket, side: Side, px: Prices): number
 /**
  * Funding factor per second (signed, fraction: > 0 longs pay) at the market's funding clock (`start`), evolved to
  * `now` by the adaptive-funding rule of the GMX docs (https://docs.gmx.io/docs/trading/fees/ "Adaptive funding"),
- * and `avg` = the factor charged per second over [clock, now] (docs "Accrual and settlement": the average of the
- * start and end rates; the end rate when the rate crosses zero). Validated against on-chain accrual: docs/gmtrade.md.
+ * and `avg` = the factor charged per second over [clock, now]. The docs ("Accrual and settlement") give two versions:
+ * the average of the start and end rates since v2.2.1, the end rate before. GMTrade charges the END rate: it matched
+ * the on-chain accrual in 72 / 72 market updates, the average in 64 / 72 (docs/gmtrade.md).
  *   imbalance = (|OI long - OI short| / (OI long + OI short)) ^ funding_fee_exponent      (USD open interest)
  *   imbalance > threshold for stable funding, or the larger side flipped: the rate moves toward the larger side
  *     paying by imbalance x increase factor per second; below the decrease threshold it decays toward zero by the
@@ -112,8 +113,7 @@ export function fundingRate(m: GmMarket, nowSec: number): FundingRate {
     f1 = Math.abs(f0) <= d ? 0 : f0 - Math.sign(f0) * d;
   }
   if (max > 0) f1 = Math.max(-max, Math.min(max, f1));
-  const avg = Math.sign(f0) !== Math.sign(f1) && f0 !== 0 && f1 !== 0 ? f1 : (f0 + f1) / 2;
-  return { start: f0, now: f1, avg };
+  return { start: f0, now: f1, avg: f1 };
 }
 
 /** Funding (USD x 1e20) this position accrues from the market's funding clock to now, when its side pays. */

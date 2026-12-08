@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { b64ToBytes } from "../lib/jupiter/bytes";
 import { GMTRADE_PROGRAM, GMTRADE_STORE, POSITION_DISC_B58, POSITION_SIZE, POSITION_SIZE_SLICE, USD_UNIT } from "../lib/gmtrade/constants";
 import { decodeMarket, decodePosition, type GmPosition } from "../lib/gmtrade/layout";
-import { isLiquidatable, minCollateralUsd, pendingFees, poolValue, pricePnl, valuate, type Prices, type TokenPrice } from "../lib/gmtrade/math";
+import { borrowRatePerSecond, fundingRate, isLiquidatable, minCollateralUsd, pendingFees, poolValue, pricePnl, valuate, type Prices, type TokenPrice } from "../lib/gmtrade/math";
 import { fetchPrices, parsePrices, pricesQuery } from "../lib/gmtrade/prices";
 import { discover, discoveryFilters, marketPda, newReadCache, positionRow, readWallets, type GmtradeIo } from "../lib/gmtrade/wallet";
 import { GmtradeLoader } from "../lib/gmtrade/loader";
@@ -372,5 +372,35 @@ describe("GMTrade: collateral in the index token (funding owed in that token mov
     // Holding the funding at its USD value instead would put the liquidation price far later (the bug this fixes).
     const usdHeld = (sizeUsd - v.thresholdUsd - v.fees.borrow - v.fees.close - v.fees.funding) / (v.tokens - v.collateralUsd / v.ref);
     expect(usdHeld === Infinity || usdHeld < 0 || usdHeld > v.liqPrice!).toBe(true);
+  });
+});
+
+describe("GMTrade rates as of now (validated on chain, docs/gmtrade.md)", () => {
+  const E = 10n ** 20n;
+  const withOi = (l: bigint, sh: bigint, f: bigint, clock = fx.nowSec) => ({
+    ...market,
+    pools: { ...market.pools, openInterest: { long: { pure: true, long: l, short: 0n }, short: { pure: true, long: sh, short: 0n } } },
+    fundingFactorPerSecond: f,
+    clocks: { ...market.clocks, funding: clock },
+  });
+  const inc = Number(market.cfg.fundingFeeIncreaseFactorPerSecond) / 1e20, max = Number(market.cfg.fundingFeeMaxFactorPerSecond) / 1e20;
+  it("adaptive funding: grows toward the larger side by imbalance x increase factor per second; the end rate is charged", () => {
+    const m = withOi(600n * E, 400n * E, 0n, fx.nowSec - 1000); // longs larger: imbalance 0.2 > 0.04
+    const r = fundingRate(m, fx.nowSec);
+    expect(r.now).toBeCloseTo(0.2 * inc * 1000, 20);
+    expect(r.avg).toBe(r.now);
+  });
+  it("a flipped imbalance moves the rate through zero toward the other side; |rate| <= max; one side empty = nothing accrues", () => {
+    const f = BigInt(Math.round(max * 0.5 * 1e20));
+    const r = fundingRate(withOi(100n * E, 900n * E, f, fx.nowSec - 10), fx.nowSec);
+    expect(r.now).toBeLessThan(r.start);
+    expect(fundingRate(withOi(900n * E, 100n * E, f, fx.nowSec - 1e9), fx.nowSec).now).toBeCloseTo(max, 20);
+    expect(fundingRate(withOi(0n, 100n * E, f), fx.nowSec).avg).toBe(0);
+  });
+  it("borrow usage is not capped at 1 (observed above-optimal rates beyond the 100% value)", () => {
+    const tight = { ...market, pools: { ...market.pools, primary: { ...market.pools.primary, long: market.pools.primary.long / 50n } } };
+    const side = poolValue(market.pools.openInterest.long, true) > poolValue(market.pools.openInterest.short, true) ? "long" : "short";
+    const r = borrowRatePerSecond(tight, side, prices)!;
+    expect(r).toBeGreaterThan(Number(market.cfg.borrowingFeeAboveOptimal[side]) / 1e20);
   });
 });
