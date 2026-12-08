@@ -183,7 +183,7 @@ const lrow = (i: number, over: Partial<LendingRow>): LendingRow => ({
   state: "safe", priceAgeS: 20, exposure: null, notes: [], rowId: `${OWNER}|kamino:L${i}`, owner: OWNER, ...over,
 });
 function lendingData(rows: LendingRow[], over: Partial<BoardData["lending"]> = {}): BoardData["lending"] {
-  return { rows, state: { card: { state: "ready" }, failed: {}, problem: null, total: 1 }, loading: false, depositOnly: 0, calls: { gma: 1, gpa: 0, tok: 0, wallets: 1, at: 1 }, retryAll: () => {}, ...over };
+  return { rows, state: { card: { state: "ready" }, failed: {}, problem: null, total: 1, pending: 0, pendingNote: null }, loading: false, depositOnly: 0, calls: { gma: 1, gpa: 0, tok: 0, wallets: 1, at: 1 }, retryAll: () => {}, ...over };
 }
 const render = (layout: BoardLayout, d: BoardData) => renderToStaticMarkup(h(BoardProvider, { value: d }, h(Board, { layout })));
 const cardsIn = (html: string) => [...html.matchAll(/<article class="wcard[^"]*" data-card="([\w-]+)" data-size="([sml])"/g)].map((m) => `${m[1]}:${m[2]}`);
@@ -230,7 +230,7 @@ describe("board", () => {
     expect(c.slice(c.indexOf('data-trigger="unpriced"'))).toMatch(/data-level="unknown"/);
   });
   it("Borrow positions fail closed: a protocol that could not be read is an error or a notice, never 'No borrow positions'", () => {
-    const failed = { card: { state: "ready" as const }, failed: { marginfi: 1 }, problem: "marginfi could not be read for 1 of 1 wallet", total: 1 };
+    const failed = { card: { state: "ready" as const }, failed: { marginfi: 1 }, problem: "marginfi could not be read for 1 of 1 wallet", total: 1, pending: 0, pendingNote: null };
     const none = card(render(presetLayout("borrower"), data(rows, { lending: lendingData([], { state: failed }) })), "borrow");
     expect(none).toMatch(/data-state="error"/);
     expect(none).toContain("marginfi could not be read for 1 of 1 wallet");
@@ -242,6 +242,13 @@ describe("board", () => {
     expect(empty).toMatch(/data-state="empty"/);
     expect(empty).toContain("No debt on Kamino, marginfi (main group) or Jupiter Lend for this wallet. 2 deposit-only accounts (no debt) not shown.");
     expect(card(render(presetLayout("borrower"), data(rows, { lending: lendingData([], { loading: true }) })), "borrow")).toMatch(/data-state="loading"/);
+    // still listing (rate-limited scans) is loading / a notice, never empty or an error
+    const listing = { card: { state: "ready" as const }, failed: {}, problem: null, total: 2, pending: 1, pendingNote: "Still listing positions for 1 of 2 wallets (paced to the RPC's limit; continues at each refresh)" };
+    expect(card(render(presetLayout("borrower"), data(rows, { lending: lendingData([], { state: listing }) })), "borrow")).toMatch(/data-state="loading"/);
+    const listingSome = card(render(presetLayout("borrower"), data(rows, { lending: lendingData([lrow(1, {})], { state: listing }) })), "borrow");
+    expect(listingSome).toMatch(/data-state="live"/);
+    expect(listingSome).toContain("Still listing positions for 1 of 2 wallets");
+    expect(listingSome).toContain("new positions appear within ~5 min (Retry lists them now)");
   });
   it("Closest to liquidation takes a borrow position when it is closer (by SOL move), and Summary shows what is borrowed", () => {
     const l = lrow(1, { distance: 0.031, state: "risk", liqPrice: 58.14 });

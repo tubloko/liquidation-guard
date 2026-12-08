@@ -376,7 +376,8 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
     return perps ? `${perps.replace(/\.$/, "")} · ${lendState.problem}.` : `May be missing positions. ${lendState.problem}.`;
   }, [venues, lendState.problem]);
   // Fail closed: when some wallet's venue could not be read, the headline is never Safe.
-  const headlineLevel = incomplete && (!closestLevel || closestLevel === "safe") ? (rows.length || lendRows.length ? "unknown" : undefined) : closestLevel;
+  // Fail closed: wallets whose lending positions are still being listed never let the headline read Safe either.
+  const headlineLevel = (incomplete || lendState.pending > 0) && (!closestLevel || closestLevel === "safe") ? (rows.length || lendRows.length ? "unknown" : undefined) : closestLevel;
   const [alertsFor, setAlertsFor] = useState<string | null>(null);
   const openAlerts = useCallback(
     (a: string | null) => {
@@ -393,7 +394,7 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
   );
   const retryAll = useCallback(() => shown.forEach((a) => multi.retry(a)), [shownKey, multi.retry]); // eslint-disable-line react-hooks/exhaustive-deps
   const retryLending = useCallback(() => shown.forEach((a) => lend.retry(a)), [shownKey, lend.retry]); // eslint-disable-line react-hooks/exhaustive-deps
-  const lendLoading = lendRows.length === 0 && shown.some((a) => !lend.state[a]?.data && !lend.state[a]?.error);
+  const lendLoading = lendRows.length === 0 && (lendState.pending > 0 || shown.some((a) => !lend.state[a]?.data && !lend.state[a]?.error));
   const depositOnly = shown.reduce((s, a) => s + (lend.state[a]?.data?.depositOnly ?? 0), 0);
   const select = useCallback((a: string | "all") => setFilter(a), []);
   const onRowAlert = useCallback((id: string) => openAlerts(ownerOf(id)), [openAlerts]);

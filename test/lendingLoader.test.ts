@@ -129,3 +129,50 @@ describe("lending rows", () => {
     expect(lendingCardState([{ error: "HTTP 503" }], 2).problem).toBe("Lending positions could not be read");
   });
 });
+
+describe("lending loader under the scan budget", () => {
+  it("a cold start of 20 wallets is paced: after a rate limit the rest wait (pending, not failed) and are listed at later refreshes", async () => {
+    let now = 10_000_000;
+    let budget = 9; // scans allowed per refresh (a stand-in for the proxy's per-IP scan bucket)
+    const calls = { gpa: 0, tok: 0, gma: 0 };
+    const limited = () => Object.assign(new Error("getProgramAccounts: HTTP 429"), { status: 429 });
+    const io: LendingIo = {
+      async gpa() {
+        if (budget-- <= 0) throw limited();
+        calls.gpa++;
+        return [];
+      },
+      async tokenAccounts() {
+        if (budget-- <= 0) throw limited();
+        calls.tok++;
+        return [];
+      },
+      async gma(keys) {
+        calls.gma++;
+        return keys.map(() => null);
+      },
+    };
+    const wallets = Array.from({ length: 20 }, (_, i) => syntheticKey(`lending/loader-cold-${i}`));
+    const l = new LendingLoader({ io, now: () => now });
+    l.setWallets(wallets);
+    await l.settle();
+    const pendingOf = () => wallets.filter((w) => l.get(w).data?.pending).length;
+    const failedOf = () => wallets.filter((w) => Object.keys(l.get(w).data?.failed ?? {}).length).length;
+    expect(failedOf()).toBe(0);
+    expect(pendingOf()).toBeGreaterThan(10);
+    expect(lendingCardState(wallets.map((w) => l.get(w)), now)).toMatchObject({ problem: null, pendingNote: expect.stringMatching(/^Still listing positions for \d+ of 20 wallets/) });
+    for (let i = 0; i < 10 && pendingOf() > 0; i++) {
+      now += 20_000;
+      budget = 9;
+      await l.refresh();
+      await l.settle();
+    }
+    expect(pendingOf()).toBe(0);
+    expect(failedOf()).toBe(0);
+    expect(calls.gpa + calls.tok).toBe(60); // 3 scans per wallet, each once
+  });
+  it("a list that could not be re-read is used and named as possibly out of date", () => {
+    const s = { data: { positions: [], depositOnly: 0, failed: {}, outdated: { kamino: 1_000_000 } }, at: 1_400_000 };
+    expect(lendingCardState([s], 1_600_000).problem).toBe("Kamino position list may be out of date for 1 of 1 wallet (re-listing failed; listed 10 min ago)");
+  });
+});

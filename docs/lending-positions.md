@@ -27,6 +27,9 @@ The liquidation rules and decoders are the ones the market-wide lending levels u
   lending reads failing for more than 60 s (old numbers kept, risk Unknown).
 - A protocol that cannot be read for a wallet is named in the card ("marginfi could not be read for 1 of 2
   wallets"), in Closest and Summary; with nothing to show the card is an error, never "No borrow positions".
+- A list that could not be re-read keeps the previous one and says so ("Kamino position list may be out of date …
+  listed 12 min ago"). A rate-limited scan is not a failure: the wallet is "still listing" (the card notice; the
+  headline never reads Safe meanwhile) and is listed at the next refreshes, oldest list first.
 
 Closest to liquidation takes a borrow position when its SOL distance is smaller than every perps distance. Alerts
 (in-tab and Telegram) watch the SOL distance and fire "at or past its liquidation price" for positions past the

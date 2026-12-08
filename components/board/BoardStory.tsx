@@ -143,7 +143,7 @@ export default function BoardStory({ rows: n, technique }: { rows: number; techn
     closestLending: lendingFirst,
     lending: {
       rows: lendRows,
-      state: { card: { state: base.current ? "ready" : "loading" }, failed: {}, problem: null, total: only ? 1 : WALLETS.length },
+      state: { card: { state: base.current ? "ready" : "loading" }, failed: {}, problem: null, total: only ? 1 : WALLETS.length, pending: 0, pendingNote: null },
       loading: !base.current,
       depositOnly: 1,
       calls: { gma: 1, gpa: 0, tok: 0, wallets: WALLETS.length, at: base.current ? 1 : undefined },

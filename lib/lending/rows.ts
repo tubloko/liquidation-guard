@@ -5,6 +5,7 @@ import { venueCard, type VenueCard } from "../multi/venueState";
 import { venueStale, type VenueState } from "../multi/loader";
 import type { WalletTag } from "../watchlist/types";
 import type { Watched } from "../alerts/crossing";
+import { fmtAge } from "../format";
 import { positionPair, PROTOCOL_NAME, type LendingPosition, type LendingWallet } from "./wallet";
 
 export type LendingRow = LendingPosition & {
@@ -43,6 +44,10 @@ export interface LendingCardState {
   problem: string | null;
   /** Wallets on screen. */
   total: number;
+  /** Wallets with a protocol not listed yet (rate-limited scans, retried every refresh): not failed, not empty. */
+  pending: number;
+  /** "Still listing positions for 3 of 20 wallets ..." or null. */
+  pendingNote: string | null;
 }
 
 export function lendingCardState(states: VenueState<LendingWallet>[], now: number): LendingCardState {
@@ -50,10 +55,24 @@ export function lendingCardState(states: VenueState<LendingWallet>[], now: numbe
   const failed: Partial<Record<LendingProtocol, number>> = {};
   for (const s of states) for (const p of LENDING_PROTOCOLS) if (s.data?.failed[p]) failed[p] = (failed[p] ?? 0) + 1;
   const parts: string[] = [];
+  const n = states.length, ws = (k: number) => `${k} of ${n} wallet${n === 1 ? "" : "s"}`;
   if (card.state === "error") parts.push("Lending positions could not be read");
   else if (card.state === "degraded") parts.push(`Lending: ${card.failed} of ${card.total} wallet${card.total === 1 ? "" : "s"} failed`);
-  for (const p of LENDING_PROTOCOLS) if (failed[p]) parts.push(`${PROTOCOL_NAME[p]} could not be read for ${failed[p]} of ${states.length} wallet${states.length === 1 ? "" : "s"}`);
-  return { card, failed, problem: parts.length ? parts.join(" · ") : null, total: states.length };
+  for (const p of LENDING_PROTOCOLS) if (failed[p]) parts.push(`${PROTOCOL_NAME[p]} could not be read for ${ws(failed[p]!)}`);
+  // Re-listing failed: the previous list is used; new positions opened since may be missing.
+  for (const p of LENDING_PROTOCOLS) {
+    const ats = states.map((s) => s.data?.outdated?.[p]).filter((x): x is number => typeof x === "number");
+    if (ats.length) parts.push(`${PROTOCOL_NAME[p]} position list may be out of date for ${ws(ats.length)} (re-listing failed; listed ${fmtAge(now - Math.min(...ats))} ago)`);
+  }
+  const pending = states.filter((s) => s.data?.pending && Object.keys(s.data.pending).length).length;
+  return {
+    card,
+    failed,
+    problem: parts.length ? parts.join(" · ") : null,
+    total: n,
+    pending,
+    pendingNote: pending ? `Still listing positions for ${ws(pending)} (paced to the RPC's limit; continues at each refresh)` : null,
+  };
 }
 
 /** The lending row closest to liquidation by SOL distance (known risk only), or null. */

@@ -123,12 +123,27 @@ export interface LendingPosition {
 }
 
 export interface Discovery {
+  /** When this discovery should count from (0: repeat it at the next refresh, e.g. after a rate limit). */
   at: number;
   kamino?: string[];
   marginfi?: string[];
   jlend?: string[];
   errors: Partial<Record<LendingProtocol, string>>;
+  /** Time each protocol's list was last read successfully. */
+  okAt?: Partial<Record<LendingProtocol, number>>;
+  /** Re-listing failed and the previous list is used: the time that list was read (shown as "may be out of date"). */
+  outdated?: Partial<Record<LendingProtocol, number>>;
+  /** Not listed yet because the RPC rate-limited the scan: neither failed nor empty; retried at the next refresh. */
+  pending?: Partial<Record<LendingProtocol, true>>;
+  /** A scan was rate-limited: the loader stops listing further wallets until the next refresh. */
+  rateLimited?: boolean;
 }
+
+/** An RPC refusal that means "slow down" (HTTP 429, our scan budget): queue, do not report a failure. */
+export const isRateLimit = (e: unknown) => {
+  const x = e as { status?: unknown; message?: unknown } | null;
+  return x?.status === 429 || /\b429\b|rate limit/i.test(String(x?.message ?? ""));
+};
 
 export interface LendingWallet {
   positions: LendingPosition[];
@@ -136,6 +151,10 @@ export interface LendingWallet {
   depositOnly: number;
   /** Protocols that could not be read for this wallet (discovery or decode), with the reason. */
   failed: Partial<Record<LendingProtocol, string>>;
+  /** Protocols whose position list could not be re-read: the list from this time is used (may miss new positions). */
+  outdated?: Partial<Record<LendingProtocol, number>>;
+  /** Protocols not listed yet (rate-limited): their positions are not known, neither failed nor empty. */
+  pending?: Partial<Record<LendingProtocol, true>>;
 }
 
 export const RULE: Record<LendingProtocol, string> = {
@@ -178,14 +197,23 @@ export function isBareNftMint(b: Uint8Array | null): boolean {
 }
 
 export async function discover(owner: string, io: LendingIo, prev?: Discovery, now = Date.now()): Promise<Discovery> {
-  const out: Discovery = { at: now, errors: {} };
+  const out: Discovery = { at: now, errors: {}, okAt: {}, outdated: {}, pending: {} };
+  let limited = false;
   const keep = (p: LendingProtocol, e: unknown) => {
-    // A failed discovery keeps the previous list (accounts are still re-read); without one the protocol is failed.
-    if (prev?.[p]) out[p] = prev[p];
+    // A failed discovery keeps the previous list (accounts are still re-read, the card says the list may be out of
+    // date); without one the protocol is failed, or pending when the RPC only asked to slow down.
+    if (isRateLimit(e)) limited = true;
+    if (prev?.[p]) {
+      out[p] = prev[p];
+      out.outdated![p] = prev.okAt?.[p] ?? prev.at;
+      out.okAt![p] = prev.okAt?.[p] ?? prev.at;
+    } else if (isRateLimit(e)) out.pending![p] = true;
     else out.errors[p] = msg(e);
   };
+  const ok = (p: LendingProtocol) => (out.okAt![p] = now);
   try {
     out.kamino = (await io.gpa(K.KLEND_PROGRAM, [{ dataSize: K.OBLIGATION_SIZE }, { memcmp: { offset: 64, bytes: owner } }], KEYS_ONLY)).map((a) => a.pubkey);
+    ok("kamino");
   } catch (e) {
     keep("kamino", e);
   }
@@ -193,6 +221,7 @@ export async function discover(owner: string, io: LendingIo, prev?: Discovery, n
     out.marginfi = (
       await io.gpa(M.MARGINFI_PROGRAM, [{ dataSize: M.ACCOUNT_SIZE }, { memcmp: { offset: 8, bytes: M.MARGINFI_GROUP } }, { memcmp: { offset: 40, bytes: owner } }], KEYS_ONLY)
     ).map((a) => a.pubkey);
+    ok("marginfi");
   } catch (e) {
     keep("marginfi", e);
   }
@@ -211,8 +240,14 @@ export async function discover(owner: string, io: LendingIo, prev?: Discovery, n
       }
     }
     out.jlend = mints.map((m) => mintToPosition.get(m)).filter((x): x is string => !!x);
+    ok("jlend");
   } catch (e) {
     keep("jlend", e);
+  }
+  // Rate-limited: count this discovery from the previous one (or from 0), so it is repeated at the next refresh.
+  if (limited) {
+    out.at = prev?.at ?? 0;
+    out.rateLimited = true;
   }
   return out;
 }
@@ -336,6 +371,8 @@ export async function readWallets(wallets: { owner: string; discovery: Discovery
   const out: Record<string, LendingWallet> = {};
   for (const w of wallets) {
     const lw: LendingWallet = { positions: [], depositOnly: 0, failed: { ...w.discovery.errors } };
+    if (w.discovery.outdated && Object.keys(w.discovery.outdated).length) lw.outdated = { ...w.discovery.outdated };
+    if (w.discovery.pending && Object.keys(w.discovery.pending).length) lw.pending = { ...w.discovery.pending };
     for (const a of w.discovery.kamino ?? []) addOrFail(lw, "kamino", () => kaminoPosition(a, w.owner, f, ctx));
     for (const a of w.discovery.marginfi ?? []) addOrFail(lw, "marginfi", () => marginfiPosition(a, w.owner, f, ctx));
     for (const a of w.discovery.jlend ?? []) addOrFail(lw, "jlend", () => jlendPosition(a, f, ctx));

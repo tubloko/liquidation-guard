@@ -50,7 +50,8 @@ class FakeChain implements LendingIo {
   }
   async tokenAccounts(owner: string) {
     this.calls.tok++;
-    if (this.fail.has("token")) throw new Error("HTTP 429");
+    if (this.fail.has("token")) throw new Error("HTTP 503");
+    if (this.fail.has("token-429")) throw Object.assign(new Error("getTokenAccountsByOwner: HTTP 429"), { status: 429 });
     return (this.tokens.get(owner) ?? []).map((t) => t.slice(TOKEN_SLICE.offset, TOKEN_SLICE.length));
   }
   async gma(keys: string[]) {
@@ -322,7 +323,29 @@ describe("per-wallet Jupiter Lend (recorded vault accounts; NFT, position and pr
     const { chain, owner } = chainFor(0);
     chain.fail.add("token");
     const w = await read(chain, owner);
-    expect(w.failed.jlend).toMatch(/429/);
+    expect(w.failed.jlend).toMatch(/503/);
+  });
+
+  it("a rate limit is not a failure: never listed -> pending (retried next refresh); listed before -> old list, marked out of date", async () => {
+    const { chain, owner, posKey } = chainFor(0);
+    chain.fail.add("token-429");
+    const d = await discover(owner, chain, undefined, 5_000);
+    expect(d.pending).toEqual({ jlend: true });
+    expect(d.errors).toEqual({});
+    expect(d.rateLimited).toBe(true);
+    expect(d.at).toBe(0);
+    const w = (await readWallets([{ owner, discovery: d }], chain)).wallets[owner];
+    expect(w.pending).toEqual({ jlend: true });
+    expect(w.failed).toEqual({});
+    chain.fail.delete("token-429");
+    const good = await discover(owner, chain, undefined, 10_000);
+    expect(good.okAt?.jlend).toBe(10_000);
+    chain.fail.add("token-429");
+    const again = await discover(owner, chain, good, 400_000);
+    expect(again.jlend).toEqual([posKey]);
+    expect(again.outdated).toEqual({ jlend: 10_000 });
+    expect(again.at).toBe(10_000); // repeated at the next refresh
+    expect((await readWallets([{ owner, discovery: again }], chain)).wallets[owner].outdated).toEqual({ jlend: 10_000 });
   });
 });
 

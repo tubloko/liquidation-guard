@@ -82,7 +82,7 @@ export function BorrowPositionsCard(slot: CardSlot) {
   const allFailed = st.total > 0 && LENDING_PROTOCOLS.every((p) => (st.failed[p] ?? 0) === st.total);
   // Fail closed (as the venue cards): a protocol that failed with nothing to show is an ERROR, never "no positions".
   const state: CardState =
-    L.loading || st.card.state === "loading"
+    L.loading || st.card.state === "loading" || (rows.length === 0 && st.pending > 0 && !st.problem)
       ? "loading"
       : st.card.state === "error" || (rows.length === 0 && (st.card.state === "degraded" || allFailed || Object.keys(st.failed).length > 0))
         ? "error"
@@ -103,10 +103,10 @@ export function BorrowPositionsCard(slot: CardSlot) {
       staleFor={st.card.state === "degraded" && st.card.ageMs !== null ? fmtAge(st.card.ageMs) : undefined}
       age={rows.length ? <span className="num">{rows.length}</span> : undefined}
       notice={
-        st.problem ? (
+        st.problem || st.pendingNote ? (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span>
-              <b className="font-semibold">{st.problem}.</b> Positions there may be missing from this list; nothing was guessed.
+              {st.problem && <b className="font-semibold">{st.problem}.</b>} {st.pendingNote ? `${st.pendingNote}. ` : ""}Positions there may be missing from this list; nothing was guessed.
             </span>
             <button className="btn btn-sm" onClick={L.retryAll}>
               <Reset size={13} /> Retry
@@ -125,8 +125,9 @@ export function BorrowPositionsCard(slot: CardSlot) {
       onRetry={L.retryAll}
       provenance={
         <>
-          Each protocol&apos;s own liquidation rule on its own prices, decoded from chain; distance = the SOL move to that threshold. Refreshed every 20 s while this tab is visible
-          {c.at ? ` (last refresh: ${c.gma} account read${c.gma === 1 ? "" : "s"}${c.gpa + c.tok ? ` + ${c.gpa + c.tok} discovery scan${c.gpa + c.tok === 1 ? "" : "s"}` : ""} for ${c.wallets} wallet${c.wallets === 1 ? "" : "s"})` : ""}.
+          Each protocol&apos;s own liquidation rule on its own prices, decoded from chain; distance = the SOL move to that threshold. Values refresh every 20 s while this tab is visible; new
+          positions appear within ~5 min (Retry lists them now)
+          {c.at ? ` · last refresh: ${c.gma} account read${c.gma === 1 ? "" : "s"}${c.gpa + c.tok ? ` + ${c.gpa + c.tok} listing scan${c.gpa + c.tok === 1 ? "" : "s"}` : ""} for ${c.wallets} wallet${c.wallets === 1 ? "" : "s"}` : ""}.
         </>
       }
     >

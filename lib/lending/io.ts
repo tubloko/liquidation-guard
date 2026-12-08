@@ -9,6 +9,8 @@ export interface CallCount { gpa: number; tok: number; gma: number }
 export const noCalls = (): CallCount => ({ gpa: 0, tok: 0, gma: 0 });
 
 export function rpcLendingIo(o: RpcOptions = {}, count: CallCount = noCalls()): LendingIo & { count: CallCount } {
+  // Scans are retried once at most: a rate limit is handled by the loader (it lists the wallet at the next refresh).
+  const scanOpts: RpcOptions = { ...o, retries: Math.min(o.retries ?? 1, 1) };
   return {
     count,
     async gpa(program, filters, slice) {
@@ -16,7 +18,7 @@ export function rpcLendingIo(o: RpcOptions = {}, count: CallCount = noCalls()): 
       const r = await rpc<{ pubkey: string; account: { data: [string, string] } }[]>(
         "getProgramAccounts",
         [program, { encoding: "base64", commitment: "confirmed", filters, dataSlice: slice }],
-        o,
+        scanOpts,
       );
       return r.map((a) => ({ pubkey: a.pubkey, data: b64ToBytes(a.account.data[0]) }));
     },
@@ -25,7 +27,7 @@ export function rpcLendingIo(o: RpcOptions = {}, count: CallCount = noCalls()): 
       const r = await rpc<{ value: { account: { data: [string, string] } }[] }>(
         "getTokenAccountsByOwner",
         [owner, { programId: TOKEN_PROGRAM }, { encoding: "base64", commitment: "confirmed", dataSlice: TOKEN_SLICE }],
-        o,
+        scanOpts,
       );
       return r.value.map((a) => b64ToBytes(a.account.data[0]));
     },

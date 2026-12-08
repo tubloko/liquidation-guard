@@ -93,11 +93,25 @@ export class LendingLoader {
     const c0 = c ? { ...c } : null;
     for (const a of owners) this.patch(a, (s) => ({ ...s, inflight: true }));
     const every = this.d.discoveryMs ?? DISCOVERY_MS;
-    for (const a of owners) {
+    // Wallets one after another, oldest list first. After a rate limit, the rest wait for the next refresh (20 s):
+    // a wallet never listed is shown as "still listing", one listed before keeps its list.
+    const due = owners
+      .filter((a) => {
+        const prev = this.discoveries.get(a);
+        return !prev || this.forced.has(a) || this.now() - prev.at >= every;
+      })
+      .sort((x, y) => (this.discoveries.get(x)?.at ?? -1) - (this.discoveries.get(y)?.at ?? -1));
+    let limited = false;
+    for (const a of due) {
       const prev = this.discoveries.get(a);
-      if (prev && !this.forced.has(a) && this.now() - prev.at < every) continue;
+      if (limited) {
+        if (!prev) this.discoveries.set(a, { at: 0, errors: {}, pending: { kamino: true, marginfi: true, jlend: true } });
+        continue;
+      }
       this.forced.delete(a);
-      this.discoveries.set(a, await discover(a, this.d.io, prev, this.now()));
+      const d = await discover(a, this.d.io, prev, this.now());
+      this.discoveries.set(a, d);
+      if (d.rateLimited) limited = true;
     }
     try {
       const r = await readWallets(
