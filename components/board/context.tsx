@@ -1,0 +1,60 @@
+"use client";
+// What the cards on the board read. The cockpit (components/cockpit/Cockpit.tsx) loads the data and provides this
+// value; the dev-only story (components/board/BoardStory.tsx) provides the same shape from synthetic rows. Cards
+// never fetch wallet data themselves; market-wide data (maps, lending levels) is polled by the card that shows it.
+import { createContext, useContext, type ReactNode } from "react";
+import type { CockpitRow, Totals } from "@/lib/multi/merge";
+import type { VenueCard } from "@/lib/multi/venueState";
+import type { WhatIfPosition } from "@/lib/risk-core/whatIf";
+import type { MarketMap } from "@/lib/data/mapSchema";
+import type { Marks } from "@/lib/jupiter/prices";
+import type { WalletSummary, WalletTag } from "@/lib/watchlist/types";
+import type { RiskLevel } from "@/components/ui/risk";
+import type { CardId } from "@/lib/layout/presets";
+
+export interface AlertItem { id: string; label: string; distance: number | null; liquidated: boolean }
+
+export interface BoardData {
+  /** Selected wallet, or null for all watched wallets. */
+  only: string | null;
+  addresses: string[];
+  tags: Record<string, WalletTag>;
+  summaries: Record<string, WalletSummary>;
+  /** Rows of the wallets on screen, closest to liquidation first. */
+  rows: CockpitRow[];
+  totals: Totals;
+  /** Fail-closed headline level (Unknown when any row is unknown and nothing known is at risk). */
+  closestLevel?: RiskLevel;
+  /** Nothing arrived yet for the wallets on screen. */
+  loadingFirst: boolean;
+  venues: { jupiter: VenueCard; phoenix: VenueCard };
+  whatIf: WhatIfPosition[];
+  whatIfTags: Record<string, WalletTag>;
+  /** Market maps fresh enough to compare with the live mark (SOL is always requested). */
+  maps: Partial<Record<string, MarketMap>>;
+  mapsError?: string;
+  marks: Marks;
+  marksError?: string;
+  alertItems: AlertItem[];
+  alertScope: string;
+  waitlistEnabled: boolean;
+  select: (address: string | "all") => void;
+  addCollateral: (id: string) => void;
+  canAdd: (r: { id: string }) => boolean;
+  /** Bell on a position row. */
+  onRowAlert?: (id: string) => void;
+  retry: (address: string) => void;
+  retryAll: () => void;
+  /** Scroll a card into view (no-op when it is not on the board). */
+  focusCard: (id: CardId) => void;
+  /** Per-wallet controls that need the wallet adapter (connect / switch to sign / switch prompt). */
+  walletControls?: (address: string) => { action?: ReactNode; notice?: ReactNode };
+}
+
+const Ctx = createContext<BoardData | null>(null);
+export const BoardProvider = Ctx.Provider;
+export function useBoard(): BoardData {
+  const v = useContext(Ctx);
+  if (!v) throw new Error("useBoard outside BoardProvider");
+  return v;
+}

@@ -162,8 +162,17 @@ and the RPC button says "fallback".
 Dark by default with a light theme (toggle in the header, stored in the browser), tokens in `app/globals.css`, one small
 component layer in `components/ui/` (no UI kit, no chart library: charts are hand-written SVG drawn 1:1 in CSS px).
 Risk is always colour + icon + text: Safe (≥ 10% from liquidation), Watch (5–10%), Danger (< 5%), Liquidated. Motion
-respects `prefers-reduced-motion`. The what-if chart is itself the slider (a native range input stretched over it), so
-keyboard and screen readers get a real slider.
+follows `prefers-reduced-motion` and the "Reduce motion" switch in the header (stored in the browser; every effect has
+a static fallback). The what-if chart is itself the slider (a native range input stretched over it), so keyboard and
+screen readers get a real slider.
+
+The cockpit (`/w/<address>`, `/wallets`) is a board of cards ("Waterline" redesign, steps 1–2 of
+[`docs/design/2026-12-08-redesign/SPEC.md`](docs/design/2026-12-08-redesign/SPEC.md)): three role presets (Perps trader /
+Borrower / Everything) deal a ready set of cards, and the chosen role is kept in this browser
+(`localStorage["lg:layout:v1"]`). Every card has the same shell: header, risk rail, a provenance line saying how its
+number is made, and loading / empty / error / stale states. "Borrow positions" (per-wallet lending positions) is shown
+as planned: nothing reads them yet, so it shows no numbers. Reordering, resizing and hiding cards is not built yet.
+Frame and contrast measurements: [`MEASUREMENTS.md`](docs/design/2026-12-08-redesign/MEASUREMENTS.md).
 
 Screenshots (dark and light, desktop 1440 and mobile 375) are in [`docs/screenshots`](docs/screenshots). To retake them
 and run the visual smoke check (uses your installed Chrome through `playwright-core`; it stops at the simulation result
@@ -175,7 +184,9 @@ npm run screenshots -- --label after            # add --theme light for the ligh
 ```
 
 `/design` is the sample-data reference the multi-wallet cockpit was built from (watchlist, wallet groups, switch prompt,
-own-RPC setting). It answers 404 unless the server runs with `DESIGN_PREVIEW=1`.
+own-RPC setting) and `/design/board` is the card board with synthetic positions (used for the `waterline-step2-*`
+screenshots, `scripts/waterline-screenshots.mjs`, and for the re-deal frame measurement, `scripts/measure-redeal.mjs`).
+Both answer 404 unless the server runs with `DESIGN_PREVIEW=1`.
 
 ## Run locally
 

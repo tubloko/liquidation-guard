@@ -7,12 +7,12 @@ import { Bell, External } from "@/components/ui/icons";
 
 const BOT = process.env.NEXT_PUBLIC_TELEGRAM_BOT;
 
-export default function TelegramSubscribe({ address }: { address: string }) {
+export default function TelegramSubscribe({ address, bare = false }: { address: string; /** Inside a board card: no card chrome of its own. */ bare?: boolean }) {
   const [pct, setPct] = useState(10);
   if (!BOT) return null;
   const href = `https://t.me/${encodeURIComponent(BOT)}?start=${startPayload(address, pct)}`;
   return (
-    <section aria-label="Telegram alerts" className="card flex flex-col gap-3 p-4 text-sm">
+    <section aria-label="Telegram alerts" className={bare ? "flex flex-col gap-3 border-t border-line pt-3 text-sm" : "card flex flex-col gap-3 p-4 text-sm"}>
       <h2 className="flex items-center gap-2 text-[15px] font-semibold tracking-tight">
         <Bell size={16} className="text-accent" /> Alert in Telegram
       </h2>

@@ -5,6 +5,7 @@ import AddressInput from "@/components/wallet/AddressInput";
 import { isValidAddress } from "@/lib/jupiter/pdas";
 import { shortAddr } from "@/lib/format";
 import { XOctagon } from "@/components/ui/icons";
+import { waitlistEnv } from "@/lib/waitlist/waitlist";
 
 export async function generateMetadata({ params }: { params: Promise<{ address: string }> }): Promise<Metadata> {
   const { address } = await params;
@@ -32,5 +33,6 @@ export default async function WalletPage({ params }: { params: Promise<{ address
       </div>
     );
   }
-  return <Cockpit initial={address} />;
+  // The waitlist form is shown only when its storage is configured (read on the server; never sent to the browser).
+  return <Cockpit initial={address} waitlistEnabled={!!waitlistEnv(process.env)} />;
 }

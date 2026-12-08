@@ -25,7 +25,7 @@ function save(a: string, s: Saved) {
  * `address` is the storage key of the setting (a wallet, or e.g. "all" for every watched wallet); `scope` is the
  * wording of what is watched ("any position" by default, "any position in any watched wallet" in the combined cockpit).
  */
-export default function InTabAlerts({ address, items, scope = "any position" }: { address: string; items: Watched[]; scope?: string }) {
+export default function InTabAlerts({ address, items, scope = "any position", bare = false }: { address: string; items: Watched[]; scope?: string; /** Inside a board card: no card chrome of its own. */ bare?: boolean }) {
   const [cfg, setCfg] = useState<Saved>({ on: false, pct: 10 });
   const [loaded, setLoaded] = useState(false);
   const [perm, setPerm] = useState<NotificationPermission | "unsupported">("default");
@@ -79,7 +79,7 @@ export default function InTabAlerts({ address, items, scope = "any position" }: 
   };
 
   return (
-    <section aria-label="Alerts" className="card flex flex-col gap-3 p-4 text-sm">
+    <section aria-label="Alerts" className={bare ? "flex flex-col gap-3 text-sm" : "card flex flex-col gap-3 p-4 text-sm"}>
       <div className="flex items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-[15px] font-semibold tracking-tight">
           <Bell size={16} className="text-accent" /> Alert in this tab

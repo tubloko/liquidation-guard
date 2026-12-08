@@ -34,9 +34,11 @@ interface Props {
   marks: Partial<Record<string, number>>;
   /** Optional wallet of each position (multi-wallet cockpit): position id -> wallet chip. */
   tags?: Record<string, WalletTag>;
+  /** Inside a board card: no card chrome and no title of its own (the card has them). */
+  bare?: boolean;
 }
 
-function WhatIfPanel({ positions, maps, marks, tags }: Props) {
+function WhatIfPanel({ positions, maps, marks, tags, bare = false }: Props) {
   // Markets ordered by their closest liquidation (the riskiest market opens first).
   const markets = useMemo(() => {
     const closest = new Map<string, number>();
@@ -50,9 +52,10 @@ function WhatIfPanel({ positions, maps, marks, tags }: Props) {
   const active = market && markets.includes(market) ? market : markets[0] ?? null;
   if (!active) return null;
   return (
-    <section aria-labelledby="whatif-h" className="card flex flex-col gap-4 p-4 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+    <section id="whatif" aria-labelledby={bare ? undefined : "whatif-h"} aria-label={bare ? "What-if price slider" : undefined} className={bare ? "flex flex-col gap-4" : "card flex flex-col gap-4 p-4 sm:p-6"}>
+      <div className={`flex flex-wrap items-center justify-between gap-3 ${bare && markets.length < 2 ? "hidden" : ""}`}>
+        <div className={bare ? "text-xs text-muted" : "hidden"}>Drag the chart.</div>
+        <div className={bare ? "hidden" : "flex items-center gap-3"}>
           <span className="grid h-9 w-9 place-items-center rounded-lg bg-surface-2 text-accent ring-1 ring-line">
             <Sliders size={18} />
           </span>

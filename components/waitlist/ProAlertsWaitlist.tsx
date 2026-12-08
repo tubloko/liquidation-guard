@@ -8,7 +8,7 @@ import { CONSENT_TEXT, CONTACT_ERROR, HONEYPOT_FIELD, parseContact } from "@/lib
 
 type State = { kind: "idle" } | { kind: "busy" } | { kind: "done"; message: string } | { kind: "error"; message: string };
 
-export default function ProAlertsWaitlist({ enabled, page }: { enabled: boolean; page: string }) {
+export default function ProAlertsWaitlist({ enabled, page, bare = false }: { enabled: boolean; page: string; /** Inside a board card: no card chrome and no title of its own. */ bare?: boolean }) {
   const [contact, setContact] = useState("");
   const [consent, setConsent] = useState(false);
   const [trap, setTrap] = useState(""); // honeypot
@@ -33,13 +33,15 @@ export default function ProAlertsWaitlist({ enabled, page }: { enabled: boolean;
   };
 
   return (
-    <section className="card relative p-4 sm:p-5" aria-labelledby="pro-alerts-title">
+    <section className={bare ? "relative" : "card relative p-4 sm:p-5"} aria-labelledby={bare ? undefined : "pro-alerts-title"} aria-label={bare ? "Pro alerts waitlist" : undefined}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-2xl">
-          <h2 id="pro-alerts-title" className="flex items-center gap-2 text-sm font-semibold">
-            <Bell size={16} /> Pro alerts <span className="badge">coming soon</span>
-          </h2>
-          <p className="mt-1.5 text-sm text-muted">
+          {!bare && (
+            <h2 id="pro-alerts-title" className="flex items-center gap-2 text-sm font-semibold">
+              <Bell size={16} /> Pro alerts <span className="badge">coming soon</span>
+            </h2>
+          )}
+          <p className={bare ? "text-[13px] text-muted" : "mt-1.5 text-sm text-muted"}>
             A Telegram or e-mail message when SOL comes within your chosen distance of a large liquidation cluster (perps and lending), and
             when a big one fires. Leave a contact to hear once when it opens. Free map stays free; no payment is asked here.
           </p>

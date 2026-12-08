@@ -1,0 +1,62 @@
+// Board presets (SPEC §4): ordered lists of card ids plus size overrides. Data, not layouts.
+// Pure (no React): the layout store validates against this file; components/card/registry.tsx adds the rendering.
+export const CARD_IDS = ["closest", "summary", "whatif", "jup", "phx", "map", "move5", "move10", "alerts", "wallets", "lendlvl", "borrow", "pro", "collateral", "trust"] as const;
+export type CardId = (typeof CARD_IDS)[number];
+export type CardSize = "s" | "m" | "l";
+
+/** Sizes each card allows, default first (SPEC §3). S = 3/12 columns, M = 6/12, L = 12/12. */
+export const CARD_SIZES: Record<CardId, readonly CardSize[]> = {
+  closest: ["m", "l"],
+  summary: ["m", "l", "s"],
+  whatif: ["l", "m"],
+  jup: ["l", "m"],
+  phx: ["m", "l"],
+  map: ["m", "l"],
+  move5: ["s", "m"],
+  move10: ["s", "m"],
+  alerts: ["m", "s"],
+  wallets: ["m", "s"],
+  lendlvl: ["m", "l"],
+  borrow: ["m", "l"],
+  pro: ["m", "s"],
+  collateral: ["s", "m"],
+  trust: ["s", "m"],
+};
+
+export const PRESET_IDS = ["perps", "borrower", "all"] as const;
+export type PresetId = (typeof PRESET_IDS)[number];
+export const DEFAULT_PRESET: PresetId = "perps";
+
+export interface BoardLayout {
+  /** Visible cards in board order. A known card that is not listed is hidden. */
+  order: CardId[];
+  /** Size overrides; a card without one uses its default (first allowed) size. */
+  sizes: Partial<Record<CardId, CardSize>>;
+}
+
+export const PRESETS: Record<PresetId, { label: string; hint: string } & BoardLayout> = {
+  perps: {
+    label: "Perps trader",
+    hint: "Liquidation prices, what-if and the market map first.",
+    order: ["closest", "summary", "whatif", "jup", "phx", "map", "move5", "move10", "alerts", "collateral", "trust", "wallets"],
+    sizes: {},
+  },
+  borrower: {
+    label: "Borrower",
+    hint: "Lending levels and the debt that unwinds before yours.",
+    order: ["closest", "lendlvl", "borrow", "move5", "move10", "alerts", "map", "wallets", "pro", "trust"],
+    sizes: { borrow: "l", pro: "s" },
+  },
+  all: {
+    label: "Everything",
+    hint: "All cards on one board.",
+    order: ["closest", "summary", "whatif", "jup", "phx", "map", "move5", "move10", "alerts", "lendlvl", "borrow", "wallets", "pro", "collateral", "trust"],
+    sizes: {},
+  },
+};
+
+export const isCardId = (x: unknown): x is CardId => typeof x === "string" && (CARD_IDS as readonly string[]).includes(x);
+export const isPresetId = (x: unknown): x is PresetId => typeof x === "string" && (PRESET_IDS as readonly string[]).includes(x);
+export const defaultSize = (id: CardId): CardSize => CARD_SIZES[id][0];
+export const sizeOf = (layout: BoardLayout, id: CardId): CardSize => layout.sizes[id] ?? defaultSize(id);
+export const presetLayout = (p: PresetId): BoardLayout => ({ order: [...PRESETS[p].order], sizes: { ...PRESETS[p].sizes } });

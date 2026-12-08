@@ -1,6 +1,8 @@
 "use client";
-// Unified positions: a table from 1024 px, cards below. Rows expose data-state (safe|risk|liquidated|unknown) and
-// data-level (safe|watch|danger|liquidated|unknown); risk is always colour + icon + text.
+// Unified positions: ONE table that responds to the width of the card it sits in (container query, .pos in
+// app/globals.css): columns from 640 px of card width, stacked rows with a 3-column label grid below. Rows expose
+// data-state (safe|risk|liquidated|unknown) and data-level (safe|watch|danger|liquidated|unknown); risk is always
+// colour + icon + text.
 //
 // Multi-wallet seam: a row may carry `wallet` (chip + access). Actions follow the wallet's access:
 //   active   -> "Add collateral" (can sign now)
@@ -86,154 +88,87 @@ function Actions({ r, onAdd, canAdd, access, onAlert, full = false }: { r: Row; 
 
 export default function PositionsTable({ rows, onAddCollateral, canAdd, access = "watch", onAlert, showWallet = false }: Props) {
   return (
-    <section aria-label="Positions">
-      <div className="card hidden overflow-hidden lg:block">
-        <table className="w-full border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-line text-left text-[11px] uppercase tracking-wider text-faint">
-              <th className="py-2.5 pl-4 pr-2 font-medium">Position</th>
-              <th className="whitespace-nowrap py-2.5 pr-3 text-right font-medium">Size · Coll.</th>
-              <th className="whitespace-nowrap py-2.5 pr-3 text-right font-medium">Entry · Mark</th>
-              <th className="py-2.5 pr-3 text-right font-medium">PnL</th>
-              <th className="py-2.5 pr-3 text-right font-medium">Liq. price</th>
-              <th className="py-2.5 pr-3 font-medium">Distance to liq.</th>
-              <th className="py-2.5 pr-3 text-right font-medium">Burn / h</th>
-              <th className="whitespace-nowrap py-2.5 pr-3 text-right font-medium" title="Same-side Jupiter positions that liquidate before this one (market snapshot)">
-                Liq. first
-              </th>
-              <th className="py-2.5 pr-4 text-right font-medium">
-                <span className="sr-only">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => {
-              const level = riskLevel(r.state, r.distance);
-              return (
-                <tr key={r.id} data-state={r.state} data-level={level} className="border-b border-line align-middle last:border-0 hover:bg-surface-2/60" title={r.notes.join("\n")}>
-                  <td className="relative py-3 pl-4 pr-2">
-                    <span className="absolute inset-y-2 left-0 w-[3px] rounded-r bg-[var(--lvl)]" aria-hidden />
-                    <div className="flex items-center gap-2">
-                      <span className="text-[15px] font-semibold tracking-tight">{r.market}</span>
-                      <SidePill side={r.side} />
-                    </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-1.5 whitespace-nowrap text-xs text-muted">
-                      {VENUE[r.venue]} · {r.account}
-                      {showWallet && r.wallet && <WalletChip wallet={r.wallet} />}
-                    </div>
-                  </td>
-                  <td className="num py-3 pr-3 text-right">
-                    {fmtUsd(r.sizeUsd, { compact: true })}
-                    <div className="text-xs text-muted">{r.collateralUsd === null ? "account margin" : fmtUsd(r.collateralUsd, { compact: true })}</div>
-                  </td>
-                  <td className="num py-3 pr-3 text-right">
-                    {fmtPrice(r.entryPrice)}
-                    <div className="text-xs text-muted">{fmtPrice(r.markPrice)}</div>
-                  </td>
-                  <td className={`num whitespace-nowrap py-3 pr-3 text-right ${pnlClass(r.pnlUsd)}`}>{fmtUsd(r.pnlUsd, { sign: true, compact: Math.abs(r.pnlUsd ?? 0) >= 1e5 })}</td>
-                  <td className="num py-3 pr-3 text-right text-[15px] font-semibold">{r.liquidationPrice === null ? "none" : fmtPrice(r.liquidationPrice)}</td>
-                  <td className="py-3 pr-3">
-                    <div className="flex min-w-[150px] items-center gap-2">
-                      <span className="num lvl-text w-14 text-[15px] font-semibold">{fmtPct(r.distance)}</span>
-                      <RiskBadge level={level} />
-                    </div>
-                    <DistanceBar distance={r.distance} level={level} className="mt-1.5" />
-                  </td>
-                  <td className="num py-3 pr-3 text-right">
-                    {r.burnPerHourUsd === null ? "—" : fmtUsd(r.burnPerHourUsd, { sign: true })}
-                    {r.burnMethod !== "none" && <div className="text-xs text-faint">{BURN_LABEL[r.burnMethod]}</div>}
-                  </td>
-                  <td className="num py-3 pr-3 text-right">
-                    {r.ahead ? (
-                      <>
-                        {fmtUsd(r.ahead.usd, { compact: true })}
-                        <div className="whitespace-nowrap text-xs text-faint">{r.ahead.n.toLocaleString("en-US")} positions</div>
-                        <SnapshotAge at={r.aheadAt} />
-                      </>
-                    ) : (
-                      <span className="text-faint">{r.venue === "jupiter" ? "—" : "n/a"}</span>
-                    )}
-                  </td>
-                  <td className="py-3 pr-4">
-                    <Actions r={r} onAdd={onAddCollateral} canAdd={canAdd} access={access} onAlert={onAlert} />
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-
-      <ul className="flex flex-col gap-3 lg:hidden">
-        {rows.map((r) => {
-          const level = riskLevel(r.state, r.distance);
-          return (
-            <li key={r.id} data-state={r.state} data-level={level} className="card relative overflow-hidden p-4">
-              <span className="absolute inset-y-0 left-0 w-[3px] bg-[var(--lvl)]" aria-hidden />
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
+    <section aria-label="Positions" className="pos-wrap">
+      <table className="pos">
+        <thead>
+          <tr>
+            <th>Position</th>
+            <th>Size · Coll.</th>
+            <th>Entry · Mark</th>
+            <th>PnL</th>
+            <th>Liq. price</th>
+            <th className="!text-left">Distance to liq.</th>
+            <th>Burn / h</th>
+            <th title="Same-side Jupiter positions that liquidate before this one (market snapshot)">Liq. first</th>
+            <th>
+              <span className="sr-only">Actions</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            const level = riskLevel(r.state, r.distance);
+            return (
+              <tr key={r.id} data-state={r.state} data-level={level} title={r.notes.join("\n")}>
+                <td>
                   <div className="flex items-center gap-2">
-                    <span className="text-base font-semibold tracking-tight">{r.market}</span>
+                    <span className="text-[15px] font-semibold tracking-tight">{r.market}</span>
                     <SidePill side={r.side} />
+                    <span className="pos-badge ml-auto">
+                      <RiskBadge level={level} />
+                    </span>
                   </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted">
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5 whitespace-nowrap text-xs text-muted">
                     {VENUE[r.venue]} · {r.account}
                     {showWallet && r.wallet && <WalletChip wallet={r.wallet} />}
                   </div>
-                </div>
-                <RiskBadge level={level} />
-              </div>
-
-              <div className="mt-3 flex items-end justify-between gap-3">
-                <div>
-                  <div className="text-[11px] uppercase tracking-wider text-faint">Liquidation price</div>
-                  <div className="num text-2xl font-semibold tracking-tight">{r.liquidationPrice === null ? "none" : fmtPrice(r.liquidationPrice)}</div>
-                </div>
-                <div className="text-right">
-                  <div className="text-[11px] uppercase tracking-wider text-faint">Distance</div>
-                  <div className="num lvl-text text-2xl font-semibold tracking-tight">{fmtPct(r.distance)}</div>
-                </div>
-              </div>
-              <DistanceBar distance={r.distance} level={level} className="mt-2" />
-
-              <dl className="num mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[13px]">
-                {(
-                  [
-                    ["Mark", fmtPrice(r.markPrice), ""],
-                    ["Entry", fmtPrice(r.entryPrice), ""],
-                    ["Size", fmtUsd(r.sizeUsd, { compact: true }), ""],
-                    ["Collateral", r.collateralUsd === null ? "account" : fmtUsd(r.collateralUsd, { compact: true }), ""],
-                    ["PnL", fmtUsd(r.pnlUsd, { sign: true }), pnlClass(r.pnlUsd)],
-                  ] as const
-                ).map(([k, v, c]) => (
-                  <div key={k} className="flex items-baseline justify-between gap-2">
-                    <dt className="font-sans text-muted">{k}</dt>
-                    <dd className={c}>{v}</dd>
+                </td>
+                <td className="num" data-l="Size · Coll.">
+                  {fmtUsd(r.sizeUsd, { compact: true })}
+                  <span className="sub">{r.collateralUsd === null ? "account margin" : fmtUsd(r.collateralUsd, { compact: true })}</span>
+                </td>
+                <td className="num" data-l="Entry · Mark">
+                  {fmtPrice(r.entryPrice)}
+                  <span className="sub">{fmtPrice(r.markPrice)}</span>
+                </td>
+                <td className={`num ${pnlClass(r.pnlUsd)}`} data-l="PnL">
+                  {fmtUsd(r.pnlUsd, { sign: true, compact: Math.abs(r.pnlUsd ?? 0) >= 1e5 })}
+                </td>
+                <td className="num text-[15px] font-semibold" data-l="Liq. price">
+                  {r.liquidationPrice === null ? "none" : fmtPrice(r.liquidationPrice)}
+                </td>
+                <td className="wide" data-l="Distance to liq.">
+                  <div className="dist">
+                    <span className="num lvl-text text-[15px] font-semibold">{fmtPct(r.distance)}</span>
+                    <span className="pos-badge-col">
+                      <RiskBadge level={level} />
+                    </span>
+                    <DistanceBar distance={r.distance} level={level} className="col-span-full" />
                   </div>
-                ))}
-                <div className="flex items-baseline justify-between gap-2">
-                  <dt className="flex items-center gap-1 font-sans text-muted">
-                    <Flame size={12} /> Burn / h
-                  </dt>
-                  <dd>{r.burnPerHourUsd === null ? "—" : fmtUsd(r.burnPerHourUsd, { sign: true })}</dd>
-                </div>
-                {r.venue === "jupiter" && (
-                  <div className="col-span-2 flex items-baseline justify-between gap-2 border-t border-line pt-1.5">
-                    <dt className="font-sans text-muted">Liquidates first</dt>
-                    <dd>
-                      {r.ahead ? `${fmtUsd(r.ahead.usd, { compact: true })} · ${r.ahead.n.toLocaleString("en-US")} positions` : "—"}
-                      {r.ahead && <SnapshotAge at={r.aheadAt} />}
-                    </dd>
-                  </div>
-                )}
-              </dl>
-              <div className="mt-3 empty:hidden">
-                <Actions r={r} onAdd={onAddCollateral} canAdd={canAdd} access={access} onAlert={onAlert} full />
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+                </td>
+                <td className="num" data-l="Burn / h">
+                  {r.burnPerHourUsd === null ? "—" : fmtUsd(r.burnPerHourUsd, { sign: true })}
+                  {r.burnMethod !== "none" && <span className="sub">{BURN_LABEL[r.burnMethod]}</span>}
+                </td>
+                <td className="num" data-l="Liq. first">
+                  {r.ahead ? (
+                    <>
+                      {fmtUsd(r.ahead.usd, { compact: true })}
+                      <span className="sub">{r.ahead.n.toLocaleString("en-US")} positions</span>
+                      <SnapshotAge at={r.aheadAt} />
+                    </>
+                  ) : (
+                    <span className="text-muted">{r.venue === "jupiter" ? "—" : "n/a"}</span>
+                  )}
+                </td>
+                <td className="wide act">
+                  <Actions r={r} onAdd={onAddCollateral} canAdd={canAdd} access={access} onAlert={onAlert} />
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </section>
   );
 }

@@ -49,7 +49,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           Skip to content
         </a>
         <WalletProvider>
-          <header className="sticky top-0 z-30 border-b border-line bg-[color-mix(in_srgb,var(--bg)_82%,transparent)] backdrop-blur-md">
+          <header className="topbar sticky top-0 z-30 border-b border-line bg-[color-mix(in_srgb,var(--bg)_82%,transparent)] backdrop-blur-md">
             <nav className="mx-auto flex h-14 max-w-6xl items-center gap-1 px-4 sm:gap-2" aria-label="Main">
               <Link href="/" aria-label="Liquidation Guard, home" className="mr-1 flex items-center gap-2 rounded-lg py-1 pr-2 font-semibold tracking-tight sm:mr-3">
                 <Logo size={26} />

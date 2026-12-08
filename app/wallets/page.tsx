@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Cockpit from "@/components/cockpit/Cockpit";
+import { waitlistEnv } from "@/lib/waitlist/waitlist";
 
 export const metadata: Metadata = {
   title: "All wallets",
@@ -7,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function WalletsPage() {
-  return <Cockpit initial={null} />;
+  return <Cockpit initial={null} manager waitlistEnabled={!!waitlistEnv(process.env)} />;
 }

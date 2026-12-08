@@ -1,6 +1,10 @@
 "use client";
 // Combined cockpit: Jupiter Perps + Phoenix positions of EVERY watched wallet in one view, tagged by wallet, with a
-// wallet filter (the watchlist), totals, one what-if slider across all wallets and alerts that cover all of them.
+// wallet filter, totals, one what-if slider across all wallets and alerts that cover all of them.
+// Layout (Waterline, SPEC §8.2): this component keeps the data loading and provides it as BoardData; the page is a
+// <Board> of cards dealt by the role preset (components/board, components/cards). Positions are one card per venue
+// (sorted by risk, each row carrying its wallet chip in the combined view); per-wallet controls are in the Wallet
+// groups card; the full wallet manager is on /wallets.
 // Data: lib/multi/loader.ts (batched Jupiter reads, queued Phoenix reads, per-wallet load/error), refreshed every
 // 20 s while the tab is visible; Jupiter marks every 5 s (shared live source), maps every 5 min.
 // Acting: signing is offered only for positions owned by the adapter's current account (AddCollateralSheet keeps
@@ -15,7 +19,7 @@ import { useMine } from "@/lib/hooks/useMine";
 import { useLiveMarks } from "@/lib/hooks/useLiveMarks";
 import type { CustodySymbol } from "@/lib/jupiter/constants";
 import { fetchMapIndex, fetchMarketMap } from "@/lib/data/fetchMap";
-import { mapFreshness, usableMaps } from "@/lib/data/freshness";
+import { usableMaps } from "@/lib/data/freshness";
 import { measuredRates } from "@/lib/risk-core/carryWindow";
 import type { CumSample } from "@/lib/risk-core/jupiterCarry";
 import { mergeWallets, ownerOf, totals, venueIdOf, type CockpitRow } from "@/lib/multi/merge";
@@ -23,29 +27,29 @@ import { venueStale, walletSummary } from "@/lib/multi/loader";
 import { accessFor, nextStep, viaFor } from "@/lib/watchlist/access";
 import type { WalletSummary, WalletTag } from "@/lib/watchlist/types";
 import { SUPPORTED_COLLATERAL } from "@/lib/tx/flow";
-import { fmtAge, fmtPct, fmtUsd, shortAddr } from "@/lib/format";
-import PositionsTable from "./PositionsTable";
-import WalletGroup from "./WalletGroup";
-import WhatIfPanel from "../whatif/WhatIfPanel";
+import { shortAddr } from "@/lib/format";
 import AddCollateralSheet from "../collateral/AddCollateralSheet";
-import InTabAlerts from "../alerts/InTabAlerts";
-import TelegramSubscribe from "../alerts/TelegramSubscribe";
+import Board from "@/components/board/Board";
+import PresetSwitch from "@/components/board/PresetSwitch";
+import TrustBar from "@/components/board/TrustBar";
+import { BoardProvider, type BoardData } from "@/components/board/context";
+import { useBoardLayout } from "@/components/board/useBoardLayout";
+import { venueCard } from "@/lib/multi/venueState";
 import WatchlistPanel from "@/components/watchlist/WatchlistPanel";
-import { AccessBadge, WalletChip, WalletDot, walletName } from "@/components/watchlist/WalletChip";
+import { AccessBadge, WalletDot, walletName } from "@/components/watchlist/WalletChip";
 import ConnectButton from "@/components/wallet/ConnectButton";
 import AddressInput from "@/components/wallet/AddressInput";
 import { Connections, SwitchPrompt } from "@/components/wallet/WalletPrompts";
 import { useExtensionSwitch } from "@/components/wallet/useExtensionSwitch";
 import { RpcSettingsButton, useCustomRpc } from "@/components/settings/RpcSettings";
 import { useCopy } from "@/components/ui/hooks";
-import { riskLevel, RiskBadge } from "@/components/ui/risk";
-import { Alert, Check, Copy, External, Flame, Wallet as WalletIcon } from "@/components/ui/icons";
+import { riskLevel } from "@/components/ui/risk";
+import { Alert, Check, Copy, External, Swap } from "@/components/ui/icons";
 import Odometer from "@/components/ui/Odometer";
-import Card from "@/components/card/Card";
 
 const EMPTY = {};
 
-export default function Cockpit({ initial = null }: { initial?: string | null }) {
+export default function Cockpit({ initial = null, manager = false, waitlistEnabled = false }: { initial?: string | null; /** /wallets: show the full wallet manager above the board. */ manager?: boolean; /** Pro-alerts waitlist storage is configured (read on the server). */ waitlistEnabled?: boolean }) {
   const watchlist = useWatchlist();
   const mine = useMine();
   const { publicKey, connected } = useWallet();
@@ -91,9 +95,19 @@ export default function Cockpit({ initial = null }: { initial?: string | null })
     for (const a of addresses) for (const p of multi.state[a]?.jup.data?.positions ?? []) s.add(p.market);
     return [...s].sort();
   }, [addresses, multi.state]);
+  // SOL is always read: the map and 5% / 10% cards show it for every wallet. One failed market does not drop the others.
+  const mapMarkets = useMemo(() => [...new Set(["SOL", ...jupMarkets])], [jupMarkets]);
   const maps = usePolling(
-    jupMarkets.length ? `maps:${jupMarkets.join(",")}` : null,
-    async (signal) => Object.fromEntries(await Promise.all(jupMarkets.map(async (m) => [m, await fetchMarketMap(m, signal)] as const))),
+    `maps:${mapMarkets.join(",")}`,
+    async (signal) => {
+      const res = await Promise.allSettled(mapMarkets.map((m) => fetchMarketMap(m, signal)));
+      const out: Record<string, Awaited<ReturnType<typeof fetchMarketMap>>> = {};
+      res.forEach((r, i) => {
+        if (r.status === "fulfilled") out[mapMarkets[i]] = r.value;
+      });
+      if (!Object.keys(out).length) throw new Error("map snapshot unavailable");
+      return out;
+    },
     300_000,
   );
   // Snapshots older than MAP_EXPIRED_MS are not compared with the live mark at all; stale ones carry an age label.
@@ -163,13 +177,6 @@ export default function Cockpit({ initial = null }: { initial?: string | null })
     [],
   );
   const allAlertItems = useMemo(() => alertItems(all.rows, true), [all.rows, alertItems]);
-  const [alertsOpen, setAlertsOpen] = useState<Set<string>>(new Set());
-  const toggleAlerts = (a: string) => setAlertsOpen((s) => {
-    const n = new Set(s);
-    n.has(a) ? n.delete(a) : n.add(a);
-    return n;
-  });
-
   // Switching the extension to a "mine" wallet. The prompt continues on its own when the adapter reports the account.
   const [switching, setSwitching] = useState<string | null>(null);
   const [switched, setSwitched] = useState<string | null>(null);
@@ -239,36 +246,80 @@ export default function Cockpit({ initial = null }: { initial?: string | null })
     />
   ) : null;
 
-  const [mode, setMode] = useState<"wallet" | "risk">("wallet");
-  const onRowAlert = (id: string) => {
-    const o = ownerOf(id);
-    setMode("wallet");
-    setAlertsOpen((s) => new Set(s).add(o));
-    requestAnimationFrame(() => document.getElementById(`alerts-${o}`)?.scrollIntoView({ behavior: "smooth", block: "center" }));
-  };
-
-  // Wallet blocks: riskiest first; wallets with nothing open are listed compactly at the end.
-  const groups = useMemo(() => {
-    const withPos: string[] = [], busy: string[] = [], empty: string[] = [];
-    for (const a of shown) {
-      const s = summaries[a];
-      if (s?.positions) withPos.push(a);
-      else if (s?.positions === 0 && s.load === "ready" && !s.pending && !only) empty.push(a);
-      else busy.push(a);
-    }
-    withPos.sort((x, y) => (summaries[x].closest ?? Infinity) - (summaries[y].closest ?? Infinity));
-    return { list: [...withPos, ...busy], empty };
-  }, [shown, summaries, only]);
-
-  const [copied, copy] = useCopy();
+  // ---- board ------------------------------------------------------------------------------------------------------
+  const { preset, layout, ref: boardRef, change: changePreset, focusCard, said } = useBoardLayout();
   const customRpc = useCustomRpc() !== null;
   const sel = only ? tags[only] : null;
+  const [copied, copy] = useCopy();
+  const now = Date.now();
+  const shownKey = shown.join(",");
+  const venues = useMemo(
+    () => ({ jupiter: venueCard(shown.map((a) => multi.state[a]?.jup ?? {}), now), phoenix: venueCard(shown.map((a) => multi.state[a]?.phx ?? {}), now) }),
+    // `now` moves with every render; the venue state only changes with the loader state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [shownKey, multi.state],
+  );
+  const scopedAlertItems = useMemo(() => (only ? alertItems(rows, false) : allAlertItems), [only, rows, allAlertItems, alertItems]);
+  const retryAll = useCallback(() => shown.forEach((a) => multi.retry(a)), [shownKey, multi.retry]); // eslint-disable-line react-hooks/exhaustive-deps
+  const select = useCallback((a: string | "all") => setFilter(a), []);
+  const onRowAlert = useCallback(() => focusCard("alerts"), [focusCard]);
+  const walletControls = (a: string) => {
+    const tag = tags[a];
+    if (!tag) return {};
+    return {
+      action:
+        tag.access === "watch" ? (
+          <ConnectButton navigate={false} variant="default" small label="Connect to act" shortLabel="Connect" />
+        ) : tag.access === "mine" ? (
+          <button className="btn btn-sm" onClick={() => startSwitch(a)} title={`Ask ${tag.via ?? "the wallet"} to switch to this account`}>
+            <Swap size={13} /> Switch to sign
+          </button>
+        ) : undefined,
+      notice:
+        switching === a ? (
+          <div className="flex flex-col gap-2">
+            <SwitchPrompt wallet={tag} state={connected ? "wrong-account" : "waiting"} currentAddress={active ?? undefined} onCancel={() => setSwitching(null)} />
+            {!connected && <ConnectButton navigate={false} variant="default" small align="left" label={`Connect ${tag.via ?? "your wallet"}`} shortLabel="Connect" />}
+          </div>
+        ) : switched === a ? (
+          <SwitchPrompt wallet={tag} state="switched" />
+        ) : undefined,
+    };
+  };
+  const board: BoardData = {
+    only,
+    addresses,
+    tags,
+    summaries,
+    rows,
+    totals: t,
+    closestLevel,
+    loadingFirst,
+    venues,
+    whatIf,
+    whatIfTags: all.tags,
+    maps: liveMaps,
+    mapsError: maps.error,
+    marks: marks.data ?? EMPTY,
+    marksError: marks.error,
+    alertItems: scopedAlertItems,
+    alertScope: only ? `any position of ${walletName(tags[only])}` : `any position in any of the ${addresses.length} watched wallets`,
+    waitlistEnabled,
+    select,
+    addCollateral: setAddId,
+    canAdd,
+    onRowAlert,
+    retry: multi.retry,
+    retryAll,
+    focusCard,
+    walletControls,
+  };
 
   if (watchlist.loaded && addresses.length === 0) return <EmptyWatchlist />;
 
   return (
-    <div className="flex flex-col gap-5 sm:gap-6">
-      <section className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+    <div className="flex flex-col gap-4">
+      <section className="pagehead">
         <div className="min-w-0">
           <p className="eyebrow">{sel ? "Wallet cockpit" : "Combined cockpit"}</p>
           {sel ? (
@@ -294,14 +345,17 @@ export default function Cockpit({ initial = null }: { initial?: string | null })
             </h1>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {sel && (
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {sel && addresses.length > 1 && (
             <button className="btn" onClick={() => setFilter("all")}>
               Show all {addresses.length} wallets
             </button>
           )}
+          <PresetSwitch preset={preset} onChange={changePreset} />
         </div>
       </section>
+
+      <TrustBar mapGeneratedAt={index.data?.generatedAt} />
 
       {ext.installed.length > 0 && (
         <Connections
@@ -316,59 +370,25 @@ export default function Cockpit({ initial = null }: { initial?: string | null })
         </p>
       )}
 
-      <WatchlistPanel
-        wallets={wallets}
-        selected={filter}
-        onSelect={setFilter}
-        summaries={summaries}
-        access={(a) => tags[a]?.access ?? "watch"}
-        via={(a) => tags[a]?.via}
-        onAdd={watchlist.add}
-        onRemove={watchlist.remove}
-        onUpdate={watchlist.update}
-        connectedAddress={active ?? undefined}
-        onRetry={multi.retry}
-        rpcControl={<RpcSettingsButton wallets={addresses.length} compact />}
-        customRpc={customRpc}
-        defaultOpen={addresses.length <= 12}
-      />
-
-      <Card
-        title={only ? "Wallet summary" : "Summary of all wallets"}
-        icon={<WalletIcon size={14} />}
-        venue="Jupiter + Phoenix"
-        level={loadingFirst ? undefined : closestLevel}
-        state={loadingFirst ? "loading" : "live"}
-        provenance={`Computed from chain accounts and venue APIs. Positions refresh every ${POSITIONS_MS / 1000} s, marks every 5 s, while this tab is visible.`}
-      >
-        <section className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4" aria-label={only ? "Totals" : "Totals across wallets"} data-testid="totals">
-          <Stat
-            label="Open positions"
-            value={String(t.positions)}
-            sub={only ? "Jupiter Perps + Phoenix" : `across ${t.wallets} of ${addresses.length} wallets`}
-            testId="total-positions"
-            raw={t.positions}
-          />
-          <Stat label="Total size" value={fmtUsd(t.size, { compact: true })} testId="total-size" raw={t.size} />
-          <Stat
-            label="Closest to liquidation"
-            value={t.closest ? fmtPct(t.closest.distance) : "—"}
-            sub={[t.closest ? `${t.closest.market} ${t.closest.side}${!only && t.closest.wallet ? ` · ${walletName(t.closest.wallet)}` : ""}` : "", t.unknown ? `${t.unknown} unknown` : ""].filter(Boolean).join(" · ") || undefined}
-            state={t.closest?.state}
-            level={closestLevel}
-            badge={closestLevel ? <RiskBadge level={closestLevel} /> : undefined}
-            tint={t.closest?.distance ?? undefined}
-          />
-          <Stat
-            label="Burn per hour"
-            icon={<Flame size={13} />}
-            value={t.burn === null ? "—" : fmtUsd(t.burn, { sign: true })}
-            sub={t.burn === null ? undefined : t.burn >= 0 ? "fees + funding you pay" : "net funding you receive"}
-            testId="total-burn"
-            raw={t.burn ?? undefined}
-          />
-        </section>
-      </Card>
+      {/* The full wallet manager (add, rename, group, remove) lives on /wallets; the board has the compact card. */}
+      {manager && (
+        <WatchlistPanel
+          wallets={wallets}
+          selected={filter}
+          onSelect={setFilter}
+          summaries={summaries}
+          access={(a) => tags[a]?.access ?? "watch"}
+          via={(a) => tags[a]?.via}
+          onAdd={watchlist.add}
+          onRemove={watchlist.remove}
+          onUpdate={watchlist.update}
+          connectedAddress={active ?? undefined}
+          onRetry={multi.retry}
+          rpcControl={<RpcSettingsButton wallets={addresses.length} compact />}
+          customRpc={customRpc}
+          defaultOpen={addresses.length <= 12}
+        />
+      )}
 
       {marks.error && (
         <p className="tile flex items-center gap-2 px-3 py-2 text-[13px] text-watch">
@@ -376,118 +396,24 @@ export default function Cockpit({ initial = null }: { initial?: string | null })
         </p>
       )}
 
-      {whatIf.length > 0 && <WhatIfPanel positions={whatIf} maps={liveMaps} marks={marks.data ?? EMPTY} tags={all.tags} />}
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold tracking-tight">
-          Positions <span className="num ml-1 text-sm font-normal text-muted">{rows.length}</span>
-        </h2>
-        <div className="flex items-center gap-3">
-          <span className="hidden text-xs text-faint md:inline">refreshes every {POSITIONS_MS / 1000} s</span>
-          <div className="seg" role="group" aria-label="Arrange positions">
-            <button aria-pressed={mode === "wallet"} onClick={() => setMode("wallet")}>
-              By wallet
-            </button>
-            <button aria-pressed={mode === "risk"} onClick={() => setMode("risk")}>
-              By risk
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {loadingFirst ? (
-        <div className="flex flex-col gap-3" data-state="loading" role="status">
-          <span className="sr-only">Loading positions…</span>
-          <div className="skeleton h-[72px]" />
-          <div className="skeleton h-[72px]" />
-        </div>
-      ) : mode === "risk" ? (
-        rows.length ? (
-          <PositionsTable rows={rows} onAddCollateral={setAddId} canAdd={canAdd} onAlert={onRowAlert} showWallet={!only} />
-        ) : (
-          <p className="card px-4 py-8 text-center text-sm text-muted">No open Jupiter Perps or Phoenix positions{only ? " for this wallet" : " in the watched wallets"}.</p>
-        )
-      ) : (
-        <div className="flex flex-col gap-3">
-          {groups.list.map((a) => {
-            const tag = tags[a];
-            return (
-              <div key={a} id={`wallet-${a}`}>
-                <WalletGroup
-                  wallet={tag}
-                  summary={summaries[a]}
-                  connectSlot={tag.access === "watch" ? <ConnectButton navigate={false} variant="default" small label="Connect to act" shortLabel="Connect" /> : undefined}
-                  onSwitch={tag.access === "mine" ? () => startSwitch(a) : undefined}
-                  onAlert={() => toggleAlerts(a)}
-                  onRetry={() => multi.retry(a)}
-                  notice={
-                    switching === a ? (
-                      <div className="flex flex-col gap-2">
-                        <SwitchPrompt wallet={tag} state={connected ? "wrong-account" : "waiting"} currentAddress={active ?? undefined} onCancel={() => setSwitching(null)} />
-                        {!connected && <ConnectButton navigate={false} variant="default" small align="left" label={`Connect ${tag.via ?? "your wallet"}`} shortLabel="Connect" />}
-                      </div>
-                    ) : switched === a ? (
-                      <SwitchPrompt wallet={tag} state="switched" />
-                    ) : undefined
-                  }
-                  footer={
-                    alertsOpen.has(a) ? (
-                      <div id={`alerts-${a}`} className="flex flex-col gap-3 lg:flex-row [&>*]:flex-1">
-                        <InTabAlerts address={a} items={alertItems(rowsBy.get(a) ?? [], false)} scope={`any position of ${walletName(tag)}`} />
-                        <TelegramSubscribe address={a} />
-                      </div>
-                    ) : undefined
-                  }
-                >
-                  <PositionsTable rows={rowsBy.get(a) ?? []} onAddCollateral={setAddId} canAdd={canAdd} onAlert={onRowAlert} />
-                </WalletGroup>
-              </div>
-            );
-          })}
-          {groups.empty.length > 0 && (
-            <section className="card flex flex-wrap items-center gap-2 px-4 py-3 text-sm text-muted" aria-label="Wallets with no open positions">
-              <span>
-                <span className="num">{groups.empty.length}</span> wallet{groups.empty.length === 1 ? "" : "s"} with no open positions:
-              </span>
-              {groups.empty.map((a) => (
-                <button key={a} onClick={() => setFilter(a)} className="rounded-md" title={`Show ${walletName(tags[a])}`}>
-                  <WalletChip wallet={tags[a]} />
-                </button>
-              ))}
-            </section>
-          )}
-        </div>
-      )}
-
-      {all.rows.length > 0 && (
-        <div id="alerts" className="flex flex-col gap-3">
-          <InTabAlerts address="all" items={allAlertItems} scope={`any position in any of the ${addresses.length} watched wallets`} />
-        </div>
-      )}
+      <BoardProvider value={board}>
+        <Board ref={boardRef} layout={layout} />
+      </BoardProvider>
+      <p className="sr-only" aria-live="polite">
+        {said}
+      </p>
 
       {addSheet}
 
-      <section className="max-w-3xl text-xs leading-relaxed text-faint">
+      <section className="max-w-3xl text-xs leading-relaxed text-muted">
         <p>
           Jupiter liquidation prices are computed from the position and custody accounts (borrow fee projected to now), read for up to 7 wallets per
           request. Phoenix liquidation prices come from Phoenix&apos;s trader state, read one wallet per second. Distance = how far the mark must move
-          against the position. Rows refresh every {POSITIONS_MS / 1000} s while this tab is visible.
-          {index.data && <MapAge generatedAt={index.data.generatedAt} />}
+          against the position. Rows refresh every {POSITIONS_MS / 1000} s while this tab is visible; marks every 5 s.
         </p>
+        {!manager && <div className="mt-2"><RpcSettingsButton wallets={addresses.length} compact /></div>}
       </section>
     </div>
-  );
-}
-
-/** Snapshot age, with a warning once it is older than the collector's cadence allows for. */
-function MapAge({ generatedAt }: { generatedAt: string }) {
-  const f = mapFreshness(generatedAt, Date.now());
-  if (f.ageMs === null) return null;
-  if (f.level === "fresh") return <> Market map snapshot {fmtAge(f.ageMs)} old.</>;
-  return (
-    <span data-level="watch" className="lvl-text">
-      {" "}Market map snapshot {fmtAge(f.ageMs)} old{f.level === "expired" ? ": too old to compare with the live price, so the open-interest numbers are hidden" : ": the open-interest numbers may be out of date"} (the collector is a GitHub schedule, which can run late).
-    </span>
   );
 }
 

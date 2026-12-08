@@ -81,7 +81,7 @@ export default function Card({ id, title, icon, venue, size, level, state = "idl
           ) : state === "live" ? (
             <>
               {age}
-              <span className="live-dot" data-live="true" title="Live" />
+              <span className="live-dot" data-live="true" title="Live" style={{ ["--lvl" as string]: "var(--safe)" }} />
             </>
           ) : state === "idle" ? (
             age

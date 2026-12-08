@@ -68,7 +68,7 @@ for (const vp of VIEWPORTS) {
     await page.goto(`${BASE}/w/${w}`, { waitUntil: "domcontentloaded" });
     try {
       await page.locator('[aria-label="Positions"]').waitFor({ timeout: 30_000 });
-      await page.locator("#whatif-h").waitFor({ timeout: 15_000 });
+      await page.locator("#whatif").waitFor({ timeout: 15_000 });
       found = true;
       if (await page.getByRole("button", { name: /add collateral|preview add/i }).and(page.locator(":enabled")).count()) break;
     } catch {}
@@ -81,7 +81,7 @@ for (const vp of VIEWPORTS) {
     await snap("wallet", { fullPage: true });
 
     // 3. Slider moment: jump to the first liquidation
-    const whatif = page.locator('section[aria-labelledby="whatif-h"]');
+    const whatif = page.locator("#whatif");
     const jump = whatif.getByRole("button", { name: /first liquidation|liquidation \(/i }).first();
     if (await jump.count()) {
       await jump.click();

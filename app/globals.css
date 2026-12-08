@@ -704,6 +704,7 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   min-width: 0;
+  flex: 0 1000 auto; /* the tag gives way before the title does */
 }
 @container (max-width: 230px) {
   .wcard-venue { display: none; }
@@ -766,6 +767,269 @@ body {
   line-height: 1.05;
   letter-spacing: -0.035em;
 }
+
+/* ---- Waterline: board grid (components/board/Board.tsx) ---------------------------------------------------------
+   12 columns from 1001 px, 6 columns 641-1000 px, 2 columns up to 640 px. S = 3/12 (half width on phones),
+   M = 6/12, L = 12/12; on phones M and L are full width. */
+.board {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 14px;
+  align-items: stretch;
+}
+.board > [data-size="s"] { grid-column: span 3; }
+.board > [data-size="m"] { grid-column: span 6; }
+.board > [data-size="l"] { grid-column: span 12; }
+@media (max-width: 1000px) {
+  .board { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .board > [data-size="m"],
+  .board > [data-size="l"] { grid-column: span 6; }
+}
+@media (max-width: 640px) {
+  .board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .board > [data-size="s"] { grid-column: span 1; }
+  .board > [data-size="m"],
+  .board > [data-size="l"] { grid-column: span 2; }
+}
+/* M8 deal-in: cards rise in a staggered wave the first time the board opens (class removed afterwards) */
+.board.enter > .wcard {
+  animation: card-in var(--t-scene) var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 45ms);
+}
+@keyframes card-in {
+  from { opacity: 0; transform: translateY(26px) scale(0.97); }
+}
+.pagehead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 14px 18px;
+}
+.trustbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.trustbar .chip > svg { color: var(--safe); flex: none; }
+
+/* card internals */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+@container (min-width: 700px) {
+  .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container (max-width: 250px) {
+  .stats { grid-template-columns: minmax(0, 1fr); }
+}
+.stats > .tile { padding: 10px 12px; min-width: 0; }
+.stats .k {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.stats .v {
+  font-size: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stats .s {
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* depth strip: every position as a dot on the distance axis (0 = liquidation, right end = 40%+) */
+.strip {
+  position: relative;
+  height: 34px;
+  margin: 2px 7px 0;
+}
+.strip .axis {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 16px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--liquidated), var(--risk) 25%, var(--safe) 55%, color-mix(in srgb, var(--safe) 30%, transparent));
+  opacity: 0.7;
+}
+.strip .track {
+  position: absolute;
+  inset: 10px 0 auto 0;
+  height: 14px;
+  container-type: inline-size;
+}
+.strip .dot {
+  position: absolute;
+  top: 0;
+  left: -7px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 3px solid var(--lvl, var(--unknown));
+  transform: translateX(calc(var(--v, 0) * 100cqw));
+  transition: transform var(--t-scene) var(--spring);
+}
+.strip .lab {
+  position: absolute;
+  top: 26px;
+  font: 10px/1 var(--font-mono);
+  color: var(--muted);
+}
+.movelist {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.movelist .v {
+  font-size: 17px;
+  font-weight: 600;
+}
+.movelist .s {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.wl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  min-width: 0;
+}
+.wl[aria-current="true"] { border-color: var(--accent); }
+.well {
+  position: relative;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: linear-gradient(var(--surface-2), var(--deep));
+  overflow: hidden;
+  padding: 8px 8px 4px;
+}
+
+/* positions table: columns from 640 px of CARD width, stacked rows below (container query, not the viewport) */
+.pos-wrap {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--surface-2) 45%, transparent);
+}
+table.pos {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.pos th {
+  text-align: right;
+  font: 500 10.5px/1 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 9px 8px;
+  white-space: nowrap;
+}
+.pos th:first-child,
+.pos td:first-child {
+  text-align: left;
+  padding-left: 14px;
+}
+.pos td {
+  text-align: right;
+  padding: 11px 8px;
+  border-top: 1px solid var(--border);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.pos td:last-child,
+.pos th:last-child { padding-right: 12px; }
+.pos tbody tr { transition: background-color var(--t-fast); }
+.pos tbody tr:hover { background: color-mix(in srgb, var(--text) 3%, transparent); }
+.pos td:first-child { box-shadow: inset 3px 0 0 var(--lvl); }
+.pos .sub {
+  display: block;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.pos .dist {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 150px;
+  text-align: left;
+}
+.pos .pos-badge { display: none; }
+@container (max-width: 640px) {
+  .pos thead { display: none; }
+  .pos,
+  .pos tbody,
+  .pos td { display: block; }
+  .pos tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px 12px;
+    padding: 12px 12px 12px 14px;
+    border-top: 1px solid var(--border);
+    box-shadow: inset 3px 0 0 var(--lvl);
+  }
+  .pos tr:first-child { border-top: 0; }
+  .pos td {
+    border: 0;
+    padding: 3px 0;
+    text-align: left;
+    white-space: normal;
+    min-width: 0;
+    box-shadow: none !important;
+  }
+  .pos td:first-child {
+    grid-column: 1 / -1;
+    padding-left: 0;
+  }
+  .pos td[data-l]::before {
+    content: attr(data-l);
+    display: block;
+    font: 10px/1.4 var(--font-mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .pos td.wide { grid-column: 1 / -1; }
+  .pos td.act:empty { display: none; }
+  .pos .pos-badge { display: inline-flex; }
+  .pos .pos-badge-col { display: none; }
+  .pos .dist { grid-template-columns: 1fr; }
+}
+@container (max-width: 300px) {
+  .pos tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ---- view transitions (M9 re-deal): one group per card; the sticky header is its own static group ---------------- */
+::view-transition-group(*) {
+  animation-duration: 460ms;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+::view-transition-old(root),
+::view-transition-new(root) { animation: none; }
+.topbar { view-transition-name: topbar; }
+::view-transition-group(topbar) { z-index: 10; }
+::view-transition-old(topbar),
+::view-transition-new(topbar) { animation: none; }
 }
 
 /* ---- reduced motion: every effect has a calm fallback ------------------------------------------------------------
