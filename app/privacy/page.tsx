@@ -1,0 +1,42 @@
+// Privacy: the long text that used to sit in every page's footer, the RPC dialog and the waitlist card
+// (copy review 2026-12-08). Linked from the footer.
+import type { Metadata } from "next";
+import Link from "next/link";
+
+export const metadata: Metadata = {
+  title: "Privacy",
+  description: "What Liquidation Guard stores, what leaves your browser and how to delete it.",
+};
+
+export default function PrivacyPage() {
+  return (
+    <article className="prose-page">
+      <h1>Privacy</h1>
+      <p>No keys, no account, no custody. The app reads; the one exception is adding collateral on Jupiter Perps, which you sign in your own wallet.</p>
+
+      <h2 id="browser">Stored only in this browser</h2>
+      <p>Your wallet list, labels, alert settings, board layout and RPC setting are kept in this browser&apos;s local storage. They are not sent to our server.</p>
+
+      <h2 id="reads">What leaves your browser</h2>
+      <ul>
+        <li>The wallet addresses you view are sent to the services that read them: the Solana RPC, and the Jupiter and Phoenix APIs.</li>
+        <li>A <span className="num">/w/&lt;address&gt;</span> link reaches this site&apos;s request logs.</li>
+        <li>Connecting a wallet shares your public key only. Nothing is signed on connect.</li>
+      </ul>
+
+      <h2 id="rpc">Your own RPC</h2>
+      <p>The URL is saved in this browser&apos;s local storage. Requests go straight from your browser to your provider: position reads, and the simulation and sending of your own add-collateral transaction. The URL is not sent to our server, not logged and not put in a link. Your provider sees which wallets you look at. If it stops answering, reads fall back to the shared endpoint and the RPC button says so.</p>
+
+      <h2 id="analytics">Analytics</h2>
+      <p>Page views are counted with Vercel Web Analytics: no cookies, and wallet addresses are removed from the page address before it is counted.</p>
+
+      <h2 id="telegram">Telegram alerts</h2>
+      <p>Subscribing stores the chat id, the wallet address and your threshold, so the bot can message you. <span className="num">/stop</span> in the chat deletes them.</p>
+
+      <h2 id="waitlist">Pro alerts waitlist</h2>
+      <p>If you leave a contact, we store the Telegram username or e-mail address, the time and version of your consent and the page it came from, for up to 12 months, to tell you once when Pro alerts open. No IP address, user agent or cookie is stored with it; a salted hash of your IP address is counted for one hour as abuse protection, then expires. You can delete it at any time from the same form.</p>
+
+      <p><Link href="/method">How this is computed</Link></p>
+    </article>
+  );
+}

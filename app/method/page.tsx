@@ -1,0 +1,64 @@
+// "How this is computed": the one place for method text (copy review 2026-12-08, rule 4). Every card's "i" popover
+// links here; the cards themselves carry numbers and warnings only. Seeded from README "How each number is computed".
+import type { Metadata } from "next";
+import Link from "next/link";
+import { PROTOCOL_NAME, RULE } from "@/lib/lending/labels";
+import { LENDING_PROTOCOLS } from "@/lib/data/lendingSchema";
+
+export const metadata: Metadata = {
+  title: "How this is computed",
+  description: "How Liquidation Guard computes liquidation prices, distances, carry, the liquidation map and the lending levels, and how often each number refreshes.",
+};
+
+export default function MethodPage() {
+  return (
+    <article className="prose-page">
+      <h1>How this is computed</h1>
+      <p>Every number is read from Solana accounts or the venue&apos;s own API and computed in your browser. The code is <a href="https://github.com/tubloko/liquidation-guard#how-each-number-is-computed" target="_blank" rel="noreferrer">open source (MIT)</a>.</p>
+
+      <h2 id="distance">Distance</h2>
+      <p><b>Perps:</b> how far the mark must move against the position, as a % of the mark. <b>Borrow positions:</b> how far SOL must move to the protocol&apos;s liquidation threshold. A borrow position that no SOL move liquidates (SOL on both sides, no SOL leg, a JLP leg) shows its health buffer instead: how much its weighted collateral can lose before the threshold.</p>
+
+      <h2 id="positions">Positions and liquidation prices</h2>
+      <ul>
+        <li><b>Jupiter Perps:</b> computed from the position and custody accounts: max loss = size / max leverage + close fee + borrow fee projected to now. Checked against Jupiter&apos;s API for 189 positions in 149 wallets: all within $0.005. Read for up to 7 wallets per request.</li>
+        <li><b>Phoenix:</b> Phoenix&apos;s own liquidation price from the trader state, read one wallet per second.</li>
+      </ul>
+      <p>Liquidation prices drift slowly as borrow fees and funding accrue.</p>
+
+      <h2 id="burn">Burn / h</h2>
+      <p><b>Jupiter:</b> measured growth of the custody&apos;s cumulative interest rate over a window of at least 5 minutes, times size; until a window exists, the borrow curve at current utilisation. <b>Phoenix:</b> funding paid or received in the last settled hour.</p>
+
+      <h2 id="what-if">What-if</h2>
+      <p>Each position is evaluated at its own venue&apos;s mark moved by the same %. Jupiter: PnL after close and borrow fees; liquidation when equity reaches size / max leverage + fees. Phoenix: other markets in the subaccount are held at their current mark. Margin buffer = equity above the liquidation threshold. Nothing is fetched while you drag.</p>
+
+      <h2 id="map">Liquidation map and “before you”</h2>
+      <p>Every open Jupiter Perps position is decoded from chain and its liquidation price computed with the same code as the cockpit, at snapshot time. Each bar sums the size of positions whose liquidation price falls in that price bin (published buckets are $0.20 wide for SOL; narrow screens merge neighbours). Only aggregated buckets are published: no wallet or position addresses. Positions that liquidate more than 50% away are not drawn.</p>
+      <p>“Before you” and the 5% / 10% move numbers are open interest in that snapshot, compared with the live mark. Snapshots older than 6 h are not used.</p>
+
+      <h2 id="lending">Lending levels</h2>
+      <p>Every borrower on Kamino (main market), marginfi (main group) and Jupiter Lend is decoded from chain and solved, with the protocol&apos;s own liquidation rule at its own prices, for the SOL price that liquidates it (SOL and liquid-staking tokens move together). Only buckets are published. Borrowers with a JLP leg are counted but not drawn: JLP holds SOL next to BTC, ETH and stables, and this model does not split it. Snapshots older than 24 h are not shown. <a href="https://github.com/tubloko/liquidation-guard/blob/main/docs/lending-levels.md" target="_blank" rel="noreferrer">Parity checks</a>.</p>
+
+      <h2 id="borrow">Borrow positions</h2>
+      <ul>
+        {LENDING_PROTOCOLS.map((p) => (
+          <li key={p}>
+            <b>{PROTOCOL_NAME[p]}:</b> {RULE[p]}
+          </li>
+        ))}
+      </ul>
+      <p>Kamino markets other than the main market are read with the same rule and their own reserves, but only the main market was compared with Kamino&apos;s own numbers: those rows are marked Unverified. Deposit-only accounts (no debt) are not listed.</p>
+
+      <h2 id="refresh">Refresh</h2>
+      <p>Positions refresh every 20 s and Jupiter marks every 5 s, while the tab is visible. New borrow positions appear within about 5 minutes (Retry lists them now). The map is collected about every 10 minutes; its age is shown when it is stale.</p>
+
+      <h2 id="alerts">Alerts</h2>
+      <p><b>Tab alerts</b> are checked on every refresh, only while the tab is open and in front: browsers pause hidden tabs, so nothing is checked on another tab or with the window minimised. Coming back re-checks at once. <b>Telegram alerts</b> are checked every 5–15 minutes by a scheduled job: an early warning, not a guarantee.</p>
+
+      <h2 id="add-collateral">Add collateral</h2>
+      <p>The only transaction this app can build: one Jupiter Perps instruction that deposits into an existing position (size unchanged). It is checked instruction by instruction, simulated and shown in plain words before your wallet opens; after signing, the app checks that the signed bytes are exactly those (same instructions, accounts and blockhash) and broadcasts them itself. Jupiter&apos;s keeper executes the request seconds later.</p>
+
+      <p><Link href="/privacy">Privacy</Link></p>
+    </article>
+  );
+}

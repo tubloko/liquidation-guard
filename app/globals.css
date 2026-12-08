@@ -792,6 +792,77 @@ body {
   letter-spacing: -0.035em;
 }
 
+/* ---- copy review 2026-12-08: the info popover (how a card's number is made) and the warning line -------------------
+   Two text tiers in a card: data, and .warnline (amber icon, ink text, 13 px). Method prose lives behind .info-btn. */
+.info { display: inline-flex; flex: none; }
+.info-btn {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.info-btn:hover,
+.info-btn[aria-expanded="true"] { color: var(--text); background: var(--surface-2); }
+.info-pop {
+  position: absolute;
+  z-index: 20;
+  top: 46px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background: var(--raised);
+  box-shadow: var(--shadow-lift);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--text);
+  white-space: normal;
+  text-align: left;
+}
+.info-link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+.info-x {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.info-x:hover { color: var(--text); }
+.wcard:has(.info-pop) { z-index: 5; }
+.info-host { position: relative; }
+.warnline {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text);
+}
+.warnline-ic { flex: none; margin-top: 2px; color: var(--risk); }
+/* long-form pages (/method, /privacy) */
+.prose-page { max-width: 46rem; display: flex; flex-direction: column; gap: 14px; font-size: 15px; line-height: 1.6; }
+.prose-page h1 { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; }
+.prose-page h2 { margin-top: 14px; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; scroll-margin-top: 72px; }
+.prose-page p, .prose-page li { color: var(--muted); }
+.prose-page b { color: var(--text); font-weight: 600; }
+.prose-page ul { list-style: disc; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; }
+.prose-page a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+
 /* ---- Waterline: board grid (components/board/Board.tsx) ---------------------------------------------------------
    12 columns from 1001 px, 6 columns 641-1000 px, 2 columns up to 640 px. S = 3/12 (half width on phones),
    M = 6/12, L = 12/12; on phones M and L are full width. */

@@ -44,6 +44,7 @@ export const Moon = (p: P) => <svg {...base(p)}><path d="M20 14.500A8 8 0 0 1 9.
 export const Copy = (p: P) => <svg {...base(p)}><rect x="8.500" y="8.500" width="11" height="11" rx="2.200" /><path d="M15.500 8.500V6.700a2.200 2.200 0 0 0-2.200-2.200H6.700a2.200 2.200 0 0 0-2.200 2.200v6.600a2.200 2.200 0 0 0 2.200 2.200h1.800" /></svg>;
 export const External = (p: P) => <svg {...base(p)}><path d="M14 5h5v5M19 5l-8.500 8.500M11 6.500H7A2 2 0 0 0 5 8.500V17a2 2 0 0 0 2 2h8.500a2 2 0 0 0 2-2v-4" /></svg>;
 export const Plus = (p: P) => <svg {...base(p)}><path d="M12 5.500v13M5.500 12h13" /></svg>;
+export const Info = (p: P) => <svg {...base(p)}><circle cx="12" cy="12" r="9" /><path d="M12 11v5.500M12 7.700v.100" /></svg>;
 export const Close = (p: P) => <svg {...base(p)}><path d="m6.500 6.500 11 11m0-11-11 11" /></svg>;
 export const Bell = (p: P) => <svg {...base(p)}><path d="M6 16.500V11a6 6 0 1 1 12 0v5.500l1.500 1.500h-15L6 16.500Z" /><path d="M10 20.500a2.200 2.200 0 0 0 4 0" /></svg>;
 export const Wallet = (p: P) => <svg {...base(p)}><path d="M4 7.500A2.500 2.500 0 0 1 6.500 5H17v3" /><rect x="4" y="8" width="16" height="11" rx="2.500" /><path d="M16 13.500h.100" /></svg>;
