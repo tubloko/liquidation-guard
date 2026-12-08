@@ -76,7 +76,10 @@ rounds). Plus, only when a Jupiter Lend position exists, the main-market reserve
 `/api/rpc` forwards `getProgramAccounts` / `getTokenAccountsByOwner` **only** in these exact shapes (program, filter
 list, one address-shaped value where a wallet or mint goes, base64, a slice of at most 72 bytes; `lib/rpc/lendingScans.ts`,
 tested), so it cannot be used to download program state or scan any other program. A scan costs 3 tokens of the
-per-IP bucket (a read 1, a transaction 5). The Telegram worker reads on the server's own RPC (`SOLANA_RPC_URL`,
+per-IP bucket (a read 1, a transaction 5; the cost is taken from the parsed method, so JSON escapes do not lower it)
+and one token of a separate per-IP scan budget: 30 at once, then 15 per minute (per Edge instance). Worst case per
+IP and instance: 45 scans in the first minute, 15 per minute after. Any upstream answer over 2 MB is refused (413,
+not buffered, not retried on the next upstream), e.g. the token accounts of an address that owns thousands. The Telegram worker reads on the server's own RPC (`SOLANA_RPC_URL`,
 else the public endpoint): ~5 calls per subscribed wallet per run.
 
 ## Parity (2026-12-08, `scripts/lending-wallet-parity.ts`, public endpoint)

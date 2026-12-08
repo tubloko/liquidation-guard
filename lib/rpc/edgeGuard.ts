@@ -23,6 +23,15 @@ export const REFILL_PER_S = 2;
 export const TX_COST = 5;
 /** Per-wallet lending discovery scans (lib/rpc/lendingScans.ts): heavier for the upstream than an account read. */
 export const SCAN_COST = 3;
+/**
+ * Scans also have a budget of their own per IP (per Edge instance), on top of the general one: SCAN_BURST at once,
+ * then SCAN_REFILL_PER_S (15 per minute). A cold start of ~5 wallets (3-5 scans each) fits the burst; 20 wallets
+ * re-discovered every 5 min need ~12 scans per minute. More wallets are discovered over the next refreshes: the
+ * client queues them (lib/lending/loader.ts) instead of reporting a failure.
+ */
+export const SCAN_BURST = 30;
+export const SCAN_REFILL_PER_S = 0.25;
+const SCAN_METHODS = new Set(["getProgramAccounts", "getTokenAccountsByOwner"]);
 
 export function allowedOrigins(env: Record<string, string | undefined>): Set<string> {
   const out = new Set<string>([PRODUCTION_ORIGIN]);
@@ -118,11 +127,26 @@ export async function readCapped(req: Request, max = MAX_BODY_BYTES): Promise<st
 
 export type GateResult = { ok: true; raw: string } | { ok: false; status: number; message: string; headers?: Record<string, string> };
 
-/** Cost of a request for the limiter, from a cheap look at the raw body (before full validation). */
-export const costOf = (raw: string) =>
-  /"method"\s*:\s*"(simulateTransaction|sendTransaction)"/.test(raw) ? TX_COST : /"method"\s*:\s*"(getProgramAccounts|getTokenAccountsByOwner)"/.test(raw) ? SCAN_COST : 1;
+/** The method of a request body as JSON.parse reads it (escapes resolved, the same value validate() checks), or null. */
+export function methodOf(raw: string): string | null {
+  try {
+    const j = JSON.parse(raw);
+    return j && typeof j === "object" && !Array.isArray(j) && typeof j.method === "string" ? j.method : null;
+  } catch {
+    return null;
+  }
+}
 
-export async function gate(req: Request, env: Record<string, string | undefined>, limiter: TokenBucket, nowMs = Date.now()): Promise<GateResult> {
+/** Cost of a request for the limiter, from the parsed method (a body that does not parse costs 1 and is refused later). */
+export const costOf = (raw: string) => {
+  const m = methodOf(raw);
+  return m === "simulateTransaction" || m === "sendTransaction" ? TX_COST : m !== null && SCAN_METHODS.has(m) ? SCAN_COST : 1;
+};
+
+/** Scan budget shared by this Edge instance's requests (the route's default). */
+export const scanBucket = new TokenBucket(SCAN_BURST, SCAN_REFILL_PER_S);
+
+export async function gate(req: Request, env: Record<string, string | undefined>, limiter: TokenBucket, nowMs = Date.now(), scans: TokenBucket = scanBucket): Promise<GateResult> {
   const origin = requestOrigin(req.headers);
   if (!origin || !isAllowedOrigin(origin, allowedOrigins(env))) return { ok: false, status: 403, message: "origin not allowed" };
   const ip = clientIp(req.headers);
@@ -135,6 +159,11 @@ export async function gate(req: Request, env: Record<string, string | undefined>
   if (extra > 0) {
     const w2 = limiter.take(ip, extra, nowMs);
     if (w2) return { ok: false, status: 429, message: "rate limit", headers: { "retry-after": String(w2) } };
+  }
+  const m = methodOf(raw);
+  if (m !== null && SCAN_METHODS.has(m)) {
+    const w3 = scans.take(ip, 1, nowMs);
+    if (w3) return { ok: false, status: 429, message: "scan rate limit", headers: { "retry-after": String(w3) } };
   }
   return { ok: true, raw };
 }

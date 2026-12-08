@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { forward, PUBLIC_RPC, upstreamChain, validate } from "../lib/rpc/proxy";
+import { forward, MAX_RESPONSE_BYTES, PUBLIC_RPC, upstreamChain, validate } from "../lib/rpc/proxy";
 import { checkLendingScan, TOKEN_PROGRAM_ID } from "../lib/rpc/lendingScans";
 import * as K from "../lib/lending/kamino";
 import * as M from "../lib/lending/marginfi";
@@ -123,7 +123,7 @@ describe("/api/rpc transaction methods (add-collateral only)", async () => {
 });
 
 // ---- H4: origin, rate limit, size cap, no upstream leaks ----------------------------------------------------------
-import { allowedOrigins, clientIp, costOf, gate, isAllowedOrigin, readCapped, requestOrigin, TokenBucket, BURST, REFILL_PER_S, SCAN_COST, TX_COST } from "../lib/rpc/edgeGuard";
+import { allowedOrigins, clientIp, costOf, gate, isAllowedOrigin, readCapped, requestOrigin, TokenBucket, BURST, REFILL_PER_S, SCAN_BURST, SCAN_COST, SCAN_REFILL_PER_S, TX_COST } from "../lib/rpc/edgeGuard";
 import { checkReadParams, redactUpstream } from "../lib/rpc/proxy";
 
 const req = (headers: Record<string, string>, b = body("getSlot")) => new Request("https://x.invalid/api/rpc", { method: "POST", headers, body: b });
@@ -254,5 +254,58 @@ describe("/api/rpc: per-wallet lending discovery scans (exact shapes only)", () 
     expect(costOf(body("getTokenAccountsByOwner", []))).toBe(SCAN_COST);
     expect(SCAN_COST).toBeGreaterThan(1);
     expect(SCAN_COST).toBeLessThan(TX_COST);
+  });
+});
+
+describe("/api/rpc: costs from the parsed method, a scan budget, a response cap", () => {
+  const W = "11111111111111111111111111111112";
+  const escaped = (m: string) => `{"jsonrpc":"2.0","id":1,"method":"${m.replace(/A/g, "\\u0041").replace(/T/g, "\\u0054")}","params":[]}`;
+  it("JSON escapes in the method name do not lower its cost (the limiter reads what validate reads)", () => {
+    expect(JSON.parse(escaped("getProgramAccounts")).method).toBe("getProgramAccounts");
+    expect(escaped("getProgramAccounts")).not.toContain("getProgramAccounts");
+    expect(costOf(escaped("getProgramAccounts"))).toBe(SCAN_COST);
+    expect(costOf(escaped("getTokenAccountsByOwner"))).toBe(SCAN_COST);
+    expect(costOf(escaped("sendTransaction"))).toBe(TX_COST);
+    expect(costOf(escaped("simulateTransaction"))).toBe(TX_COST);
+    expect(costOf("{not json")).toBe(1);
+  });
+  it(`scans have their own per-IP budget (${SCAN_BURST} at once, then ${SCAN_REFILL_PER_S * 60}/min), reads are not affected`, async () => {
+    const general = new TokenBucket(10_000, 100);
+    const scans = new TokenBucket(SCAN_BURST, SCAN_REFILL_PER_S);
+    const h = { origin: "http://localhost:3000", "x-forwarded-for": "7.7.7.7" };
+    const scanReq = () => new Request("http://x/api/rpc", { method: "POST", headers: h, body: escaped("getProgramAccounts") });
+    const readReq = () => new Request("http://x/api/rpc", { method: "POST", headers: h, body: body("getSlot") });
+    for (let i = 0; i < SCAN_BURST; i++) expect((await gate(scanReq(), {}, general, 0, scans)).ok).toBe(true);
+    const r = await gate(scanReq(), {}, general, 0, scans);
+    expect(r).toMatchObject({ ok: false, status: 429, message: "scan rate limit" });
+    expect((await gate(readReq(), {}, general, 0, scans)).ok).toBe(true);
+    // 60 s later: 15 more
+    let ok = 0;
+    for (let i = 0; i < 30; i++) if ((await gate(scanReq(), {}, general, 60_000, scans)).ok) ok++;
+    expect(ok).toBe(15);
+  });
+  it(`an answer over ${MAX_RESPONSE_BYTES / 1024 / 1024} MB is refused, not buffered, and not retried on the next upstream`, async () => {
+    const gpaBody = body("getTokenAccountsByOwner", [W, { programId: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA" }, { encoding: "base64", dataSlice: { offset: 0, length: 72 } }]);
+    // streamed without content-length
+    let pulled = 0;
+    const stream = () =>
+      new ReadableStream<Uint8Array>({
+        pull(c) {
+          pulled++;
+          c.enqueue(new Uint8Array(256 * 1024));
+        },
+      });
+    const f = vi.fn(async () => new Response(stream(), { status: 200 }));
+    const r = await forward(gpaBody, SECRET, f as unknown as typeof fetch);
+    expect(r.status).toBe(413);
+    expect(JSON.parse(r.body).error.message).toBe("response too large");
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(pulled).toBeLessThan(12);
+    // declared by content-length
+    const g = vi.fn(async () => new Response("x", { status: 200, headers: { "content-length": String(MAX_RESPONSE_BYTES + 1) } }));
+    expect((await forward(gpaBody, undefined, g as unknown as typeof fetch)).status).toBe(413);
+    // a normal answer passes
+    const ok = vi.fn(async () => new Response(JSON.stringify({ jsonrpc: "2.0", id: 7, result: { value: [] } }), { status: 200 }));
+    expect((await forward(gpaBody, undefined, ok as unknown as typeof fetch)).status).toBe(200);
   });
 });

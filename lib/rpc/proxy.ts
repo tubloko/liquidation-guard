@@ -29,6 +29,45 @@ export const ALLOWED_METHODS = new Set([
 export const MAX_BODY_BYTES = 64 * 1024;
 export const MAX_KEYS = 100;
 export const MAX_TX_BYTES = 1232;
+/**
+ * Largest upstream answer forwarded. The biggest legitimate read is a getMultipleAccounts of 100 Kamino reserves
+ * (~1.2 MB in base64); a discovery scan of an address that owns thousands of accounts (e.g. an AMM authority's token
+ * accounts) is far larger and is refused instead of buffered. Not retried on the next upstream: it would be as large.
+ */
+export const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
+
+class TooLarge extends Error {}
+
+/** The body as text, or TooLarge as soon as it passes `max` bytes (content-length first, then while streaming). */
+async function readBodyCapped(r: Response, max: number): Promise<string> {
+  const len = Number(r.headers.get("content-length") ?? "NaN");
+  if (Number.isFinite(len) && len > max) {
+    try {
+      await r.body?.cancel();
+    } catch {}
+    throw new TooLarge();
+  }
+  if (!r.body) return await r.text();
+  const reader = r.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    n += value.byteLength;
+    if (n > max) {
+      try {
+        await reader.cancel();
+      } catch {}
+      throw new TooLarge();
+    }
+    chunks.push(value);
+  }
+  const all = new Uint8Array(n);
+  let o = 0;
+  for (const c of chunks) (all.set(c, o), (o += c.byteLength));
+  return new TextDecoder().decode(all);
+}
 
 const COMMITMENTS = new Set(["processed", "confirmed", "finalized"]);
 const SIM_KEYS = new Set(["encoding", "sigVerify", "replaceRecentBlockhash", "commitment", "accounts"]);
@@ -181,6 +220,7 @@ export async function forward(
   envUrl: string | undefined,
   fetchImpl: typeof fetch = fetch,
   timeoutMs = 8000,
+  maxResponseBytes = MAX_RESPONSE_BYTES,
 ): Promise<ProxyResult> {
   const v = validate(raw);
   if (!v.ok) return v.res;
@@ -199,7 +239,13 @@ export async function forward(
         lastStatus = r.status;
         continue;
       }
-      const rawText = await r.text();
+      let rawText: string;
+      try {
+        rawText = await readBodyCapped(r, maxResponseBytes);
+      } catch (e) {
+        if (e instanceof TooLarge) return rpcError(413, v.req.id, -32000, "response too large");
+        throw e;
+      }
       if (i < chain.length - 1 && unusableBody(rawText)) {
         lastStatus = 502;
         continue;
