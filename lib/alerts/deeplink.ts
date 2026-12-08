@@ -6,8 +6,9 @@
 // (components/SiteAnalytics.tsx drops them). Pure: used by the worker (lib/alerts/telegram.ts) and by the page.
 export const DEFAULT_SITE = "https://solana-liquidation-guard.vercel.app";
 
-/** Position ids as the venues produce them: "jup:<position account>" or "phx:<subaccount>:<symbol>". */
-const POSITION_ID = /^(jup:[1-9A-HJ-NP-Za-km-z]{32,44}|phx:\d{1,4}:[A-Za-z0-9_-]{1,24})$/;
+/** Position ids as the venues produce them: "jup:<position account>", "phx:<subaccount>:<symbol>", or a borrow
+ *  position "kamino:<obligation>" / "marginfi:<account>" / "jlend:<position account>" (lib/lending/wallet.ts). */
+const POSITION_ID = /^(jup:[1-9A-HJ-NP-Za-km-z]{32,44}|phx:\d{1,4}:[A-Za-z0-9_-]{1,24}|(kamino|marginfi|jlend):[1-9A-HJ-NP-Za-km-z]{32,44})$/;
 const WALLET = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 export const isPositionId = (s: unknown): s is string => typeof s === "string" && POSITION_ID.test(s);
 
@@ -66,7 +67,8 @@ export function venueRead(v: { data?: unknown; error?: string; inflight?: boolea
   return { settled, failed: settled && !!v!.error };
 }
 
-export const venueOfPosition = (pos: string): "jupiter" | "phoenix" => (pos.startsWith("phx:") ? "phoenix" : "jupiter");
+export type AlertVenue = "jupiter" | "phoenix" | "lending";
+export const venueOfPosition = (pos: string): AlertVenue => (pos.startsWith("phx:") ? "phoenix" : /^(kamino|marginfi|jlend):/.test(pos) ? "lending" : "jupiter");
 
 export interface AlertFocus<R> {
   /** The row the alert was about, when it is among the wallet's open positions. */
@@ -93,7 +95,7 @@ export function resolveAlertFocus<R extends { id: string }>(params: AlertParams,
 }
 
 /** The positions card that holds a venue's rows, if the board has it (else the highlight cannot be on screen). */
-export function highlightCard(order: readonly string[], venue: "jupiter" | "phoenix"): "jup" | "phx" | null {
-  const id = venue === "jupiter" ? "jup" : "phx";
+export function highlightCard(order: readonly string[], venue: AlertVenue): "jup" | "phx" | "borrow" | null {
+  const id = venue === "jupiter" ? "jup" : venue === "phoenix" ? "phx" : "borrow";
   return order.includes(id) ? id : null;
 }

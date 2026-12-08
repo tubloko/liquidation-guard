@@ -6,12 +6,14 @@ import { useBoard } from "@/components/board/context";
 import Odometer from "@/components/ui/Odometer";
 import { Flame } from "@/components/ui/icons";
 import { fmtUsd } from "@/lib/format";
+import { lendingTotals } from "@/lib/lending/rows";
 
 export default function SummaryCard(slot: CardSlot) {
   const b = useBoard();
   const t = b.totals;
   const priced = b.rows.filter((r) => r.pnlUsd !== null);
   const pnl = priced.length ? priced.reduce((s, r) => s + (r.pnlUsd ?? 0), 0) : null;
+  const lt = lendingTotals(b.lending.rows);
   return (
     <Card {...frame("summary", slot)} title={b.only ? "Wallet summary" : "Summary of all wallets"} state={b.loadingFirst ? "loading" : "live"} notice={b.incomplete ? <span><b className="font-semibold">Totals cover only the wallets that were read.</b> {b.incomplete}</span> : undefined}>
       <section className="stats" aria-label={b.only ? "Totals" : "Totals across wallets"} data-testid="totals">
@@ -39,6 +41,17 @@ export default function SummaryCard(slot: CardSlot) {
           </div>
           <div className="v num">{t.burn === null ? "—" : <Odometer text={fmtUsd(t.burn, { sign: true })} />}</div>
           {t.burn !== null && <div className="s">{t.burn >= 0 ? "fees + funding you pay" : "net funding you receive"}</div>}
+        </div>
+        <div className="tile" data-testid="total-borrowed" data-value={b.lending.rows.length ? lt.debtUsd : undefined}>
+          <div className="k">Borrowed</div>
+          <div className="v num">{b.lending.loading && !b.lending.rows.length ? "…" : b.lending.rows.length ? <Odometer text={fmtUsd(lt.debtUsd, { compact: true })} /> : "—"}</div>
+          <div className="s">
+            {b.lending.rows.length
+              ? `${lt.positions} borrow position${lt.positions === 1 ? "" : "s"} · ${fmtUsd(lt.collateralUsd, { compact: true })} collateral${lt.unpriced ? ` · ${lt.unpriced} unpriced` : ""}`
+              : b.lending.state.problem
+                ? "lending could not be fully read"
+                : "Kamino · marginfi · Jupiter Lend"}
+          </div>
         </div>
       </section>
     </Card>

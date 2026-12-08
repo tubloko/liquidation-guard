@@ -14,6 +14,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useMultiWallet, POSITIONS_MS } from "@/lib/hooks/useMultiWallet";
+import { useLending } from "@/lib/hooks/useLending";
+import { byLendingRisk, closestLending, lendingCardState, lendingRows, lendingWatched, type LendingRow } from "@/lib/lending/rows";
+import { PROTOCOL_NAME, positionPair } from "@/lib/lending/wallet";
+import type { LendingProtocol } from "@/lib/data/lendingSchema";
 import { usePolling } from "@/lib/hooks/usePolling";
 import { useWatchlist } from "@/lib/hooks/useWatchlist";
 import { useMine } from "@/lib/hooks/useMine";
@@ -83,6 +87,8 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
     return initial && !a.includes(initial) ? [initial, ...a] : a;
   }, [wallets, initial]);
   const multi = useMultiWallet(addresses, watchlist.loaded);
+  // Per-wallet lending positions (Kamino, marginfi, Jupiter Lend): same 20 s cadence, visible tab only.
+  const lend = useLending(addresses, watchlist.loaded);
 
   // Live marks: one shared 5 s source for the tab (header ticker, cockpit, maps); held during view transitions.
   // (subscribed further down, once the markets with open positions are known)
@@ -162,28 +168,51 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
     for (const r of all.rows) (m.get(r.owner) ?? m.set(r.owner, []).get(r.owner)!).push(r);
     return m;
   }, [all.rows]);
+  // Lending rows of every wallet (closest first); a wallet whose lending reads keep failing shows them as Unknown.
+  const [clock, setClock] = useState(() => Date.now());
+  const lendAll = useMemo(() => {
+    const out: LendingRow[] = [];
+    for (const a of addresses) out.push(...lendingRows(a, lend.state[a], clock, tags[a]));
+    return out.sort(byLendingRisk);
+  }, [addresses, lend.state, tags, clock]);
   const summaries = useMemo(() => {
     const out: Record<string, WalletSummary> = {};
-    for (const a of addresses) out[a] = walletSummary(multi.state[a] ?? { jup: {}, phx: {} }, rowsBy.get(a) ?? []);
+    for (const a of addresses) {
+      const s = walletSummary(multi.state[a] ?? { jup: {}, phx: {} }, rowsBy.get(a) ?? []);
+      // The wallet's borrow positions count as positions; the closest distance covers both (SOL distance for lending).
+      const lr = lendAll.filter((r) => r.owner === a);
+      const lc = closestLending(lr);
+      out[a] = {
+        ...s,
+        positions: s.positions === undefined ? (lr.length ? lr.length : undefined) : s.positions + lr.length,
+        closest: lc && (s.closest === null || s.closest === undefined || lc.distance! < s.closest) ? lc.distance : s.closest,
+        unknown: (s.unknown ?? 0) + lr.filter((r) => r.state === "unknown").length,
+      };
+    }
     return out;
-  }, [addresses, multi.state, rowsBy]);
+  }, [addresses, multi.state, rowsBy, lendAll]);
 
   const only = filter === "all" ? null : filter;
   const rows = useMemo(() => (only ? all.rows.filter((r) => r.owner === only) : all.rows), [all.rows, only]);
   const whatIf = useMemo(() => (only ? all.whatIf.filter((p) => ownerOf(p.id) === only) : all.whatIf), [all.whatIf, only]);
   const t = useMemo(() => totals(rows), [rows]);
+  const lendRows = useMemo(() => (only ? lendAll.filter((r) => r.owner === only) : lendAll), [lendAll, only]);
   const shown = only ? [only] : addresses;
   const anyData = shown.some((a) => summaries[a]?.positions !== undefined);
   const loadingFirst = rows.length === 0 && !anyData && shown.some((a) => summaries[a]?.load !== "error");
   // Fail closed: unknown rows are never "safe"; with any unknown row a Safe headline becomes Unknown.
-  const knownLevel = t.closest ? riskLevel(t.closest.state, t.closest.distance) : undefined;
-  const closestLevel = t.unknown > 0 && (!knownLevel || knownLevel === "safe") ? "unknown" : knownLevel;
+  // The headline is the closest of perps (mark distance) and lending (SOL distance); unknown rows of either count.
+  const lc = closestLending(lendRows);
+  const lendingFirst = lc && (!t.closest || lc.distance! < (t.closest.distance ?? Infinity)) ? lc : null;
+  const knownLevel = lendingFirst ? riskLevel(lendingFirst.state, lendingFirst.distance) : t.closest ? riskLevel(t.closest.state, t.closest.distance) : undefined;
+  const unknownAll = t.unknown + lendRows.filter((r) => r.state === "unknown").length;
+  const closestLevel = unknownAll > 0 && (!knownLevel || knownLevel === "safe") ? "unknown" : knownLevel;
 
   // In-tab alerts are checked here, headless (AlertRunner), for the all-wallets scope and every wallet's own scope
   // at once: they do not depend on the selected wallet or on any card being on the board.
   const alertRows = useMemo<AlertRow[]>(
-    () =>
-      all.rows.map((r) => ({
+    () => [
+      ...all.rows.map((r) => ({
         id: r.id,
         owner: r.owner,
         walletName: r.wallet ? walletName(r.wallet) : undefined,
@@ -191,7 +220,10 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
         distance: r.state === "unknown" ? null : r.distance, // unknown keeps the alert state, never "recovered"
         liquidated: r.state === "liquidated",
       })),
-    [all.rows],
+      // Borrow positions: the SOL distance where a SOL price triggers them, "liquidated" when past the threshold.
+      ...lendAll.map((r) => ({ ...lendingWatched(r), owner: r.owner, walletName: r.wallet ? walletName(r.wallet) : undefined })),
+    ],
+    [all.rows, lendAll],
   );
 
   // Switching the extension to a "mine" wallet. The prompt continues on its own when the adapter reports the account.
@@ -271,13 +303,23 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
     if (initial) setAlertParams(parseAlertParams(window.location.search));
   }, [initial]);
   const alertFocus = useMemo(() => {
-    if (!initial || !alertParams.pos) return null;
+    if (!initial || !alertParams.pos || venueOfPosition(alertParams.pos) === "lending") return null;
     // The verdict waits for the linked position's own venue (the other venue answering first says nothing about it).
     const st = multi.state[initial];
     const own = venueRead(st ? (venueOfPosition(alertParams.pos) === "jupiter" ? st.jup : st.phx) : undefined);
     return resolveAlertFocus(alertParams, initial, all.rows, own, canAdd);
   }, [initial, alertParams, all.rows, multi.state, canAdd]);
-  const focusedId = alertFocus?.row?.id ?? null;
+  // A borrow position's alert (kamino: / marginfi: / jlend:): the same verdict, against the wallet's lending read.
+  const lendFocus = useMemo(() => {
+    if (!initial || !alertParams.pos || venueOfPosition(alertParams.pos) !== "lending") return null;
+    const rowsById = lendAll.filter((r) => r.owner === initial).map((r) => ({ ...r, id: r.rowId }));
+    // The position's own protocol failing for this wallet is "could not be read", never "closed".
+    const st = lend.state[initial];
+    const vr = venueRead(st);
+    const protocol = alertParams.pos.slice(0, alertParams.pos.indexOf(":")) as LendingProtocol;
+    return resolveAlertFocus(alertParams, initial, rowsById, { settled: vr.settled, failed: vr.failed || (vr.settled && !!st?.data?.failed[protocol]) }, () => false);
+  }, [initial, alertParams, lendAll, lend.state]);
+  const focusedId = alertFocus?.row?.id ?? lendFocus?.row?.id ?? null;
   const dismissAlert = useCallback(() => {
     setAlertParams({ pos: null, add: false });
     // Drop ?pos=&act= from the address bar too, so a reload does not bring the banner back.
@@ -291,7 +333,7 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
   // The card that holds the alerted position's row, if this board has one. Only then is the row "highlighted below":
   // the card is dealt if it was still in the phone list, then the row is brought into view. On a board without that
   // card (Borrower, or a layout without it) the banner says so and offers the board that has it.
-  const focusCardId = alertFocus?.row ? highlightCard(layout.order, alertFocus.row.venue) : null;
+  const focusCardId = alertFocus?.row ? highlightCard(layout.order, alertFocus.row.venue) : lendFocus?.row ? highlightCard(layout.order, "lending") : null;
   useEffect(() => {
     if (!focusedId || !focusCardId || !hydrated) return;
     // Once the cards above have settled (deal-in, charts): show the card and scroll to the row.
@@ -309,7 +351,11 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
   // state does not change while reads keep failing, so the venue state is recomputed every 15 s as well.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 15_000);
+    const id = setInterval(() => {
+      const t = Date.now();
+      setNow(t);
+      setClock(t);
+    }, 15_000);
     return () => clearInterval(id);
   }, []);
   const shownKey = shown.join(",");
@@ -318,9 +364,19 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [shownKey, multi.state, now],
   );
-  const incomplete = useMemo(() => incompleteNote(venues), [venues]);
+  const lendState = useMemo(
+    () => lendingCardState(shown.map((a) => lend.state[a] ?? {}), Math.max(now, Date.now())),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [shownKey, lend.state, now],
+  );
+  // What the closest / summary views may be missing: perps venues and lending protocols that could not be read.
+  const incomplete = useMemo(() => {
+    const perps = incompleteNote(venues);
+    if (!lendState.problem) return perps;
+    return perps ? `${perps.replace(/\.$/, "")} · ${lendState.problem}.` : `May be missing positions. ${lendState.problem}.`;
+  }, [venues, lendState.problem]);
   // Fail closed: when some wallet's venue could not be read, the headline is never Safe.
-  const headlineLevel = incomplete && (!closestLevel || closestLevel === "safe") ? (rows.length ? "unknown" : undefined) : closestLevel;
+  const headlineLevel = incomplete && (!closestLevel || closestLevel === "safe") ? (rows.length || lendRows.length ? "unknown" : undefined) : closestLevel;
   const [alertsFor, setAlertsFor] = useState<string | null>(null);
   const openAlerts = useCallback(
     (a: string | null) => {
@@ -336,6 +392,9 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
     [layout.order, focusCard],
   );
   const retryAll = useCallback(() => shown.forEach((a) => multi.retry(a)), [shownKey, multi.retry]); // eslint-disable-line react-hooks/exhaustive-deps
+  const retryLending = useCallback(() => shown.forEach((a) => lend.retry(a)), [shownKey, lend.retry]); // eslint-disable-line react-hooks/exhaustive-deps
+  const lendLoading = lendRows.length === 0 && shown.some((a) => !lend.state[a]?.data && !lend.state[a]?.error);
+  const depositOnly = shown.reduce((s, a) => s + (lend.state[a]?.data?.depositOnly ?? 0), 0);
   const select = useCallback((a: string | "all") => setFilter(a), []);
   const onRowAlert = useCallback((id: string) => openAlerts(ownerOf(id)), [openAlerts]);
   const walletControls = (a: string) => {
@@ -369,6 +428,8 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
     rows,
     totals: t,
     closestLevel: headlineLevel,
+    closestLending: lendingFirst,
+    lending: { rows: lendRows, state: lendState, loading: lendLoading, depositOnly, calls: lend.lastCalls, retryAll: retryLending },
     loadingFirst,
     venues,
     whatIf,
@@ -514,6 +575,47 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
               )}
               {alertFocus.missing === "unread" && (
                 <button className="btn btn-sm" onClick={() => initial && multi.retry(initial)}>
+                  Retry
+                </button>
+              )}
+              <button className="btn btn-sm btn-ghost" onClick={dismissAlert}>
+                Dismiss
+              </button>
+            </span>
+          </div>
+        </div>
+      )}
+
+      {lendFocus && (lendFocus.row || lendFocus.missing) && (
+        <div className="wcard-notice" role="status" data-level={lendFocus.row ? riskLevel(lendFocus.row.state, lendFocus.row.distance ?? lendFocus.row.buffer) : "unknown"} data-testid="alert-focus" data-missing={lendFocus.missing ?? undefined}>
+          <Bell size={15} className="lvl-text mt-0.5 shrink-0" />
+          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
+            {lendFocus.row ? (
+              <span>
+                <b className="font-semibold">From your alert:</b> {PROTOCOL_NAME[lendFocus.row.protocol]} {positionPair(lendFocus.row)} is{" "}
+                <span className="num lvl-text font-semibold">
+                  {lendFocus.row.trigger === "past" ? "past its liquidation threshold" : lendFocus.row.distance === null ? "not triggered by a SOL move" : `${fmtPct(lendFocus.row.distance)} from liquidation`}
+                </span>
+                {lendFocus.row.liqPrice !== null ? <> (if SOL {lendFocus.row.trigger === "sol-up" ? "rises" : "falls"} to <span className="num">{fmtPrice(lendFocus.row.liqPrice)}</span>)</> : null}.{" "}
+                {focusCardId ? "It is highlighted in Borrow positions below." : `The ${PRESETS[preset].label} board has no Borrow positions card.`}
+              </span>
+            ) : lendFocus.missing === "unread" ? (
+              <span>
+                <b className="font-semibold">From your alert:</b> the lending protocols could not be read for this wallet just now, so the position cannot be shown. It may still be open.
+              </span>
+            ) : (
+              <span>
+                <b className="font-semibold">From your alert:</b> that borrow position is not among this wallet&apos;s positions now. It may have been repaid, closed or liquidated.
+              </span>
+            )}
+            <span className="flex items-center gap-1.5">
+              {lendFocus.row && !focusCardId && (
+                <button className="btn btn-sm" onClick={() => changePreset("borrower")}>
+                  Show Borrow positions
+                </button>
+              )}
+              {lendFocus.missing === "unread" && (
+                <button className="btn btn-sm" onClick={() => initial && lend.retry(initial)}>
                   Retry
                 </button>
               )}

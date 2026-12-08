@@ -1,0 +1,93 @@
+// Lending positions in the cockpit: rows tagged by wallet, the card state across wallets (fail closed, per protocol),
+// the closest-to-liquidation headline across perps and lending, and the rows the alert engines watch. Pure.
+import { LENDING_PROTOCOLS, type LendingProtocol } from "../data/lendingSchema";
+import { venueCard, type VenueCard } from "../multi/venueState";
+import { venueStale, type VenueState } from "../multi/loader";
+import type { WalletTag } from "../watchlist/types";
+import type { Watched } from "../alerts/crossing";
+import { positionPair, PROTOCOL_NAME, type LendingPosition, type LendingWallet } from "./wallet";
+
+export type LendingRow = LendingPosition & {
+  /** `${owner}|${position id}`: unique across wallets (the same id scheme as the perps rows). */
+  rowId: string;
+  owner: string;
+  wallet?: WalletTag;
+};
+
+export const STALE_LENDING_NOTE = "The latest lending reads failed: numbers are from an earlier read, so the risk is shown as Unknown until a fresh read succeeds.";
+
+/** One wallet's rows. A wallet whose reads have failed for a while keeps its numbers but never a Safe / Watch state. */
+export function lendingRows(owner: string, s: VenueState<LendingWallet> | undefined, now: number, tag?: WalletTag): LendingRow[] {
+  const w = s?.data;
+  if (!w) return [];
+  const stale = venueStale(s!, now);
+  return w.positions.map((p) => ({
+    ...p,
+    ...(stale && p.state !== "liquidated" ? { state: "unknown" as const, notes: [...p.notes, STALE_LENDING_NOTE] } : null),
+    rowId: `${owner}|${p.id}`,
+    owner,
+    wallet: tag,
+  }));
+}
+
+/** Rows ordered closest first: SOL distance, then the health buffer, unknown last. */
+export const byLendingRisk = (a: LendingRow, b: LendingRow) => rank(a) - rank(b);
+const rank = (r: LendingRow) => (r.state === "unknown" ? Infinity : r.distance ?? r.buffer ?? Infinity);
+
+export interface LendingCardState {
+  /** Read state across the wallets on screen (lib/multi/venueState.ts). */
+  card: VenueCard;
+  /** Protocols that could not be read, with how many of the wallets on screen they failed for. */
+  failed: Partial<Record<LendingProtocol, number>>;
+  /** One line for the card notice and the closest / summary notices, or null when everything was read. */
+  problem: string | null;
+  /** Wallets on screen. */
+  total: number;
+}
+
+export function lendingCardState(states: VenueState<LendingWallet>[], now: number): LendingCardState {
+  const card = venueCard(states, now);
+  const failed: Partial<Record<LendingProtocol, number>> = {};
+  for (const s of states) for (const p of LENDING_PROTOCOLS) if (s.data?.failed[p]) failed[p] = (failed[p] ?? 0) + 1;
+  const parts: string[] = [];
+  if (card.state === "error") parts.push("Lending positions could not be read");
+  else if (card.state === "degraded") parts.push(`Lending: ${card.failed} of ${card.total} wallet${card.total === 1 ? "" : "s"} failed`);
+  for (const p of LENDING_PROTOCOLS) if (failed[p]) parts.push(`${PROTOCOL_NAME[p]} could not be read for ${failed[p]} of ${states.length} wallet${states.length === 1 ? "" : "s"}`);
+  return { card, failed, problem: parts.length ? parts.join(" · ") : null, total: states.length };
+}
+
+/** The lending row closest to liquidation by SOL distance (known risk only), or null. */
+export function closestLending(rows: LendingRow[]): LendingRow | null {
+  return rows.filter((r) => r.distance !== null && r.state !== "unknown").sort((a, b) => a.distance! - b.distance!)[0] ?? null;
+}
+
+/** Alert label: "Kamino JitoSOL / USDC". */
+export const lendingLabel = (r: Pick<LendingPosition, "protocol" | "collateral" | "debt">) => `${PROTOCOL_NAME[r.protocol]} ${positionPair(r)}`;
+
+/**
+ * What the alert engines watch for a lending position (lib/alerts/crossing.ts): the SOL distance when a SOL price
+ * triggers it, "liquidated" when it is already past the protocol's threshold. Positions SOL does not trigger (hedged,
+ * no SOL leg, a JLP leg) and unknown ones carry no distance: they keep their alert state and never "recover".
+ */
+export function lendingWatched(r: LendingRow): Watched {
+  const sol = r.trigger === "sol-down" || r.trigger === "sol-up";
+  return {
+    id: r.rowId,
+    label: lendingLabel(r),
+    distance: r.state === "unknown" || !sol ? null : r.distance,
+    liquidated: r.trigger === "past" && r.state === "liquidated",
+    unknown: r.state === "unknown",
+  };
+}
+
+/** Sum of debt / collateral over rows with finite numbers (unpriced legs are left out and counted). */
+export function lendingTotals(rows: LendingRow[]): { debtUsd: number; collateralUsd: number; positions: number; unpriced: number; wallets: number } {
+  const ok = rows.filter((r) => Number.isFinite(r.debtUsd) && Number.isFinite(r.collateralUsd));
+  return {
+    debtUsd: ok.reduce((s, r) => s + r.debtUsd, 0),
+    collateralUsd: ok.reduce((s, r) => s + r.collateralUsd, 0),
+    positions: rows.length,
+    unpriced: rows.length - ok.length,
+    wallets: new Set(rows.map((r) => r.owner)).size,
+  };
+}

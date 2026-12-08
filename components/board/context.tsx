@@ -11,6 +11,7 @@ import type { Marks } from "@/lib/jupiter/prices";
 import type { WalletSummary, WalletTag } from "@/lib/watchlist/types";
 import type { RiskLevel } from "@/components/ui/risk";
 import type { CardId } from "@/lib/layout/presets";
+import type { LendingCardState, LendingRow } from "@/lib/lending/rows";
 
 export interface BoardData {
   /** Selected wallet, or null for all watched wallets. */
@@ -21,8 +22,22 @@ export interface BoardData {
   /** Rows of the wallets on screen, closest to liquidation first. */
   rows: CockpitRow[];
   totals: Totals;
-  /** Fail-closed headline level (Unknown when any row is unknown and nothing known is at risk). */
+  /** Fail-closed headline level over perps AND lending (Unknown when any row is unknown and nothing known is at risk). */
   closestLevel?: RiskLevel;
+  /** Set when a lending position is closer to liquidation (by SOL distance) than every perps position. */
+  closestLending?: LendingRow | null;
+  /** Per-wallet lending positions of the wallets on screen (lib/lending/*), closest first. */
+  lending: {
+    rows: LendingRow[];
+    state: LendingCardState;
+    /** Nothing arrived yet for the wallets on screen. */
+    loading: boolean;
+    /** Accounts with collateral and no debt (not listed). */
+    depositOnly: number;
+    /** RPC calls of the last refresh (account reads, discovery scans) and for how many wallets. */
+    calls: { gma: number; gpa: number; tok: number; wallets: number; at?: number };
+    retryAll: () => void;
+  };
   /** Nothing arrived yet for the wallets on screen. */
   loadingFirst: boolean;
   venues: { jupiter: VenueCard; phoenix: VenueCard };

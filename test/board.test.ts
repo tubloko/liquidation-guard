@@ -15,6 +15,7 @@ import { failedVenue } from "@/components/cards/WalletsCard";
 import { addLabel } from "@/components/cards/ClosestCard";
 import { BoardProvider, type BoardData } from "@/components/board/context";
 import { REDEAL_TECHNIQUE } from "@/lib/ui/redeal";
+import type { LendingRow } from "../lib/lending/rows";
 import { syntheticKey } from "./synthetic";
 
 describe("presets", () => {
@@ -170,8 +171,19 @@ function data(rows: CockpitRow[], over: Partial<BoardData> = {}): BoardData {
     rows, totals: t, closestLevel: t.closest ? (t.closest.distance! < 0.05 ? "danger" : t.closest.distance! < 0.1 ? "watch" : "safe") : undefined,
     loadingFirst: false, venues: { jupiter: { state: "ready" }, phoenix: { state: "ready" } }, whatIf: [], whatIfTags: {}, maps: {}, marks: { SOL: 60 },
     incomplete: null, connected: false, alertsFor: null, openAlerts: () => {}, waitlistEnabled: false, select: () => {}, addCollateral: () => {}, canAdd: () => false, retry: () => {}, retryAll: () => {}, focusCard: () => {},
+    lending: lendingData([]),
     ...over,
   };
+}
+// Synthetic borrow positions (made-up numbers, synthetic owner).
+const lrow = (i: number, over: Partial<LendingRow>): LendingRow => ({
+  id: `kamino:L${i}`, protocol: "kamino", account: `L${i}`, market: "Main market",
+  collateral: [{ mint: "m1", symbol: "JitoSOL", amount: 10, usd: 1500, sol: true }], debt: [{ mint: "m2", symbol: "USDC", amount: 1000, usd: 1000, sol: false }],
+  collateralUsd: 1500, debtUsd: 1000, health: 1.2, buffer: 1 - 1 / 1.2, ltv: 0.66, liqLtv: 0.8, trigger: "sol-down", solPrice: 60, liqPrice: 60 * 0.83, distance: 0.17,
+  state: "safe", priceAgeS: 20, exposure: null, notes: [], rowId: `${OWNER}|kamino:L${i}`, owner: OWNER, ...over,
+});
+function lendingData(rows: LendingRow[], over: Partial<BoardData["lending"]> = {}): BoardData["lending"] {
+  return { rows, state: { card: { state: "ready" }, failed: {}, problem: null, total: 1 }, loading: false, depositOnly: 0, calls: { gma: 1, gpa: 0, tok: 0, wallets: 1, at: 1 }, retryAll: () => {}, ...over };
 }
 const render = (layout: BoardLayout, d: BoardData) => renderToStaticMarkup(h(BoardProvider, { value: d }, h(Board, { layout })));
 const cardsIn = (html: string) => [...html.matchAll(/<article class="wcard[^"]*" data-card="([\w-]+)" data-size="([sml])"/g)].map((m) => `${m[1]}:${m[2]}`);
@@ -197,11 +209,54 @@ describe("board", () => {
     expect(card(html, "phx").match(/<tr role="row" data-position=/g)).toHaveLength(1);
     expect(card(html, "jup")).toContain("Jupiter Perps");
   });
-  it("per-wallet lending positions are shown as planned, with no rows and no numbers", () => {
-    const c = card(render(presetLayout("borrower"), data(rows)), "borrow");
-    expect(c).toMatch(/data-state="planned"/);
-    expect(c).toContain("Planned");
-    expect(c).not.toMatch(/<table|\$\d/);
+  it("Borrow positions: one row per position with collateral, debt, health, the SOL liquidation price and distance", () => {
+    const rs = [lrow(1, { distance: 0.042, state: "risk", liqPrice: 57.48 }), lrow(2, { protocol: "marginfi", id: "marginfi:L2", rowId: `${OWNER}|marginfi:L2`, market: "Main group", ltv: null, liqLtv: null })];
+    const c = card(render(presetLayout("borrower"), data(rows, { lending: lendingData(rs) })), "borrow");
+    expect(c).toMatch(/data-state="live"/);
+    expect(c).not.toContain("Planned");
+    expect(c.match(/<tr role="row" data-position=/g)).toHaveLength(2);
+    for (const t of ["JitoSOL / USDC", "Kamino · Main market", "marginfi · Main group", "$1,500.00", "1.20×", "LTV 66.0% / liq. 80.0%", "$57.48", "if SOL falls to", "4.2%", "maint. assets / liabilities"]) expect(c).toContain(t);
+    expect(c).toMatch(/data-level="danger"/);
+  });
+  it("Borrow positions: SOL does not trigger it -> the health buffer, labelled; unpriced -> Unknown, no number", () => {
+    const hedged = lrow(1, { trigger: "hedged", liqPrice: null, distance: null, health: 1.05, buffer: 1 - 1 / 1.05, state: "risk" });
+    const unpriced = lrow(2, { trigger: "unpriced", liqPrice: null, distance: null, health: null, buffer: null, ltv: null, liqLtv: null, state: "unknown", collateralUsd: NaN });
+    const c = card(render(presetLayout("borrower"), data(rows, { lending: lendingData([hedged, unpriced]) })), "borrow");
+    expect(c).toContain("no SOL trigger");
+    expect(c).toContain("health buffer, not a SOL move");
+    expect(c).toContain('data-l="Health buffer"');
+    expect(c).toContain("4.8%");
+    expect(c).toMatch(/data-trigger="unpriced"[^>]*>/);
+    expect(c.slice(c.indexOf('data-trigger="unpriced"'))).toMatch(/data-level="unknown"/);
+  });
+  it("Borrow positions fail closed: a protocol that could not be read is an error or a notice, never 'No borrow positions'", () => {
+    const failed = { card: { state: "ready" as const }, failed: { marginfi: 1 }, problem: "marginfi could not be read for 1 of 1 wallet", total: 1 };
+    const none = card(render(presetLayout("borrower"), data(rows, { lending: lendingData([], { state: failed }) })), "borrow");
+    expect(none).toMatch(/data-state="error"/);
+    expect(none).toContain("marginfi could not be read for 1 of 1 wallet");
+    expect(none).not.toContain("No borrow positions");
+    const some = card(render(presetLayout("borrower"), data(rows, { lending: lendingData([lrow(1, {})], { state: failed }) })), "borrow");
+    expect(some).toMatch(/data-state="live"/);
+    expect(some).toMatch(/class="wcard-notice".*marginfi could not be read.*Retry.*<table/s);
+    const empty = card(render(presetLayout("borrower"), data(rows, { lending: lendingData([], { depositOnly: 2 }) })), "borrow");
+    expect(empty).toMatch(/data-state="empty"/);
+    expect(empty).toContain("No debt on Kamino, marginfi (main group) or Jupiter Lend for this wallet. 2 deposit-only accounts (no debt) not shown.");
+    expect(card(render(presetLayout("borrower"), data(rows, { lending: lendingData([], { loading: true }) })), "borrow")).toMatch(/data-state="loading"/);
+  });
+  it("Closest to liquidation takes a borrow position when it is closer (by SOL move), and Summary shows what is borrowed", () => {
+    const l = lrow(1, { distance: 0.031, state: "risk", liqPrice: 58.14 });
+    const html = render(presetLayout("borrower"), data(rows, { lending: lendingData([l]), closestLending: l, closestLevel: "danger" }));
+    expect(card(html, "closest")).toContain('data-kind="lending"');
+    expect(card(html, "closest")).toContain('<span class="sr-only">3.1%</span>');
+    expect(card(html, "closest")).toContain("Kamino JitoSOL / USDC · Main market");
+    expect(card(html, "closest")).toContain("liquidated if SOL falls to");
+    expect(card(html, "closest")).toMatch(/data-level="danger"/);
+    const all = render(presetLayout("all"), data(rows, { lending: lendingData([l]) }));
+    expect(card(all, "summary")).toMatch(/data-testid="total-borrowed" data-value="1000"/);
+    expect(card(all, "summary")).toContain("1 borrow position · $1,500.00 collateral");
+    // only borrow positions, no perps: Closest is live, not "No open positions"
+    const only = render(presetLayout("borrower"), data([], { lending: lendingData([l]), closestLending: l, closestLevel: "danger" }));
+    expect(card(only, "closest")).toMatch(/data-state="live"/);
   });
   it("card states: loading shows no number; an unreadable venue is an error, not an empty list", () => {
     const loading = render(presetLayout("perps"), data([], { loadingFirst: true, venues: { jupiter: { state: "loading" }, phoenix: { state: "loading" } } }));

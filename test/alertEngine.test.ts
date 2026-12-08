@@ -80,7 +80,9 @@ describe("alert wiring", () => {
     const cockpit = read("components/cockpit/Cockpit.tsx");
     expect(cockpit).toMatch(/<AlertRunner rows=\{alertRows\} wallets=\{addresses\} \/>\s*<BoardProvider/);
     // every wallet's rows, not the selected wallet's
-    expect(cockpit).toMatch(/const alertRows = useMemo<AlertRow\[\]>\(\s*\(\) =>\s*all\.rows\.map/);
+    expect(cockpit).toMatch(/const alertRows = useMemo<AlertRow\[\]>\(\s*\(\) => \[\s*\.\.\.all\.rows\.map/);
+    // and every wallet's borrow positions (lib/lending/rows.ts lendingWatched), not the selected wallet's
+    expect(cockpit).toMatch(/\.\.\.lendAll\.map\(\(r\) => \(\{ \.\.\.lendingWatched\(r\)/);
     for (const f of ["components/cards/AlertsCard.tsx", "components/cards/WalletsCard.tsx", "components/alerts/InTabAlerts.tsx"]) expect(read(f)).not.toMatch(/detectCrossings|AlertEngine|new Notification/);
     expect(read("components/alerts/AlertRunner.tsx")).toMatch(/buildScopes\(rows, wallets/);
   });

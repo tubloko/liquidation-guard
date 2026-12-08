@@ -22,6 +22,8 @@ import type { WalletSummary, WalletTag } from "@/lib/watchlist/types";
 import type { RedealTechnique } from "@/lib/ui/redeal";
 import { riskLevel } from "@/components/ui/risk";
 import AlertRunner, { type AlertRow } from "@/components/alerts/AlertRunner";
+import { closestLending, lendingWatched, type LendingRow } from "@/lib/lending/rows";
+import type { LendingLeg, LendingPosition } from "@/lib/lending/wallet";
 
 const ALPHA = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 /** Not a real address: a fixed pattern of base58 characters. */
@@ -49,6 +51,23 @@ function specs(n: number, base: Record<string, number>): Spec[] {
     const size = [48_000, 12_500, 220_000, 7_400, 96_000, 31_000, 1_450_000][i % 7];
     return { i, market, venue: i % 3 === 2 ? "phoenix" : "jupiter", side, size, collateral: size * (d + 0.02), entry, liq, owner: WALLETS[i % WALLETS.length] };
   });
+}
+
+const leg = (symbol: string, amount: number, price: number, sol: boolean): LendingLeg => ({ mint: symbol, symbol, amount, usd: amount * price, sol });
+/** Synthetic borrow positions around the live SOL mark: a Kamino SOL-collateral loan, a marginfi one, a hedged Jupiter Lend loop. */
+function storyLending(sol: number): LendingRow[] {
+  const mk = (i: number, p: Omit<LendingPosition, "id" | "account" | "notes" | "priceAgeS" | "exposure" | "solPrice" | "state" | "buffer">, distance: number | null, buffer: number): LendingRow => {
+    const owner = WALLETS[i % WALLETS.length];
+    return {
+      ...p, id: `story-lend:${i}`, account: fakeAddress(20 + i), notes: ["Synthetic position (design preview)."], priceAgeS: 12, exposure: null, solPrice: sol, buffer,
+      state: riskState(distance ?? buffer), rowId: `${owner.address}|story-lend:${i}`, owner: owner.address, wallet: owner,
+    };
+  };
+  return [
+    mk(0, { protocol: "kamino", market: "Main market", collateral: [leg("JitoSOL", 820, sol * 1.27, true)], debt: [leg("USDC", 52_400, 1, false)], collateralUsd: 820 * sol * 1.27, debtUsd: 52_400, health: 1.081, ltv: 0.73, liqLtv: 0.79, trigger: "sol-down", liqPrice: sol * 0.925, distance: 0.075 }, 0.075, 0.075),
+    mk(1, { protocol: "marginfi", market: "Main group", collateral: [leg("SOL", 310, sol, true)], debt: [leg("USDC", 9_800, 1, false), leg("USDT", 2_100, 1, false)], collateralUsd: 310 * sol, debtUsd: 11_900, health: 1.6, ltv: null, liqLtv: null, trigger: "sol-down", liqPrice: sol * 0.62, distance: 0.38 }, 0.38, 0.375),
+    mk(2, { protocol: "jlend", market: "Vault 4", collateral: [leg("JupSOL", 1_900, sol * 1.22, true)], debt: [leg("SOL", 2_080, sol, true)], collateralUsd: 1_900 * sol * 1.22, debtUsd: 2_080 * sol, health: 1.042, ltv: 0.897, liqLtv: 0.935, trigger: "hedged", liqPrice: null, distance: null }, null, 0.04),
+  ];
 }
 
 export default function BoardStory({ rows: n, technique }: { rows: number; technique?: RedealTechnique }) {
@@ -101,7 +120,17 @@ export default function BoardStory({ rows: n, technique }: { rows: number; techn
     return out;
   }, [data.all]);
   const say = useCallback((m: string) => setNote(m), []);
-  const alertRows = useMemo<AlertRow[]>(() => data.all.map((r) => ({ id: r.id, owner: r.owner, walletName: r.wallet?.label, label: `${r.market} ${r.side}`, distance: r.distance, liquidated: r.state === "liquidated" })), [data.all]);
+  const lendAll = useMemo(() => (base.current ? storyLending(live.data.SOL ?? base.current.SOL) : []), [base.current, live.data.SOL]); // eslint-disable-line react-hooks/exhaustive-deps
+  const lendRows = useMemo(() => (only ? lendAll.filter((r) => r.owner === only) : lendAll), [lendAll, only]);
+  const alertRows = useMemo<AlertRow[]>(
+    () => [
+      ...data.all.map((r) => ({ id: r.id, owner: r.owner, walletName: r.wallet?.label, label: `${r.market} ${r.side}`, distance: r.distance, liquidated: r.state === "liquidated" })),
+      ...lendAll.map((r) => ({ ...lendingWatched(r), owner: r.owner, walletName: r.wallet?.label })),
+    ],
+    [data.all, lendAll],
+  );
+  const lc = closestLending(lendRows);
+  const lendingFirst = lc && (!t.closest || lc.distance! < (t.closest.distance ?? Infinity)) ? lc : null;
 
   const board: BoardData = {
     only,
@@ -110,7 +139,16 @@ export default function BoardStory({ rows: n, technique }: { rows: number; techn
     summaries,
     rows,
     totals: t,
-    closestLevel: t.closest ? riskLevel(t.closest.state, t.closest.distance) : undefined,
+    closestLevel: lendingFirst ? riskLevel(lendingFirst.state, lendingFirst.distance) : t.closest ? riskLevel(t.closest.state, t.closest.distance) : undefined,
+    closestLending: lendingFirst,
+    lending: {
+      rows: lendRows,
+      state: { card: { state: base.current ? "ready" : "loading" }, failed: {}, problem: null, total: only ? 1 : WALLETS.length },
+      loading: !base.current,
+      depositOnly: 1,
+      calls: { gma: 1, gpa: 0, tok: 0, wallets: WALLETS.length, at: base.current ? 1 : undefined },
+      retryAll: () => {},
+    },
     loadingFirst: !base.current,
     venues: { jupiter: { state: base.current ? "ready" : "loading" }, phoenix: { state: base.current ? "ready" : "loading" } },
     whatIf: only ? data.whatIf.filter((p) => p.id.startsWith(only)) : data.whatIf,

@@ -14,8 +14,8 @@ export interface CardMeta {
 }
 
 export const CARD_META: Record<CardId, CardMeta> = {
-  closest: { title: "Closest to liquidation", venue: "all venues", icon: <Gauge size={14} />, provenance: "Distance = how far the mark must move against the position." },
-  summary: { title: "Wallet summary", venue: "Jupiter + Phoenix", icon: <Wallet size={14} />, provenance: "Positions refresh every 20 s, marks every 5 s, while this tab is visible." },
+  closest: { title: "Closest to liquidation", venue: "all venues", icon: <Gauge size={14} />, provenance: "Distance = how far the mark (perps) or SOL (lending) must move against the position." },
+  summary: { title: "Wallet summary", venue: "perps + lending", icon: <Wallet size={14} />, provenance: "Positions refresh every 20 s, marks every 5 s, while this tab is visible." },
   whatif: { title: "What if the price moves?", venue: "what-if", icon: <Sliders size={14} />, provenance: "Nothing is fetched while you drag. Each position is evaluated at its own venue's mark moved by the same %." },
   jup: { title: "Positions", venue: "Jupiter Perps", icon: <Layers size={14} />, provenance: "Liquidation price computed from the position and custody accounts (borrow fee projected to now)." },
   phx: { title: "Positions", venue: "Phoenix", icon: <Layers size={14} />, provenance: "Phoenix's own liquidation price from the trader state." },
@@ -25,7 +25,7 @@ export const CARD_META: Record<CardId, CardMeta> = {
   alerts: { title: "Alerts", venue: "in-tab · Telegram", icon: <Bell size={14} />, provenance: "In-tab alerts are checked on every refresh while this tab is open." },
   wallets: { title: "Wallet groups", venue: "watchlist", icon: <Wallet size={14} />, provenance: "The list is kept only in this browser." },
   lendlvl: { title: "Lending levels", venue: "SOL · Kamino · marginfi · Jupiter Lend", icon: <Bank size={14} />, provenance: "Every borrower decoded from chain with each protocol's own liquidation rule. Buckets only." },
-  borrow: { title: "Borrow positions", venue: "Kamino · marginfi · Jupiter Lend · Save", icon: <Bank size={14} />, provenance: "Not read yet: no number is shown until the per-wallet readers exist." },
+  borrow: { title: "Borrow positions", venue: "Kamino · marginfi · Jupiter Lend", icon: <Bank size={14} />, provenance: "Each protocol's own liquidation rule on its own prices, decoded from chain; distance = the SOL move to that threshold." },
   pro: { title: "Pro alerts", venue: "coming soon", icon: <Bell size={14} />, provenance: "No payment asked. A contact is stored only with your consent." },
   collateral: { title: "Add collateral", venue: "Jupiter Perps", icon: <Shield size={14} />, provenance: "The only transaction this app can build. You sign it in your own wallet." },
   trust: { title: "How this is computed", venue: "trust", icon: <Shield size={14} />, provenance: "MIT licence." },
