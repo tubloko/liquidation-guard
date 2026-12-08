@@ -93,10 +93,12 @@ describe("the Sweep story", () => {
     expect(f.swept).toEqual(swept(map, mark, mark * 0.9));
     expect(f.showExample).toBe(true);
     const css = read("app/globals.css");
-    expect(css).toContain(".story[data-static] { height: auto; }");
-    expect(css).toMatch(/\.story\[data-static\] \.cap \{\s*position: static;\s*opacity: 1;/);
+    // keyed off the attribute the head script sets before paint: no 380vh -> auto jump at hydration
+    expect(css).toContain('[data-motion="reduce"] .story { height: auto; }');
+    expect(css).toMatch(/\[data-motion="reduce"\] \.story \.cap \{\s*position: static;\s*opacity: 1;/);
+    expect(css).not.toContain("data-static");
     const story = read("components/home/SweepStory.tsx");
-    expect(story).toContain("data-static={reduce || undefined}");
+    expect(story).not.toContain("data-static");
     expect(story).toContain('if (!reduce) window.addEventListener("scroll", onScroll, { passive: true });');
     expect(story).toMatch(/className=\{`cap \$\{reduce \|\| i === step \? "on" : ""\}`\}/);
   });
@@ -116,6 +118,38 @@ describe("the Sweep story", () => {
     expect(bins.reduce((s, b) => s + b.short, 0)).toBeCloseTo(short, 4);
     expect(fmtMove(-0.1)).toBe("−10.0%");
     expect(fmtMove(-0.2204)).toBe("−22.0%");
+  });
+});
+
+describe("the story for everyone", () => {
+  const story = read("components/home/SweepStory.tsx");
+  const css = read("app/globals.css");
+  it("screen readers get all four captions with their numbers, always; the scrolling ones are hidden from them", () => {
+    expect(story).toMatch(/\{!reduce && \(\s*<div className="sr-only" data-testid="story-sr">\s*\{caps\.map\(\(c\) => \(/);
+    expect(story).toContain('<div className="caps" aria-hidden={!reduce || undefined}>');
+    // the numbers in the captions are the tested facts
+    expect(story).toContain("facts.tenPercent.usd");
+    expect(story).toContain("facts.beforeExample.usd");
+    expect(story).toContain("facts.positions");
+  });
+  it("the counters are a fixed three-column grid with tabular numerals that scale with the scene: nothing reflows", () => {
+    expect(css).toMatch(/\.counter \{\s*display: grid;\s*grid-template-columns: minmax\(0, 7fr\) minmax\(0, 6fr\) minmax\(0, 7fr\);/);
+    expect(css).toMatch(/\.counter \.n \{[^}]*font-size: clamp\(1\.2rem, 7cqw, 4\.2rem\);[^}]*white-space: nowrap;[^}]*font-variant-numeric: tabular-nums;/s);
+    expect(css).toMatch(/\.scene \{[^}]*container-type: inline-size;/s);
+    expect(css).toMatch(/\.counter \.sub \{[^}]*height: 18px;/s);
+    expect(css).not.toMatch(/\.counter \{[^}]*flex-wrap/s);
+    // the widest values fit the reserved 7 : 6 : 7 character columns
+    for (const v of [fmtMove(-0.22), "−22.0%"]) expect([...v].length).toBeLessThanOrEqual(6);
+    expect([..."$13.22M"].length).toBeLessThanOrEqual(7);
+    expect([..."$59.531"].length).toBeLessThanOrEqual(7);
+  });
+  it("caption 04's button puts the cursor in the address field", () => {
+    expect(story).toMatch(/const toAddress = \(\) => \{\s*const el = document\.getElementById\("addr"\);[^]*el\.focus\(\{ preventScroll: true \}\);/);
+    expect(story).toContain("onClick={toAddress}");
+    expect(read("components/wallet/AddressInput.tsx")).toContain('id="addr"');
+  });
+  it("SOL stays subscribed while the landing is mounted, so the story's mark does not go stale", () => {
+    expect(read("components/home/Landing.tsx")).toContain("useLiveMarks(SOL_ONLY, SLOW_MARKS_MS);");
   });
 });
 

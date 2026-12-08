@@ -22,7 +22,20 @@ const mark = (name: string) => {
   } catch {}
 };
 
-type VTDocument = Document & { startViewTransition?: (cb: () => void) => { finished: Promise<void>; ready: Promise<void>; skipTransition?: () => void }; activeViewTransition?: unknown };
+type VT = { finished: Promise<void>; ready: Promise<void>; updateCallbackDone?: Promise<void>; skipTransition?: () => void };
+type VTDocument = Document & { startViewTransition?: (cb: () => void) => VT; activeViewTransition?: unknown };
+
+/**
+ * A view transition rejects its promises when it is skipped or aborted (the tab goes to the background mid-way:
+ * "InvalidStateError: ... Document hidden"; a newer transition starts; the window is resized). That is not an error
+ * for us: the DOM update has happened either way. Every promise gets a handler so none is reported as unhandled.
+ */
+export function quietTransition<T extends { finished: Promise<unknown>; ready?: Promise<unknown>; updateCallbackDone?: Promise<unknown> }>(t: T): T {
+  t.ready?.catch(() => {});
+  t.updateCallbackDone?.catch(() => {});
+  t.finished.catch(() => {});
+  return t;
+}
 
 /**
  * Run `update` (which must change the DOM synchronously, e.g. flushSync(setState)) as a re-deal of the cards
@@ -45,7 +58,7 @@ function viewTransition(update: () => void): Promise<void> {
     update();
     return Promise.resolve();
   }
-  const t = doc.startViewTransition(update);
+  const t = quietTransition(doc.startViewTransition(update));
   t.ready.then(() => mark("redeal:ready"), () => {});
   return t.finished.catch(() => {});
 }
@@ -61,7 +74,7 @@ export function prewarmRedeal(technique: RedealTechnique = REDEAL_TECHNIQUE): vo
   const doc = document as VTDocument;
   if (!doc.startViewTransition || doc.activeViewTransition || tickGate.busy()) return;
   try {
-    const t = doc.startViewTransition(() => {});
+    const t = quietTransition(doc.startViewTransition(() => {}));
     t.ready.then(() => t.skipTransition?.(), () => {});
     tickGate.hold(t.finished.catch(() => {}));
   } catch {}

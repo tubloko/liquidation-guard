@@ -306,6 +306,18 @@ describe("board", () => {
   });
 });
 
+describe("watchlist is explicit", () => {
+  it("looking at a wallet (/w/<address>) never adds it to the watchlist; only the button and the manager do", () => {
+    const src = fs.readFileSync(new URL("../components/cockpit/Cockpit.tsx", import.meta.url), "utf8");
+    const calls = [...src.matchAll(/watchlist\.add\b/g)].map((m) => src.slice(Math.max(0, m.index! - 30), m.index! + 40));
+    expect(calls).toHaveLength(2);
+    expect(calls.some((c) => c.includes("onClick={() => watchlist.add([initial!])}"))).toBe(true); // "Add to watchlist"
+    expect(calls.some((c) => c.includes("onAdd={watchlist.add}"))).toBe(true); // the manager on /wallets
+    for (const eff of src.split("useEffect(").slice(1)) expect(eff.slice(0, eff.indexOf("\n  }, ["))).not.toContain("watchlist.add");
+    expect(src).toContain('data-testid="add-to-watchlist"');
+  });
+});
+
 describe("re-deal", () => {
   const css = fs.readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
   it("has a recorded technique and the measurement behind it", () => {

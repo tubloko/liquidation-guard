@@ -1,6 +1,6 @@
 "use client";
 // Home hero: the live market liquidation map (real snapshot + live mark), with a market switch.
-import Link from "next/link";
+import { TLink } from "@/components/ui/RouteTransition";
 import { useState } from "react";
 import { usePolling, type PollState } from "@/lib/hooks/usePolling";
 import type { MarketMap } from "@/lib/data/mapSchema";
@@ -94,9 +94,9 @@ export default function HeroMap({ sol }: { sol?: PollState<MarketMap> }) {
             "rebuilt from chain every 10 minutes"
           )}
         </span>
-        <Link href={`/map/${symbol}`} className="btn btn-ghost btn-sm -mr-2 text-accent">
+        <TLink href={`/map/${symbol}`} className="btn btn-ghost btn-sm -mr-2 text-accent">
           Open the full map <ArrowRight size={13} />
-        </Link>
+        </TLink>
       </div>
     </div>
   );

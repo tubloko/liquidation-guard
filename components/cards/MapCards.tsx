@@ -1,7 +1,7 @@
 "use client";
 // Market cards: the liquidation map (SOL / BTC / ETH, expands to the full map route) and the 5% / 10% move cards
 // (real open interest liquidated by that move, down and up).
-import Link from "next/link";
+import { TLink } from "@/components/ui/RouteTransition";
 import { useState } from "react";
 import Card, { type CardState } from "@/components/card/Card";
 import { frame, type CardSlot } from "@/components/card/meta";
@@ -54,9 +54,9 @@ export function MapCard(slot: CardSlot) {
             </button>
           ))}
         </div>
-        <Link href={`/map/${symbol}`} className="btn btn-sm">
+        <TLink href={`/map/${symbol}`} className="btn btn-sm">
           <Expand size={13} /> Open full map
-        </Link>
+        </TLink>
       </div>
       {m.map && m.mark !== null && (
         <div className="well">

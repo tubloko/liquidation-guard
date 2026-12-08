@@ -269,7 +269,7 @@ Preference order was: platform first, then the smallest MIT package.
 
 | Need | Choice | Version | Size | Why |
 |---|---|---|---|---|
-| Route and board transitions | **View Transitions API** via React `<ViewTransition>` / `document.startViewTransition`; Next flag `experimental.viewTransition` | Next 15.5 (installed) | 0 KB | Shared-element morphs without a library. Chrome/Edge 111+, Safari 18+, Firefox 144+ for same-document; older browsers get an instant swap |
+| Route and board transitions | **View Transitions API** via `document.startViewTransition` (as shipped: no React `<ViewTransition>`, no Next flag; see R3) | Next 15.5, React 19.2 stable | 0 KB | Shared-element morphs without a library. Chrome/Edge 111+, Safari 18+, Firefox 144+ for same-document; older browsers get an instant swap |
 | Scroll-linked presentation | **CSS scroll-driven animations** (`animation-timeline`) under `@supports` | — | 0 KB | Chrome/Edge 115+, Safari 26+; Firefox shows the final state |
 | Reveal on scroll | IntersectionObserver | — | 0 KB | Already enough |
 | Drag reorder | **Hand-rolled** pointer + FLIP (≈ 60 lines, as in the prototype) — or `@dnd-kit/core` 6.3.1 + `@dnd-kit/sortable` 10.0.0, MIT | — | 0 KB, or ≈ 15 KB gzip **[estimate]** | The board is a single sortable list. dnd-kit only if touch auto-scroll and screen-reader drag instructions are wanted out of the box (decision 4) |
@@ -329,7 +329,7 @@ scroll story, where every frame repaints ~240 bars. Decide after measuring (risk
 2. **Board and presets.** Registry, presets, layout store, `Board` replacing the cockpit layout, preset switch with view
    transitions, customise mode (hide/size/reorder, keyboard, tray). Done when: three presets work on a real wallet at
    1440 and 375; layout survives reload and a second tab; an unknown id in storage is ignored (unit test).
-3. **Routes and map.** `experimental.viewTransition`, shared `c-map` element across home/cockpit/map, map page in the
+3. **Routes and map.** Route transitions (as shipped: hand-rolled `startViewTransition` wrapper, R3), shared `c-map` element across home/cockpit/map, map page in the
    new shell, lending levels and 5%/10% as cards, map grow animation. Done when: back/forward work with transitions;
    Firefox without the API navigates normally.
 4. **Landing.** Serif (if approved), hero, Sweep story, deck, role cards, proof. Done when: the story's numbers equal
@@ -345,7 +345,7 @@ Stopping rule: if PR 2's view-transition re-deal drops frames with a real 20-row
 |---|---|---|
 | R1 | View transitions snapshot every named card; a 5 s tick landing mid-transition shows a stale frame for ≤ 460 ms | Defer tick application while `document.activeViewTransition` exists |
 | R2 | Canvas vs SVG for the map: canvas loses per-bar DOM for a11y and tests | SVG stays the source of truth on the map page; canvas only in the story, with an `aria-label` summary |
-| R3 | `experimental.viewTransition` is an experimental Next flag | The fallback path (instant swap) is the same code path as reduced motion, so it is always exercised |
+| R3 | ~~`experimental.viewTransition` is an experimental Next flag~~ **Resolved 2026-12-08 (owner): not shipped.** The flag switches production to the react-experimental channel (+12 kB shared JS). | Stable React. Route morphs use `document.startViewTransition` around `router.push` on our own links (`lib/ui/routeTransition.ts`, `components/ui/RouteTransition.tsx`); the re-deal uses the same API directly. Back / forward are not animated. Reduced motion and browsers without the API take the plain navigation path. Numbers in `MEASUREMENTS.md` §5 |
 | R4 | Sticky story on phones with dynamic toolbars | Uses `svh`; verified at 375×812 in headless Chrome only — check on a real phone (the README already notes phones are untested) |
 | R5 | Container-query stacked tables change Playwright selectors in `scripts/screenshots.mjs` | Update in PR 2 |
 | R6 | Serif adds a font file (~20–30 KB woff2 **[estimate]**) on the landing | `display: swap`, landing only, subset latin |

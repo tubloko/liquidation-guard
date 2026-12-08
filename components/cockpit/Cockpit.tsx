@@ -46,9 +46,11 @@ import { useExtensionSwitch } from "@/components/wallet/useExtensionSwitch";
 import { RpcSettingsButton, useCustomRpc } from "@/components/settings/RpcSettings";
 import { useCopy } from "@/components/ui/hooks";
 import { riskLevel } from "@/components/ui/risk";
-import { Alert, Bell, Check, Copy, External, Swap } from "@/components/ui/icons";
+import { Alert, Bell, Check, Copy, External, Plus, Swap } from "@/components/ui/icons";
+import { TLink } from "@/components/ui/RouteTransition";
 import { addLabel } from "@/components/cards/ClosestCard";
-import { parseAlertParams, resolveAlertFocus, type AlertParams } from "@/lib/alerts/deeplink";
+import { highlightCard, parseAlertParams, resolveAlertFocus, venueOfPosition, venueRead, type AlertParams } from "@/lib/alerts/deeplink";
+import { PRESETS } from "@/lib/layout/presets";
 import { isReducedMotion } from "@/lib/ui/motion";
 
 const EMPTY = {};
@@ -62,14 +64,13 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
   const ext = useExtensionSwitch();
   const active = connected ? publicKey?.toBase58() ?? null : null;
 
-  // Deep link /w/<address>: add it to the watchlist and select it.
+  // Deep link /w/<address>: the wallet is shown and selected. Looking at a wallet (an example link, a pasted
+  // address, a link from an alert) does NOT put it into the watchlist: only "Add to watchlist" does.
   const [filter, setFilter] = useState<string | "all">(initial ?? "all");
   useEffect(() => {
-    if (!initial) return;
-    setFilter(initial);
-    if (watchlist.loaded && !watchlist.has(initial)) watchlist.add([initial]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initial, watchlist.loaded]);
+    if (initial) setFilter(initial);
+  }, [initial]);
+  const viewingUnwatched = !!initial && watchlist.loaded && !watchlist.has(initial);
   // A removed wallet stops being the filter.
   useEffect(() => {
     if (filter !== "all" && watchlist.loaded && !watchlist.has(filter) && filter !== initial) setFilter("all");
@@ -268,20 +269,38 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
   useEffect(() => {
     if (initial) setAlertParams(parseAlertParams(window.location.search));
   }, [initial]);
-  const alertFocus = useMemo(
-    () => (initial ? resolveAlertFocus(alertParams, initial, all.rows, summaries[initial]?.positions !== undefined, canAdd) : null),
-    [initial, alertParams, all.rows, summaries, canAdd],
-  );
+  const alertFocus = useMemo(() => {
+    if (!initial || !alertParams.pos) return null;
+    // The verdict waits for the linked position's own venue (the other venue answering first says nothing about it).
+    const st = multi.state[initial];
+    const own = venueRead(st ? (venueOfPosition(alertParams.pos) === "jupiter" ? st.jup : st.phx) : undefined);
+    return resolveAlertFocus(alertParams, initial, all.rows, own, canAdd);
+  }, [initial, alertParams, all.rows, multi.state, canAdd]);
   const focusedId = alertFocus?.row?.id ?? null;
-  useEffect(() => {
-    if (!focusedId) return;
-    // Once, when the row is on the page and the cards above it have settled (deal-in, charts): bring it into view.
-    const id = setTimeout(() => document.querySelector(`[data-position="${CSS.escape(focusedId)}"]`)?.scrollIntoView({ behavior: isReducedMotion() ? "auto" : "smooth", block: "center" }), 1200);
-    return () => clearTimeout(id);
-  }, [focusedId]);
+  const dismissAlert = useCallback(() => {
+    setAlertParams({ pos: null, add: false });
+    // Drop ?pos=&act= from the address bar too, so a reload does not bring the banner back.
+    try {
+      window.history.replaceState(window.history.state, "", window.location.pathname);
+    } catch {}
+  }, []);
 
   // ---- board ------------------------------------------------------------------------------------------------------
   const { preset, layout, visible, more, reveal, hydrated, ref: boardRef, change: changePreset, focusCard, said } = useBoardLayout();
+  // The card that holds the alerted position's row, if this board has one. Only then is the row "highlighted below":
+  // the card is dealt if it was still in the phone list, then the row is brought into view. On a board without that
+  // card (Borrower, or a layout without it) the banner says so and offers the board that has it.
+  const focusCardId = alertFocus?.row ? highlightCard(layout.order, alertFocus.row.venue) : null;
+  useEffect(() => {
+    if (!focusedId || !focusCardId || !hydrated) return;
+    // Once the cards above have settled (deal-in, charts): show the card and scroll to the row.
+    const id = setTimeout(() => {
+      focusCard(focusCardId);
+      requestAnimationFrame(() => document.querySelector(`[data-position="${CSS.escape(focusedId)}"]`)?.scrollIntoView({ behavior: isReducedMotion() ? "auto" : "smooth", block: "center" }));
+    }, 1200);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusedId, focusCardId, hydrated]);
   const customRpc = useCustomRpc() !== null;
   const sel = only ? tags[only] : null;
   const [copied, copy] = useCopy();
@@ -358,7 +377,7 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
     marks: marks.data ?? EMPTY,
     marksError: marks.error,
     incomplete,
-    highlight: focusedId,
+    highlight: focusCardId ? focusedId : null,
     connected,
     alertsFor,
     openAlerts,
@@ -404,11 +423,23 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
           )}
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          {sel && addresses.length > 1 && (
-            <button className="btn" onClick={() => setFilter("all")}>
-              Show all {addresses.length} wallets
+          {viewingUnwatched && (
+            <button className="btn" onClick={() => watchlist.add([initial!])} data-testid="add-to-watchlist" title="Keep this wallet in your watchlist (stored only in this browser)">
+              <Plus size={14} /> Add to watchlist
             </button>
           )}
+          {viewingUnwatched
+            ? wallets.length > 0 && (
+                <TLink className="btn" href="/wallets">
+                  Your {wallets.length} watched wallet{wallets.length === 1 ? "" : "s"}
+                </TLink>
+              )
+            : sel &&
+              addresses.length > 1 && (
+                <button className="btn" onClick={() => setFilter("all")}>
+                  Show all {addresses.length} wallets
+                </button>
+              )}
           <PresetSwitch preset={preset} onChange={changePreset} />
         </div>
       </section>
@@ -449,18 +480,24 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
       )}
 
       {alertFocus && (alertFocus.row || alertFocus.missing) && (
-        <div className="wcard-notice" role="status" data-level={alertFocus.row ? riskLevel(alertFocus.row.state, alertFocus.row.distance) : "unknown"} data-testid="alert-focus">
+        <div className="wcard-notice" role="status" data-level={alertFocus.row ? riskLevel(alertFocus.row.state, alertFocus.row.distance) : "unknown"} data-testid="alert-focus" data-missing={alertFocus.missing ?? undefined}>
           <Bell size={15} className="lvl-text mt-0.5 shrink-0" />
           <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
             {alertFocus.row ? (
               <span>
                 <b className="font-semibold">From your alert:</b> {alertFocus.row.venue === "jupiter" ? "Jupiter" : "Phoenix"} {alertFocus.row.market} {alertFocus.row.side} is{" "}
                 <span className="num lvl-text font-semibold">{alertFocus.row.state === "liquidated" ? "at or past its liquidation price" : alertFocus.row.distance === null ? "at an unknown distance" : `${fmtPct(alertFocus.row.distance)} from liquidation`}</span>
-                {alertFocus.row.liquidationPrice !== null ? <> (liquidates at <span className="num">{fmtPrice(alertFocus.row.liquidationPrice)}</span>)</> : null}. It is highlighted below.
+                {alertFocus.row.liquidationPrice !== null ? <> (liquidates at <span className="num">{fmtPrice(alertFocus.row.liquidationPrice)}</span>)</> : null}.{" "}
+                {focusCardId ? "It is highlighted in the positions table below." : `The ${PRESETS[preset].label} board has no positions table for it.`}
+              </span>
+            ) : alertFocus.missing === "unread" ? (
+              <span>
+                <b className="font-semibold">From your alert:</b> {venueOfPosition(alertParams.pos!) === "jupiter" ? "Jupiter Perps" : "Phoenix"} could not be read for this wallet just now, so the position
+                cannot be shown. It may still be open.
               </span>
             ) : (
               <span>
-                <b className="font-semibold">From your alert:</b> that position is not among this wallet&apos;s open positions now. It may have been closed or liquidated{incomplete ? ", or its venue could not be read" : ""}.
+                <b className="font-semibold">From your alert:</b> that position is not among this wallet&apos;s open positions now. It may have been closed or liquidated.
               </span>
             )}
             <span className="flex items-center gap-1.5">
@@ -469,7 +506,17 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
                   {addLabel(alertFocus.row.wallet?.access, connected).text}
                 </button>
               )}
-              <button className="btn btn-sm btn-ghost" onClick={() => setAlertParams({ pos: null, add: false })}>
+              {alertFocus.row && !focusCardId && (
+                <button className="btn btn-sm" onClick={() => changePreset("perps")}>
+                  Show the positions table
+                </button>
+              )}
+              {alertFocus.missing === "unread" && (
+                <button className="btn btn-sm" onClick={() => initial && multi.retry(initial)}>
+                  Retry
+                </button>
+              )}
+              <button className="btn btn-sm btn-ghost" onClick={dismissAlert}>
                 Dismiss
               </button>
             </span>

@@ -4,7 +4,8 @@ import fs from "node:fs";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { alertLink, DEFAULT_SITE, isPositionId, parseAlertParams, resolveAlertFocus, siteOrigin } from "@/lib/alerts/deeplink";
+import { alertLink, DEFAULT_SITE, highlightCard, isPositionId, parseAlertParams, resolveAlertFocus, siteOrigin, venueOfPosition, venueRead } from "@/lib/alerts/deeplink";
+import { PRESETS } from "@/lib/layout/presets";
 import { belowMessage, handleUpdate, runAlerts, startPayload, type Store } from "@/lib/alerts/telegram";
 import { redactAnalyticsUrl } from "@/components/SiteAnalytics";
 import PositionsTable, { type Row } from "@/components/cockpit/PositionsTable";
@@ -88,19 +89,61 @@ describe("the page handles ?pos=&act=", () => {
     // the alert link round-trips
     expect(parseAlertParams(new URL(alertLink("https://example.org", W, POS)!).search)).toEqual({ pos: POS, add: true });
   });
+  const READ = { settled: true, failed: false }, PENDING = { settled: false, failed: false }, FAILED = { settled: true, failed: true };
   it("offers the preview only when that position is open in this wallet and can take collateral; never an action", () => {
     const rows = [{ id: `${W}|${POS}` }, { id: `${W}|${PHX}` }];
     const yes = () => true, no = () => false;
-    expect(resolveAlertFocus({ pos: null, add: false }, W, rows, true, yes)).toBeNull();
-    expect(resolveAlertFocus({ pos: POS, add: true }, W, rows, true, yes)).toEqual({ row: rows[0], offerAdd: true, missing: false });
-    expect(resolveAlertFocus({ pos: POS, add: true }, W, rows, true, no)).toEqual({ row: rows[0], offerAdd: false, missing: false });
-    expect(resolveAlertFocus({ pos: POS, add: false }, W, rows, true, yes)!.offerAdd).toBe(false);
+    expect(resolveAlertFocus({ pos: null, add: false }, W, rows, READ, yes)).toBeNull();
+    expect(resolveAlertFocus({ pos: POS, add: true }, W, rows, READ, yes)).toEqual({ row: rows[0], offerAdd: true, missing: null });
+    expect(resolveAlertFocus({ pos: POS, add: true }, W, rows, READ, no)).toEqual({ row: rows[0], offerAdd: false, missing: null });
+    expect(resolveAlertFocus({ pos: POS, add: false }, W, rows, READ, yes)!.offerAdd).toBe(false);
     // another wallet's position with the same id is not this wallet's row
     const other = syntheticKey("jupiter/wallet-01");
-    expect(resolveAlertFocus({ pos: POS, add: true }, other, rows, true, yes)).toEqual({ row: null, offerAdd: false, missing: true });
-    // still loading: not "missing" yet
-    expect(resolveAlertFocus({ pos: POS, add: true }, W, [], false, yes)).toEqual({ row: null, offerAdd: false, missing: false });
-    expect(Object.keys(resolveAlertFocus({ pos: POS, add: true }, W, rows, true, yes)!).sort()).toEqual(["missing", "offerAdd", "row"]);
+    expect(resolveAlertFocus({ pos: POS, add: true }, other, rows, READ, yes)).toEqual({ row: null, offerAdd: false, missing: "closed" });
+    expect(Object.keys(resolveAlertFocus({ pos: POS, add: true }, W, rows, READ, yes)!).sort()).toEqual(["missing", "offerAdd", "row"]);
+  });
+  it("says 'closed' only after the position's OWN venue was read; the other venue answering first says nothing", () => {
+    const yes = () => true;
+    const focus = (pos: string, st: { jup: object; phx: object }, rows: { id: string }[]) =>
+      resolveAlertFocus({ pos, add: false }, W, rows, venueRead(venueOfPosition(pos) === "jupiter" ? st.jup : st.phx), yes)!.missing;
+    // Phoenix answers first (no positions there), Jupiter is still loading: a Jupiter alert must not read "closed"
+    expect(focus(POS, { jup: { inflight: true }, phx: { data: {} } }, [])).toBeNull();
+    // ... then Jupiter answers with the position
+    expect(focus(POS, { jup: { data: {} }, phx: { data: {} } }, [{ id: `${W}|${POS}` }])).toBeNull();
+    // ... or answers without it: now it is closed
+    expect(focus(POS, { jup: { data: {} }, phx: { data: {} } }, [])).toBe("closed");
+    // Jupiter answers first, Phoenix is queued: a Phoenix alert waits too
+    expect(focus(PHX, { jup: { data: {} }, phx: { queued: true } }, [{ id: `${W}|${POS}` }])).toBeNull();
+    expect(focus(PHX, { jup: { data: {} }, phx: {} }, [])).toBeNull(); // not started yet
+    expect(focus(PHX, { jup: { data: {} }, phx: { data: {} } }, [])).toBe("closed");
+    // the position's venue failed: "could not be read", never "closed" (with or without older data)
+    expect(focus(POS, { jup: { error: "HTTP 500" }, phx: { data: {} } }, [])).toBe("unread");
+    expect(focus(POS, { jup: { error: "HTTP 500", data: {} }, phx: { data: {} } }, [])).toBe("unread");
+    expect(focus(PHX, { jup: { data: {} }, phx: { error: "timeout" } }, [])).toBe("unread");
+    // a failed read that is being retried is pending again
+    expect(focus(POS, { jup: { error: "HTTP 500", inflight: true }, phx: { data: {} } }, [])).toBeNull();
+    expect(venueRead(undefined)).toEqual(PENDING);
+    expect(venueRead({ error: "x" })).toEqual(FAILED);
+    const src = read("components/cockpit/Cockpit.tsx");
+    expect(src).toContain('venueRead(st ? (venueOfPosition(alertParams.pos) === "jupiter" ? st.jup : st.phx) : undefined)');
+    expect(src).toMatch(/alertFocus\.missing === "unread" \? \(\s*<span>[^]*could not be read for this wallet just now/);
+  });
+  it("never claims a highlight that is not on screen: the claim needs the positions card on the board", () => {
+    expect(highlightCard(PRESETS.perps.order, "jupiter")).toBe("jup");
+    expect(highlightCard(PRESETS.perps.order, "phoenix")).toBe("phx");
+    expect(highlightCard(PRESETS.all.order, "jupiter")).toBe("jup");
+    expect(highlightCard(PRESETS.borrower.order, "jupiter")).toBeNull(); // no positions tables on the Borrower board
+    expect(highlightCard(["closest", "phx"], "jupiter")).toBeNull();
+    const src = read("components/cockpit/Cockpit.tsx");
+    expect(src).toContain('{focusCardId ? "It is highlighted in the positions table below." : `The ${PRESETS[preset].label} board has no positions table for it.`}');
+    expect(src).toContain("highlight: focusCardId ? focusedId : null,");
+    expect(src).toMatch(/focusCard\(focusCardId\);/); // the card is dealt first if it is still in the phone list
+    expect(src).toMatch(/alertFocus\.row && !focusCardId && \(\s*<button className="btn btn-sm" onClick=\{\(\) => changePreset\("perps"\)\}>/);
+  });
+  it("dismissing the banner removes ?pos=&act= from the address bar", () => {
+    const src = read("components/cockpit/Cockpit.tsx");
+    expect(src).toMatch(/const dismissAlert = useCallback\(\(\) => \{\s*setAlertParams\(\{ pos: null, add: false \}\);[^]*window\.history\.replaceState\(window\.history\.state, "", window\.location\.pathname\);/);
+    expect(src).toContain("onClick={dismissAlert}");
   });
   it("the cockpit never opens the sheet from the link: setAddId is only called from click handlers", () => {
     const src = read("components/cockpit/Cockpit.tsx");

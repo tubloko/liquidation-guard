@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import Link from "next/link";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import WalletProvider from "@/components/wallet/WalletProvider";
@@ -9,7 +8,7 @@ import { THEME_SCRIPT } from "@/lib/ui/theme";
 import WalletsLink from "@/components/watchlist/WalletsLink";
 import { RpcSettingsButton } from "@/components/settings/RpcSettings";
 import MotionToggle from "@/components/ui/MotionToggle";
-import RouteTransition from "@/components/ui/RouteTransition";
+import RouteTransition, { TLink } from "@/components/ui/RouteTransition";
 import MarkTicker from "@/components/ui/MarkTicker";
 import { MOTION_SCRIPT } from "@/lib/ui/motion";
 import { Github, Layers, Logo } from "@/components/ui/icons";
@@ -49,22 +48,23 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <a href="#main" className="btn btn-primary sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50">
           Skip to content
         </a>
+        <RouteTransition />
         <WalletProvider>
           <header className="topbar sticky top-0 z-30 border-b border-line bg-[color-mix(in_srgb,var(--bg)_82%,transparent)] backdrop-blur-md">
             <nav className="mx-auto flex h-14 max-w-6xl items-center gap-1 px-4 sm:gap-2" aria-label="Main">
-              <Link href="/" aria-label="Liquidation Guard, home" className="mr-1 flex items-center gap-2 rounded-lg py-1 pr-2 font-semibold tracking-tight sm:mr-3">
+              <TLink href="/" aria-label="Liquidation Guard, home" className="mr-1 flex items-center gap-2 rounded-lg py-1 pr-2 font-semibold tracking-tight sm:mr-3">
                 <Logo size={26} />
                 <span className="hidden whitespace-nowrap text-[15px] min-[480px]:inline">
                   Liquidation<span className="text-muted"> Guard</span>
                 </span>
-              </Link>
-              <Link href="/map/SOL" className="btn btn-ghost btn-sm">
+              </TLink>
+              <TLink href="/map/SOL" className="btn btn-ghost btn-sm">
                 <Layers size={15} className="hidden min-[400px]:block" />
                 <span>
                   <span className="hidden sm:inline">Liquidation </span>
                   <span className="sm:lowercase">Map</span>
                 </span>
-              </Link>
+              </TLink>
               <WalletsLink />
               <div className="ml-auto flex items-center gap-1">
                 <MarkTicker className="mr-1" />
@@ -77,7 +77,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </nav>
           </header>
           <main id="main" className="mx-auto max-w-6xl px-4 py-6 sm:py-8">
-            <RouteTransition>{children}</RouteTransition>
+            {children}
           </main>
           <footer className="mx-auto mt-8 max-w-6xl border-t border-line px-4 py-6 text-xs text-muted">
             <div className="flex flex-wrap items-center gap-x-5 gap-y-3">

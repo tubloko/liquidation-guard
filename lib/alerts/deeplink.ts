@@ -52,18 +52,48 @@ export function parseAlertParams(search: string): AlertParams {
   return { pos, add: q.get("act") === "add" && pos.startsWith("jup:") };
 }
 
+/** State of the linked position's OWN venue for this wallet (Jupiter for "jup:", Phoenix for "phx:"). */
+export interface VenueRead {
+  /** The venue finished its read: not running or queued, and it has data or an error. */
+  settled: boolean;
+  /** Its latest read failed (with or without older data): the position may exist and not be shown. */
+  failed: boolean;
+}
+
+/** `v`: the loader's state of that venue (lib/multi/loader.ts VenueState). */
+export function venueRead(v: { data?: unknown; error?: string; inflight?: boolean; queued?: boolean } | undefined): VenueRead {
+  const settled = !!v && !v.inflight && !v.queued && (v.data !== undefined || !!v.error);
+  return { settled, failed: settled && !!v!.error };
+}
+
+export const venueOfPosition = (pos: string): "jupiter" | "phoenix" => (pos.startsWith("phx:") ? "phoenix" : "jupiter");
+
 export interface AlertFocus<R> {
   /** The row the alert was about, when it is among the wallet's open positions. */
   row: R | null;
   /** Show the add-collateral preview button: the link asked for it AND this position can take collateral now. */
   offerAdd: boolean;
-  /** Positions are loaded and the one from the alert is not there (closed, liquidated, or its venue was not read). */
-  missing: boolean;
+  /**
+   * Why there is no row, once that can be said:
+   *   "closed"  its venue was read successfully and the position is not there (closed or liquidated);
+   *   "unread"  its venue could not be read: the position may still be open;
+   *   null      a row was found, or its venue has not answered yet (say nothing).
+   */
+  missing: "closed" | "unread" | null;
 }
 
-/** What the cockpit shows for an alert link. Never returns an instruction to act: only what to offer. */
-export function resolveAlertFocus<R extends { id: string }>(params: AlertParams, wallet: string, rows: R[], loaded: boolean, canAdd: (r: R) => boolean): AlertFocus<R> | null {
+/**
+ * What the cockpit shows for an alert link. Never returns an instruction to act: only what to offer.
+ * The verdict waits for the position's own venue: the other venue answering first says nothing about it.
+ */
+export function resolveAlertFocus<R extends { id: string }>(params: AlertParams, wallet: string, rows: R[], venue: VenueRead, canAdd: (r: R) => boolean): AlertFocus<R> | null {
   if (!params.pos) return null;
   const row = rows.find((r) => r.id === `${wallet}|${params.pos}`) ?? null;
-  return { row, offerAdd: !!row && params.add && canAdd(row), missing: !row && loaded };
+  return { row, offerAdd: !!row && params.add && canAdd(row), missing: row || !venue.settled ? null : venue.failed ? "unread" : "closed" };
+}
+
+/** The positions card that holds a venue's rows, if the board has it (else the highlight cannot be on screen). */
+export function highlightCard(order: readonly string[], venue: "jupiter" | "phoenix"): "jup" | "phx" | null {
+  const id = venue === "jupiter" ? "jup" : "phx";
+  return order.includes(id) ? id : null;
 }

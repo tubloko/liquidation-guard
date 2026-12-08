@@ -1,13 +1,13 @@
 "use client";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useTransitionRouter } from "@/components/ui/RouteTransition";
 import { isValidAddress } from "@/lib/jupiter/pdas";
 import { ArrowRight, Search } from "@/components/ui/icons";
 
 export default function AddressInput({ initial = "", size = "md" }: { initial?: string; size?: "md" | "lg" }) {
   const [value, setValue] = useState(initial);
   const [error, setError] = useState<string | null>(null);
-  const router = useRouter();
+  const router = useTransitionRouter();
   const lg = size === "lg";
   return (
     <form

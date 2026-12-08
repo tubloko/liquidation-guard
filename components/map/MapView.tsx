@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import { TLink } from "@/components/ui/RouteTransition";
 import { useEffect, useMemo, useState } from "react";
 import { usePolling } from "@/lib/hooks/usePolling";
 import { fetchLendingMap, fetchMarketMap, type Origin } from "@/lib/data/fetchMap";
@@ -56,9 +56,9 @@ export default function MapView({ symbol, waitlistEnabled = false }: { symbol: M
         </div>
         <nav className="seg" aria-label="Market">
           {SYMBOLS.map((s) => (
-            <Link key={s} href={`/map/${s}`} aria-current={s === symbol ? "page" : undefined}>
+            <TLink key={s} href={`/map/${s}`} aria-current={s === symbol ? "page" : undefined}>
               {s}
-            </Link>
+            </TLink>
           ))}
         </nav>
       </div>
@@ -424,7 +424,8 @@ function MapSkeleton() {
       {[0, 1, 2, 3].map((i) => (
         <div key={i} data-size="s" className="skeleton h-[120px]" style={{ borderRadius: "var(--radius-card)" }} />
       ))}
-      <div data-size="l" className="skeleton h-[460px]" style={{ borderRadius: "var(--radius-card)" }} />
+      {/* carries the shared map element's name while the snapshot loads, so the map card morphs into this place */}
+      <div data-size="l" className="skeleton vt-map h-[460px]" style={{ borderRadius: "var(--radius-card)" }} />
     </div>
   );
 }

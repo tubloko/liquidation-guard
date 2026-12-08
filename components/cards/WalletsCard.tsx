@@ -4,7 +4,7 @@
 // board to it. Per-wallet controls live here: connect to act / switch to sign, retry, and the bell that opens that
 // wallet's own alert settings and Telegram link without selecting the wallet. The full manager (add, rename, group,
 // remove) stays on /wallets.
-import Link from "next/link";
+import { TLink } from "@/components/ui/RouteTransition";
 import { useEffect, useRef } from "react";
 import Card from "@/components/card/Card";
 import { frame, type CardSlot } from "@/components/card/meta";
@@ -128,9 +128,9 @@ export default function WalletsCard(slot: CardSlot) {
             Show all {n} wallets
           </button>
         )}
-        <Link href="/wallets" className="btn btn-sm btn-ghost">
+        <TLink href="/wallets" className="btn btn-sm btn-ghost">
           <Gear size={13} /> Manage wallets
-        </Link>
+        </TLink>
       </div>
     </Card>
   );

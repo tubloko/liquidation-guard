@@ -178,7 +178,9 @@ as planned: nothing reads them yet, so it shows no numbers. Reordering, resizing
 "More cards" list under the board.
 
 Navigation between the home page, the cockpit and the map runs as a view transition where the browser supports it (the
-map card is one shared element across the three); elsewhere, and with reduced motion, it is a plain page change. The
+map card is one shared element across the three; plain `document.startViewTransition` around the navigation, stable
+React, no framework flag); back / forward, other browsers and reduced motion get a plain page change. Opening
+`/w/<address>` shows that wallet without adding it to the watchlist: "Add to watchlist" does that. The
 home page tells the product in one scroll: the scroll position is a SOL price, and the counters show what the real
 snapshot says that move liquidates (`lib/story/sweep.ts`, checked against the snapshot in `test/sweep.test.ts`). Its
 headlines use Instrument Serif, self-hosted by `next/font` and loaded on that page only.

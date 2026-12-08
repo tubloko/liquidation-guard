@@ -4,10 +4,6 @@ import { cspHeader } from "./lib/security/csp.mjs";
 const nextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
-  // Waterline M7 route morph: React starts a view transition for route navigations (also back / forward) around
-  // <RouteTransition> in app/layout.tsx. Experimental flag (SPEC R3): browsers without the API, and reduced motion,
-  // get the plain instant swap, which is the same code path.
-  experimental: { viewTransition: true },
   async headers() {
     return [
       {

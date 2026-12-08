@@ -1073,12 +1073,13 @@ table.pos {
 }
 ::view-transition-old(root),
 ::view-transition-new(root) { animation: none; }
-/* M7 route morph. React starts the transition for a navigation (components/ui/RouteTransition.tsx gives the page
-   the class below); the map card is ONE shared element across home, cockpit and the map page (c-map), so it
-   glides and resizes between them; everything else cross-fades with a 14 px rise; the top bar stays put. */
+/* M7 route morph (lib/ui/routeTransition.ts): our own links run the navigation inside a view transition and mark
+   the document with data-vt="route" meanwhile. The map card is ONE shared element across home, cockpit and the
+   map page (c-map), so it glides and resizes between them; the rest of the page cross-fades with a 14 px rise; the
+   top bar stays put. Outside a route transition (the board re-deal) the root does not animate. */
 .vt-map { view-transition-name: c-map; }
-::view-transition-old(.route) { animation: vt-out 220ms ease-in both; }
-::view-transition-new(.route) { animation: vt-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+[data-vt="route"]::view-transition-old(root) { animation: vt-out 220ms ease-in both; }
+[data-vt="route"]::view-transition-new(root) { animation: vt-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 @keyframes vt-out { to { opacity: 0; transform: scale(0.985); } }
 @keyframes vt-in { from { opacity: 0; transform: translateY(14px); } }
 .topbar { view-transition-name: topbar; }
@@ -1201,18 +1202,42 @@ table.pos {
   flex-direction: column;
   gap: 12px;
   min-width: 0;
+  container-type: inline-size;
 }
+/* Story counters: a FIXED grid of three columns (7 : 6 : 7, the character counts of $XXX.XXX, −XX.X% and $XX.XXM),
+   so nothing wraps or shifts while the values change. The numerals are tabular and scale with the scene's own
+   width (cqw): 20 characters plus two gaps fit at every width, from a 343 px phone column to the 880 px desktop
+   stage. The "N positions" line is always there. Checked by scripts/check-story-layout.mjs. */
 .counter {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px 22px;
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 6fr) minmax(0, 7fr);
+  column-gap: 2.5cqw;
+  align-items: start;
+}
+.counter > div {
+  min-width: 0;
+  overflow: hidden;
+}
+.counter .eyebrow {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .counter .n {
-  font-size: clamp(2.2rem, 5.4vw, 4.2rem);
+  font-size: clamp(1.2rem, 7cqw, 4.2rem);
   font-weight: 600;
   letter-spacing: -0.045em;
-  line-height: 1;
+  line-height: 1.05;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.counter .sub {
+  font-size: 13px;
+  line-height: 18px;
+  height: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .story-chart {
   height: min(48vh, 420px);
@@ -1244,19 +1269,21 @@ table.pos {
   60% { transform: scaleY(1); opacity: 1; }
   100% { transform: scaleY(1); opacity: 0; }
 }
-/* reduced motion: the story is a normal stacked section (all captions listed, chart drawn once at -10%) */
-.story[data-static] { height: auto; }
-.story[data-static] .stage {
+/* reduced motion: the story is a normal stacked section (all captions listed, chart drawn once at -10%).
+   Keyed off the attribute the head script sets before first paint, so the page never starts 380vh tall and then
+   collapses when React hydrates. */
+[data-motion="reduce"] .story { height: auto; }
+[data-motion="reduce"] .story .stage {
   position: static;
   height: auto;
   grid-template-columns: minmax(0, 1fr);
 }
-.story[data-static] .caps {
+[data-motion="reduce"] .story .caps {
   min-height: 0;
   display: grid;
   gap: 22px;
 }
-.story[data-static] .cap {
+[data-motion="reduce"] .story .cap {
   position: static;
   opacity: 1;
   transform: none;
@@ -1392,7 +1419,6 @@ html:not([data-motion="full"]) .rv {
   .caps { min-height: 250px; }
   .cap h2 { font-size: 1.8rem; }
   .cap p:not(.eyebrow) { font-size: 14px; }
-  .counter .n { font-size: 2rem; }
 }
 }
 

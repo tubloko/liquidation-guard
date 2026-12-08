@@ -2,8 +2,7 @@
 // Landing (SPEC §7): promise -> the Sweep (the scroll is the price) -> cards and roles -> proof.
 // One SOL snapshot poll feeds the hero map and the story. Display headlines use the serif the page passes in
 // (Instrument Serif via next/font, landing only); everything else is the app's own type.
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { TLink, useTransitionRouter } from "@/components/ui/RouteTransition";
 import { useEffect, useRef } from "react";
 import AddressInput from "@/components/wallet/AddressInput";
 import HeroMap from "@/components/map/HeroMap";
@@ -11,7 +10,8 @@ import SweepStory from "./SweepStory";
 import { DistanceBar } from "@/components/ui/risk";
 import { ArrowRight, Clock, Code, Layers, Lock, Shield } from "@/components/ui/icons";
 import { usePolling } from "@/lib/hooks/usePolling";
-import { useLiveMarks } from "@/lib/hooks/useLiveMarks";
+import { SLOW_MARKS_MS, useLiveMarks } from "@/lib/hooks/useLiveMarks";
+import type { MarketSymbol } from "@/lib/jupiter/constants";
 import { fetchMarketMap } from "@/lib/data/fetchMap";
 import { liquidatedWithin } from "@/lib/data/queries";
 import { layoutStore } from "@/lib/hooks/useLayout";
@@ -21,7 +21,7 @@ import { isReducedMotion } from "@/lib/ui/motion";
 import { fmtPrice, fmtUsd, shortAddr } from "@/lib/format";
 
 export interface ExampleWallet { label: string; venue: string; address: string }
-const NO_MARKETS: never[] = [];
+const SOL_ONLY: MarketSymbol[] = ["SOL"];
 const ROLE_CHIPS: Record<PresetId, string[]> = {
   perps: ["Positions", "What-if", "Map", "5% / 10%", "Alerts"],
   borrower: ["Lending levels", "Borrows (planned)", "Alerts", "Add collateral"],
@@ -54,10 +54,11 @@ function useReveal() {
 
 export default function Landing({ examples, displayClass }: { examples: ExampleWallet[]; displayClass: string }) {
   const sol = usePolling("map:SOL", (s) => fetchMarketMap("SOL", s), 120_000);
-  // No subscription of its own: the story follows whatever SOL mark the page already reads (hero map, ticker).
-  const live = useLiveMarks(NO_MARKETS);
+  // The story is about SOL whatever market the hero map shows: SOL stays subscribed (slowly) while the landing is
+  // mounted, so its mark does not go stale after the hero switches to BTC or ETH. Shared with the hero's own SOL read.
+  const live = useLiveMarks(SOL_ONLY, SLOW_MARKS_MS);
   const mark = sol.data ? live.lastGood.SOL ?? sol.data.mark : null;
-  const router = useRouter();
+  const router = useTransitionRouter();
   const root = useReveal();
   const stage = useRef<HTMLDivElement | null>(null);
   const five = sol.data && mark ? liquidatedWithin(sol.data, mark, 0.05) : null;
@@ -98,12 +99,12 @@ export default function Landing({ examples, displayClass }: { examples: ExampleW
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="text-muted">No wallet handy? Try</span>
               {examples.map((e) => (
-                <Link key={e.address} href={`/w/${e.address}`} className="btn btn-sm group" title={`${e.venue} · ${e.address}`}>
+                <TLink key={e.address} href={`/w/${e.address}`} className="btn btn-sm group" title={`${e.venue} · ${e.address}`}>
                   <span className="text-muted">{e.venue}</span>
                   {e.label}
                   <span className="num hidden text-muted sm:inline">{shortAddr(e.address)}</span>
                   <ArrowRight size={13} className="text-muted transition-transform group-hover:translate-x-0.5" />
-                </Link>
+                </TLink>
               ))}
             </div>
           </div>

@@ -63,15 +63,21 @@ snapshot is taken (`prewarmRedeal` in `lib/ui/redeal.ts`). Two more runs of the 
 each): 0 dropped compositor frames in 18 switches, longest gap 17.7 ms; the first switch after load took 175 ms and
 222 ms from click to motion and dropped nothing. Too few runs to call the first-switch stall gone, but it did not recur.
 
-### Route transitions (step 3), checked in Chrome 158
+### Route transitions, as shipped (stable React), checked in Chrome 158
+
+First built with Next's `experimental.viewTransition` (commit `7e65a1d`); replaced after review because that flag
+moves production to the react-experimental channel (§5). Now: our own links and `router.push` calls run the
+navigation inside `document.startViewTransition` and wait for the new route to commit.
 
 Scripted navigation home → /wallets → /map/SOL, then back, back, forward:
 
-- Link navigations run as view transitions; the map card is a shared element (`c-map` group present) on
-  home → cockpit and cockpit → map.
-- **Back / forward navigate correctly but are mostly not animated**: of three history navigations one started a view
-  transition. React animates navigations that run as transitions; Next restores history entries synchronously.
-- With reduced motion the transitions start but no group animates (instant swap), and there is no page error.
+- Both link navigations ran as view transitions with the page cross-fade, and the map card morphed as one shared
+  element both times (`c-map` group animated). The map page's loading skeleton carries the name, so the morph does
+  not wait for the snapshot.
+- Back / forward: plain navigation, never animated (by design now; with the flag one in three was).
+- Reduced motion: no transition is started at all; no page error in either mode; `data-vt` is cleared afterwards.
+- A navigation lands at the top of the new page (the App Router alone left the cockpit 1,250 px down after a click
+  from the landing); history navigation keeps the browser's restored position.
 - Not checked: Safari, Firefox (no API: plain navigation by construction), real devices.
 
 Limits of this measurement: headless Chrome on one machine; no real display, no Safari or Firefox, no phone; frame
@@ -172,3 +178,34 @@ lands with the first frame. First paint is about 0.15 s later than before (more 
 
 Limits: a local server (no real network latency or CDN), simulated throttling, three runs. Not measured: the deployed
 site, a real phone, scrolling performance of the story (only checked that it renders and that its numbers are right).
+
+## 5. First Load JS (`npm run build`), with and without `experimental.viewTransition`
+
+| Route | With the flag (`ec7ab61`, react-experimental) | As shipped (stable React, hand-rolled wrapper) |
+|---|---|---|
+| Shared by all | 115 kB | **103 kB** |
+| `/` | 220 kB | **209 kB** |
+| `/w/[address]`, `/wallets` | 280 kB | **269 kB** |
+| `/map/[symbol]` | 140 kB | **129 kB** |
+| `/design/board` (gated) | 250 kB | 239 kB |
+
+For reference, before the redesign (`feature/radar-levels`): shared 103 kB, `/` 200 kB, `/w` 250 kB, map 125 kB. The
+landing's own code grew by about 5 kB (the story, the deck); the wrapper costs under 1 kB.
+
+## 6. Landing end-to-end checks (`scripts/check-landing.mjs`), Chrome 158
+
+At 1440 and 375, motion on and reduced (16 runs of each example link: from the top, and after scrolling through the
+story and back):
+
+- Every example link navigates, the cockpit opens at scroll position 0 with its title visible under the header,
+  positions load (1, 3 and 1 rows at the time), Back returns to the landing.
+- Viewing an example does not change the watchlist (it stays empty); "Add to watchlist" adds it.
+- The story's map link lands at the top of the map page; "Paste a wallet" puts the cursor in the address field.
+- Story counters: one layout over 41 scroll positions at each of 1440, 1280, 1024 and 375 px (row height and every
+  column's position and width constant; no value clipped). Row: 723×87 px at 1440 and 1280, 637×81 at 1024, 343×59
+  at 375.
+- No page error and no unhandled rejection. Requests that answered 404 during the run, none of them from page code
+  added here: `/_vercel/insights/script.js` (the Vercel analytics script exists only on Vercel; local server only),
+  `perp-api.phoenix.trade` (Phoenix answers 404 for a wallet that never traded there; the app treats it as "no
+  positions"), and `raw.githubusercontent.com/.../data/lending-SOL.json` (the lending file is not on the `data`
+  branch yet, so the app falls back to the bundled copy, which is why "Lending levels" shows its too-old state).

@@ -7,7 +7,7 @@
 // - Every number comes from lib/story/sweep.ts (tested against the snapshot).
 // - Reduced motion: the section is normal flow, all four captions are listed and the chart is drawn once at -10%.
 // - Canvas has no per-bar DOM, so it carries an aria-label summary; the map page keeps the accessible SVG chart.
-import Link from "next/link";
+import { TLink } from "@/components/ui/RouteTransition";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MarketMap } from "@/lib/data/mapSchema";
 import { EXAMPLE_LIQ_MOVE, storyBins, storyFacts, storyFrame, type StoryFrame } from "@/lib/story/sweep";
@@ -172,6 +172,13 @@ export default function SweepStory({ map, mark }: { map: MarketMap | null; mark:
     };
   }, [update, reduce]);
 
+  /** Caption 04's button: bring the address field into view and put the cursor in it. */
+  const toAddress = () => {
+    const el = document.getElementById("addr");
+    if (!el) return;
+    el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+    el.focus({ preventScroll: true });
+  };
   const age = map ? fmtAge(Math.max(0, Date.now() - Date.parse(map.generatedAt))) : null;
   const caps = [
     {
@@ -193,11 +200,24 @@ export default function SweepStory({ map, mark }: { map: MarketMap | null; mark:
   ];
 
   return (
-    <section ref={section} className="story" data-static={reduce || undefined} aria-label="What a price move does to the market">
+    <section ref={section} className="story" aria-label="What a price move does to the market">
+      {/* Screen readers get all four captions with their numbers at once, always (the visual ones hand over with the
+          scroll position, which a screen reader does not have). Under reduced motion the visual list is the full one. */}
+      {!reduce && (
+        <div className="sr-only" data-testid="story-sr">
+          {caps.map((c) => (
+            <div key={c.eyebrow}>
+              <h2>{c.title}</h2>
+              <p>{c.body}</p>
+            </div>
+          ))}
+          <p>Then paste a wallet address at the top of the page to see your own positions.</p>
+        </div>
+      )}
       <div className="stage">
-        <div className="caps">
+        <div className="caps" aria-hidden={!reduce || undefined}>
           {caps.map((c, i) => (
-            <div key={c.eyebrow} className={`cap ${reduce || i === step ? "on" : ""}`} aria-hidden={!reduce && i !== step ? true : undefined}>
+            <div key={c.eyebrow} className={`cap ${reduce || i === step ? "on" : ""}`}>
               <p className="eyebrow">{c.eyebrow}</p>
               <h2 className="display">{c.title}</h2>
               <p>{c.body}</p>
@@ -208,16 +228,18 @@ export default function SweepStory({ map, mark }: { map: MarketMap | null; mark:
               )}
               {i === 3 && (
                 <div>
-                  <Link href="#addr" className="btn btn-primary btn-lg" tabIndex={!reduce && i !== step ? -1 : undefined}>
+                  <button type="button" className="btn btn-primary btn-lg" tabIndex={!reduce && i !== step ? -1 : undefined} onClick={toAddress}>
                     Paste a wallet <ArrowRight size={16} />
-                  </Link>
+                  </button>
                 </div>
               )}
             </div>
           ))}
         </div>
         <div className="scene">
-          <div className="counter" aria-live="off">
+          {/* A fixed three-column grid: the values change every frame, the layout never does (widths are reserved
+              for the widest format and the type scales with the scene's width; app/globals.css .counter). */}
+          <div className="counter" aria-hidden data-testid="story-counter">
             <div>
               <div className="eyebrow">SOL price</div>
               <div ref={price} className="n num" data-testid="story-price">—</div>
@@ -227,9 +249,9 @@ export default function SweepStory({ map, mark }: { map: MarketMap | null; mark:
               <div ref={move} className="n num text-muted" data-testid="story-move">—</div>
             </div>
             <div>
-              <div className="eyebrow">Longs liquidated on the way</div>
+              <div className="eyebrow">Longs liquidated</div>
               <div ref={usd} className="n num text-danger" data-testid="story-usd">—</div>
-              <div ref={count} className="num text-[13px] text-muted" data-testid="story-n">&nbsp;</div>
+              <div ref={count} className="sub num text-muted" data-testid="story-n">&nbsp;</div>
             </div>
           </div>
           <div className="well story-chart">
@@ -245,7 +267,7 @@ export default function SweepStory({ map, mark }: { map: MarketMap | null; mark:
           </div>
           <p className="text-[11.5px] text-muted">
             {map ? <>Real snapshot: Jupiter Perps SOL, {age} old. Buckets of {fmtPrice(map.step)}; no wallet or position addresses are published.</> : "Loading the latest snapshot…"}{" "}
-            <Link href="/map/SOL" className="text-accent">Open the full map</Link>
+            <TLink href="/map/SOL" className="text-accent">Open the full map</TLink>
           </p>
         </div>
       </div>

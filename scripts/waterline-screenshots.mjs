@@ -93,6 +93,17 @@ for (const vp of VIEWPORTS)
       if (caps !== (motion === "reduced" ? 4 : 1)) note(`${tag}/home: ${caps} story captions shown`);
       await page.waitForTimeout(800);
       await snap("home");
+      // one frame of the scroll story (the counters row), kept for the desktop dark variant only
+      if (save && tag === "1440-dark-motion") {
+        await page.evaluate(() => {
+          const el = document.querySelector(".story"), top = el.getBoundingClientRect().top + scrollY;
+          window.scrollTo(0, top - 56 + (el.offsetHeight - (innerHeight - 56)) * 0.6);
+        });
+        await page.waitForTimeout(700);
+        await page.screenshot({ path: `${OUT}${LABEL}-story-${tag}.png` });
+        console.log(`  ✓ story ${tag}`);
+        await page.evaluate(() => window.scrollTo(0, 0));
+      }
 
       // 2. Wallet cockpit (synthetic wallet: empty states) and 3. combined cockpit, default preset
       await page.goto(`${BASE}/w/${WALLET}`, { waitUntil: "domcontentloaded" });
