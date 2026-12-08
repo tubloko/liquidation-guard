@@ -100,18 +100,22 @@ export function closestLending(rows: LendingRow[]): LendingRow | null {
 export const lendingLabel = (r: Pick<LendingPosition, "protocol" | "collateral" | "debt">) => `${PROTOCOL_NAME[r.protocol]} ${positionPair(r)}`;
 
 /**
- * What the alert engines watch for a lending position (lib/alerts/crossing.ts): the SOL distance when a SOL price
- * triggers it, "liquidated" when it is already past the protocol's threshold. Positions SOL does not trigger (hedged,
- * no SOL leg, a JLP leg) and unknown ones carry no distance: they keep their alert state and never "recover".
+ * What the alert engines watch for a lending position (lib/alerts/crossing.ts), with the same % threshold as perps:
+ * the SOL move to the threshold when a SOL price triggers it; the health buffer when none does (hedged, no SOL leg, a
+ * JLP leg; owner decision 2026-12-08); "liquidated" when already past the threshold. One id per position whatever the
+ * metric, so a position switching metric while below the line does not alert again. Unknown positions carry no
+ * distance: they keep their alert state and never "recover".
  */
 export function lendingWatched(r: LendingRow): Watched {
-  const sol = r.trigger === "sol-down" || r.trigger === "sol-up";
+  const k = lendingRisk(r);
+  const past = r.trigger === "past" && r.state === "liquidated";
   return {
     id: r.rowId,
     label: lendingLabel(r),
-    distance: r.state === "unknown" || !sol ? null : r.distance,
-    liquidated: r.trigger === "past" && r.state === "liquidated",
+    distance: past || !k ? null : k.value,
+    liquidated: past,
     unknown: r.state === "unknown",
+    ...(k && !past ? { metric: k.kind } : null),
   };
 }
 

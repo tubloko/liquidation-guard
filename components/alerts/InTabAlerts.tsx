@@ -98,7 +98,7 @@ export default function InTabAlerts({ address, scope = "any position", bare = fa
                 <span className="lvl-text mt-0.5">{b.kind === "below" ? <Alert size={15} /> : <CheckCircle size={15} />}</span>
                 <span>
                   <span className="lvl-text font-semibold">{b.kind === "below" ? "Liquidation risk" : "Recovered"}</span> · {b.label} ·{" "}
-                  <span className="num">{b.distance === null ? "at/past liquidation" : `${fmtPct(b.distance)} to liquidation`}</span>{" "}
+                  <span className="num">{b.distance === null ? "at/past liquidation" : b.metric === "buffer" ? `health buffer ${fmtPct(b.distance)}` : `${fmtPct(b.distance)} ${b.metric === "sol" ? "SOL move " : ""}to liquidation`}</span>{" "}
                   <span className="num text-xs text-faint">{new Date(b.at).toLocaleTimeString()}</span>
                 </span>
               </span>

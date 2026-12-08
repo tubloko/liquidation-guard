@@ -120,10 +120,10 @@ describe("lending rows", () => {
     expect(lendingRisk(closestLending(rows)!)).toEqual({ value: 0.04, kind: "buffer" });
     expect(lendingRisk({ state: "unknown", distance: 0.1, buffer: 0.2 })).toBeNull();
   });
-  it("alerts watch the SOL distance; hedged and unknown carry none; past the threshold is liquidated", () => {
+  it("alerts watch the SOL move, or the health buffer when SOL does not trigger it; unknown carries none; past = liquidated", () => {
     const [sol, hedged] = lendingRows(A, { data: { positions: [pos(0.04), pos(null)], depositOnly: 0, failed: {} }, at: 1 }, 2);
-    expect(lendingWatched(sol)).toMatchObject({ distance: 0.04, liquidated: false, label: "Kamino SOL / USDC" });
-    expect(lendingWatched(hedged).distance).toBeNull();
+    expect(lendingWatched(sol)).toMatchObject({ distance: 0.04, liquidated: false, label: "Kamino SOL / USDC", metric: "sol" });
+    expect(lendingWatched(hedged)).toMatchObject({ distance: 1 / 3, metric: "buffer" });
     expect(lendingWatched({ ...sol, trigger: "past", distance: 0, state: "liquidated" }).liquidated).toBe(true);
     expect(lendingWatched({ ...sol, state: "unknown" }).distance).toBeNull();
   });

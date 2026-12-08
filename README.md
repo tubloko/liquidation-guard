@@ -14,8 +14,8 @@ SOL, BTC and ETH gets liquidated, rebuilt from chain by GitHub Actions about eve
   collateral and debt legs, health / LTV against the liquidation threshold, the SOL price that liquidates it and the
   distance; they count in "Closest to liquidation", the summary and the alerts. Method, RPC budget, reuse decision and
   parity against each protocol: [`docs/lending-positions.md`](docs/lending-positions.md).
-- **Alerts**: in-tab browser notifications when a position (perps, or a borrow position by its SOL distance) gets
-  closer than your chosen %; optional Telegram alerts.
+- **Alerts**: in-tab browser notifications when a position (perps; a borrow position by its SOL move, or its health
+  buffer when no SOL move liquidates it) gets closer than your chosen %; optional Telegram alerts.
 - **Many wallets, one cockpit**: watch any number of wallets (labels, colours, groups; the list is stored only in this browser, while reading positions sends the addresses to the RPC and the Jupiter / Phoenix APIs). Every
   position is tagged by wallet; filter by wallet; totals, the what-if slider and alerts cover all of them.
 - **Phones**: phone browsers have no wallet extensions, so on a phone the connect menu offers "Open in Phantom" /
@@ -162,7 +162,8 @@ and the RPC button says "fallback".
   total); `.github/workflows/alerts.yml` calls `/api/alerts/run` every 5 min (GitHub runs it every 5–15 min), which
   messages once per crossing (60 min dedupe) and once on recovery. `/status` and `/stop` in the chat. Borrow positions
   (Kamino, marginfi, Jupiter Lend) are read on the server's RPC by the same reader as the cockpit and alert by their
-  SOL distance, or as "at or past its liquidation price" once past the protocol's threshold.
+  SOL move to the threshold, by their health buffer when no SOL move liquidates them, or as "at or past its
+  liquidation price" once past the protocol's threshold; the message says which.
   A "below" alert ends with a link back to the site (`/w/<wallet>?pos=<position>&act=add`): the cockpit scrolls to that
   position, highlights it and, for a Jupiter position that can take collateral, shows a button for the add-collateral
   preview. The link itself never opens, builds or signs anything; query strings are not sent to analytics.

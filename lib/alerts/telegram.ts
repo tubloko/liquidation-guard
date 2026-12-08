@@ -1,7 +1,7 @@
 // S1 Telegram alerts: deep-link payload, webhook command handling and the scheduled evaluation. All I/O is injected
 // (store, Telegram sender, position reader) so it is unit-tested with fakes. Enabled only when the server env has
 // TELEGRAM_BOT_TOKEN + UPSTASH_REDIS_REST_URL/TOKEN (+ TELEGRAM_WEBHOOK_SECRET, CRON_SECRET); see README "Telegram alerts".
-import { asReadResult, detectCrossings, type AlertEvent, type ReadResult, type Watched } from "./crossing";
+import { asReadResult, detectCrossings, distanceText, type AlertEvent, type ReadResult, type Watched } from "./crossing";
 import { alertLink } from "./deeplink";
 
 export const MAX_WALLETS_PER_CHAT = 3;
@@ -70,7 +70,7 @@ export async function handleUpdate(
       const sub: Sub = { chatId: chat, wallet: p.wallet, threshold: p.threshold, createdAt: deps.now ?? Date.now() };
       await deps.store.set(subKey(chat, p.wallet), JSON.stringify(sub));
       await deps.store.sadd(SUBS, `${chat}:${p.wallet}`);
-      reply = `Subscribed: ${short(p.wallet)} — I will message when a Jupiter Perps or Phoenix position, or a Kamino / marginfi / Jupiter Lend borrow position (by the SOL move to its liquidation threshold), is closer than ${(p.threshold * 100).toFixed(1)}% to liquidation. Borrow positions that no SOL price move liquidates (SOL on both sides, no SOL leg, a JLP leg) alert only once they are past their threshold. Checked every 5–15 min: an early warning, not a guarantee. /stop to unsubscribe, /status for current distances.`;
+      reply = `Subscribed: ${short(p.wallet)} — I will message when a Jupiter Perps or Phoenix position, or a Kamino / marginfi / Jupiter Lend borrow position (by the SOL move to its liquidation threshold), is closer than ${(p.threshold * 100).toFixed(1)}% to liquidation. Borrow positions that no SOL price move liquidates (SOL on both sides, no SOL leg, a JLP leg) alert on their health buffer with the same %: how much their weighted collateral can lose before the protocol's threshold. Checked every 5–15 min: an early warning, not a guarantee. /stop to unsubscribe, /status for current distances.`;
     }
   } else if (cmd === "/stop") {
     for (const s of subs) {
@@ -95,8 +95,8 @@ const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
  * Jupiter position the page also offers the add-collateral preview there (behind a button: nothing is built or
  * signed from the link). Sent with disable_web_page_preview, so the link shows no card.
  */
-export function belowMessage(e: Pick<AlertEvent, "id" | "label" | "distance">, s: Pick<Sub, "wallet" | "threshold">, site?: string): string {
-  const head = `⚠️ ${e.label} (${short(s.wallet)}): ${e.distance === null ? "at or past its liquidation price" : `${(e.distance * 100).toFixed(1)}% to liquidation`} — below your ${(s.threshold * 100).toFixed(1)}% alert.`;
+export function belowMessage(e: Pick<AlertEvent, "id" | "label" | "distance" | "metric">, s: Pick<Sub, "wallet" | "threshold">, site?: string): string {
+  const head = `⚠️ ${e.label} (${short(s.wallet)}): ${distanceText(e)} — below your ${(s.threshold * 100).toFixed(1)}% alert.`;
   const link = alertLink(site, s.wallet, e.id);
   if (!link) return head;
   return `${head}\n${e.id.startsWith("jup:") ? "Open the position (you can preview adding collateral there)" : "Open the position"}: ${link}`;
@@ -169,7 +169,7 @@ export async function runAlerts(deps: {
             if (!fresh) continue;
             await deps.send(s.chatId, belowMessage(e, s, deps.site));
           } else {
-            await deps.send(s.chatId, `✅ ${e.label} (${short(s.wallet)}) is back above ${(s.threshold * 100).toFixed(1)}%: ${((e.distance ?? 0) * 100).toFixed(1)}% to liquidation.`);
+            await deps.send(s.chatId, `✅ ${e.label} (${short(s.wallet)}) is back above ${(s.threshold * 100).toFixed(1)}%: ${distanceText({ distance: e.distance ?? 0, metric: e.metric })}.`);
           }
           sent++;
         }

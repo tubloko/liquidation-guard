@@ -22,7 +22,21 @@ The liquidation rules and decoders are the ones the market-wide lending levels u
   states instead of a number: *past the threshold now* (liquidated), *no SOL trigger* (SOL legs on both sides or debt
   covered by non-SOL collateral), *SOL does not move it* (no SOL leg), *JLP leg* (JLP's SOL share is not modelled),
   *unpriced* (a leg without an on-chain price here), *in liquidation* (Jupiter Lend tick already liquidated). Rows
-  without a SOL distance show their **health buffer** (1 − 1/health), labelled as such, never as a SOL move.
+  without a SOL distance show their **health buffer**, labelled as such, never as a SOL move (definition below).
+
+### Health buffer (the same meaning on every protocol)
+
+**buffer = 1 − weighted debt / weighted collateral**, both at the protocol's *liquidation* threshold and its own
+prices (= 1 − 1/health): the fraction by which the weighted collateral value can fall, with the debt unchanged,
+before the position becomes liquidatable. 0 % = at the threshold; 5 % = collateral can lose 5 % of its weighted value.
+
+| Protocol | weighted debt | weighted collateral |
+|---|---|---|
+| Kamino | Σ borrow value × borrow factor (1 in an elevation group) | Σ deposit value × liquidation threshold (the group's in an elevation group) — Kamino's "unhealthy borrow value" |
+| marginfi | L = Σ liabilities × (price + conf) × maintenance liability weight | A = Σ assets × (price − conf) × maintenance asset weight (e-mode boost, isolated = 0) |
+| Jupiter Lend | the tick debt (supply × ratio(tick), before dust) × debt price | collateral value × the vault's liquidation threshold |
+
+The row's "Health buffer" column and the alert use this same number.
 - **Price age**: the oldest price a row uses (Kamino Scope / cached reserve price, each marginfi bank's Pyth or Scope
   oracle, the Kamino prices of a Jupiter Lend vault) is shown on the row as "stale price · 4 min old" past 2 min.
   Past **5 min** a row is never Safe (Unknown; Watch / Danger / Liquidated stay); past 30 min it is Unknown. (marginfi's
@@ -39,9 +53,10 @@ The liquidation rules and decoders are the ones the market-wide lending levels u
 Closest to liquidation (and each wallet's "closest" in Wallet groups) takes a borrow position when its binding
 metric is smaller than every perps distance: its SOL move, or, when SOL does not trigger it, its health buffer
 (shown as such), so a hedged loop in Danger never sits under a Safe headline. Alerts
-(in-tab and Telegram) watch the SOL distance and fire "at or past its liquidation price" for positions past the
-threshold; positions without a SOL distance (no SOL trigger, no SOL leg, JLP) do not alert on their health buffer
-(see "Open decisions"). A Telegram alert links to `/w/<wallet>?pos=kamino:<obligation>` (or `marginfi:` /
+(in-tab and Telegram) use the user's one % threshold on the binding metric: the SOL move to the threshold when a SOL
+price triggers the position ("4.1% SOL move to liquidation"), else its health buffer ("health buffer 3.8%"; owner
+decision 2026-12-08), and "at or past its liquidation price" once past it. One id per position whatever the metric
+(switching metric while below the line does not alert again), the same 60 min dedupe and one "recovered" message. A Telegram alert links to `/w/<wallet>?pos=kamino:<obligation>` (or `marginfi:` /
 `jlend:`); the cockpit highlights the row in Borrow positions.
 
 ## Reuse decision (2026-12-08)
@@ -150,8 +165,8 @@ unpriced, failures per protocol.
 - Not modelled: Kamino obligation orders / autodeleverage, marginfi Kamino-wrapped banks' same-slot refresh, Jupiter
   Lend branches of liquidated ticks, LST depegs, JLP's SOL share; Jupiter Lend uses Kamino prices, not its oracle.
 
-## Open decisions (owner)
+## Owner decisions (2026-12-08, «Так, обидва»)
 
-1. Alerts for positions without a SOL distance (no SOL trigger, no SOL leg, JLP): alert on the health buffer with the
-   same threshold, or keep SOL-distance alerts only (current).
-2. Kamino markets other than the main market are shown; keep them, or main market only.
+1. Positions without a SOL trigger (hedged, no SOL leg, JLP) alert on their health buffer with the same % threshold.
+2. Kamino markets other than the main market stay in the card, each row labelled "not parity-checked" until the owner
+   removes the label.

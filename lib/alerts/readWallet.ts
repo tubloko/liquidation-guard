@@ -7,7 +7,7 @@ import { readJupiterWalletChain } from "../jupiter/positions";
 import { fetchMarks } from "../jupiter/prices";
 import { fetchPhoenixAccount, PhoenixHttpError, type PhoenixAccount } from "../phoenix/client";
 import { unifyJupiter, unifyPhoenix } from "../risk-core/unify";
-import type { ReadResult, Watched } from "./crossing";
+import { distanceText, type ReadResult, type Watched } from "./crossing";
 import { LENDING_PROTOCOLS } from "../data/lendingSchema";
 import { rpcLendingIo } from "../lending/io";
 import { lendingRows, lendingWatched } from "../lending/rows";
@@ -41,11 +41,11 @@ export function lendingDetail(p: LendingPosition): string {
     case "past":
       return "past its liquidation threshold";
     case "hedged":
-      return `no SOL trigger, health buffer ${fmtPct(p.buffer)}`;
+      return "no SOL trigger: SOL legs on both sides or debt covered by non-SOL collateral";
     case "no-sol-leg":
-      return `no SOL leg, health buffer ${fmtPct(p.buffer)}`;
+      return "no SOL leg";
     case "jlp":
-      return `JLP leg (SOL share not modelled), health buffer ${fmtPct(p.buffer)}`;
+      return "JLP leg, SOL share not modelled";
     default:
       return p.notes[0] ?? "unknown";
   }
@@ -96,7 +96,7 @@ export async function statusText(wallet: string, deps: ReadDeps = DEFAULT_DEPS):
   if (!items.length && !errors.length) return `${head}: no open Jupiter Perps or Phoenix positions${deps.lending ? " and no borrow positions on Kamino, marginfi or Jupiter Lend" : ""}.`;
   const lines = items.map((i) =>
     i.detail !== undefined
-      ? `• ${i.label}: ${i.unknown ? `unknown (${i.detail})` : i.distance !== null ? `${(i.distance * 100).toFixed(1)}% to liquidation (${i.detail})` : i.detail}`
+      ? `• ${i.label}: ${i.unknown ? `unknown (${i.detail})` : i.distance !== null ? `${distanceText(i)} (${i.detail})` : i.detail}`
       : `• ${i.label}: ${i.liquidated ? "liquidated" : i.unknown || (i.distance === null && i.id.startsWith("jup:")) ? "unknown (could not compute the distance)" : i.distance === null ? "no liquidation price" : `${(i.distance * 100).toFixed(1)}% to liquidation`}`,
   );
   return [head, ...lines, ...errLines, ...(errors.length ? ["Positions on a venue that could not be read are not listed; this is not \"no positions\"."] : [])].join("\n");

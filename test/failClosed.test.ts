@@ -126,16 +126,17 @@ describe("Telegram path: borrow positions (lib/lending)", () => {
     const r = await readWatched("W", { ...ok, lending });
     expect(r.errors).toEqual([]);
     expect(r.items).toEqual([expect.objectContaining({ id: `kamino:${OBL}`, label: "Kamino JitoSOL / USDC", distance: 0.05, liquidated: false })]);
-    expect(await statusText("WalletAAAA1111", { ...ok, lending })).toContain("• Kamino JitoSOL / USDC: 5.0% to liquidation (liquidated if SOL falls to $57.00)");
+    expect(await statusText("WalletAAAA1111", { ...ok, lending })).toContain("• Kamino JitoSOL / USDC: 5.0% SOL move to liquidation (liquidated if SOL falls to $57.00)");
   });
-  it("past the threshold alerts as liquidated; no SOL trigger has no distance (keeps state, never 'recovered')", async () => {
+  it("past the threshold alerts as liquidated; no SOL trigger is watched on its health buffer", async () => {
     const lending = async () => ({ positions: [pos({ trigger: "past", distance: 0, state: "liquidated", liqPrice: null }), pos({ id: `marginfi:${OBL}`, protocol: "marginfi", trigger: "hedged", distance: null, liqPrice: null, state: "risk" })], depositOnly: 0, failed: {} });
     const r = await readWatched("W", { ...ok, lending });
     expect(r.items[0]).toMatchObject({ liquidated: true });
-    expect(r.items[1]).toMatchObject({ distance: null, liquidated: false });
+    expect(r.items[1]).toMatchObject({ metric: "buffer", liquidated: false });
+    expect(r.items[1].distance).toBeCloseTo(1 - 1 / 1.05, 12);
     const t = await statusText("WalletAAAA1111", { ...ok, lending });
     expect(t).toContain("past its liquidation threshold");
-    expect(t).toContain("no SOL trigger, health buffer 4.8%");
+    expect(t).toContain("health buffer 4.8% (no SOL trigger");
   });
   it("a protocol that could not be read is an error, never 'no borrow positions'", async () => {
     const lending = async () => ({ positions: [], depositOnly: 0, failed: { marginfi: "HTTP 503" } });

@@ -30,7 +30,7 @@ export default function AlertRunner({ rows, wallets }: { rows: AlertRow[]; walle
         for (const e of events) {
           try {
             new Notification(e.kind === "below" ? `Liquidation risk: ${e.label}` : `Back above ${s.pct}%: ${e.label}`, {
-              body: e.distance === null ? "At or past its liquidation price." : `Distance to liquidation: ${fmtPct(e.distance)} (alert below ${s.pct}%).`,
+              body: e.distance === null ? "At or past its liquidation price." : `${e.metric === "buffer" ? "Health buffer" : e.metric === "sol" ? "SOL move to liquidation" : "Distance to liquidation"}: ${fmtPct(e.distance)} (alert below ${s.pct}%).`,
               tag: `lg:${s.key}:${e.id}:${e.kind}`,
             });
           } catch {}

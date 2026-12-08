@@ -123,3 +123,53 @@ describe("alert worker: borrow positions batched, discovery kept in the store", 
   });
   afterEach(() => vi.unstubAllGlobals());
 });
+
+describe("health-buffer alerts (owner decision 2026-12-08)", () => {
+  const W = syntheticKey("alerts/buffer-wallet");
+  const id = `kamino:${syntheticKey("alerts/buffer-obligation")}`;
+  const item = (distance: number | null, metric: "sol" | "buffer", liquidated = false) => ({ id, label: "Kamino JitoSOL / SOL", distance, metric, liquidated });
+  it("a hedged position crossing the threshold fires once, says which metric fired, and recovers once", async () => {
+    const store = memStore();
+    await subscribe(store, [W]);
+    const sent: string[] = [];
+    let cur = [item(0.12, "buffer")];
+    const run = () => runAlerts({ store, send: async (_c, t) => void sent.push(t), read: async () => cur });
+    await run();
+    expect(sent).toEqual([]);
+    cur = [item(0.038, "buffer")];
+    await run();
+    await run(); // still below: no second message
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain("Kamino JitoSOL / SOL");
+    expect(sent[0]).toContain("health buffer 3.8% — below your 10.0% alert.");
+    cur = [item(0.2, "buffer")];
+    await run();
+    await run();
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toContain("is back above 10.0%: health buffer 20.0%.");
+  });
+  it("one position switching between the SOL move and the health buffer while below the line does not alert twice", async () => {
+    const store = memStore();
+    await subscribe(store, [W]);
+    const sent: string[] = [];
+    let cur = [item(0.041, "sol")];
+    const run = () => runAlerts({ store, send: async (_c, t) => void sent.push(t), read: async () => cur });
+    await run();
+    expect(sent[0]).toContain("4.1% SOL move to liquidation — below your 10.0% alert.");
+    cur = [item(0.05, "buffer")];
+    await run();
+    cur = [item(0.03, "sol")];
+    await run();
+    expect(sent).toHaveLength(1);
+  });
+  it("in-tab: the same rows and engine (lendingWatched -> AlertEngine) fire once per crossing", async () => {
+    const { AlertEngine } = await import("../lib/alerts/engine");
+    const e = new AlertEngine();
+    const scope = (d: number) => [{ key: "all", setting: { on: true, pct: 5 }, items: [item(d, "buffer")] }];
+    expect(e.step(scope(0.08))).toEqual([]);
+    const fired = e.step(scope(0.038));
+    expect(fired[0].events).toEqual([{ id, label: "Kamino JitoSOL / SOL", kind: "below", distance: 0.038, metric: "buffer" }]);
+    expect(e.step(scope(0.03))).toEqual([]);
+    expect(e.step(scope(0.2))[0].events[0]).toMatchObject({ kind: "recovered", metric: "buffer" });
+  });
+});
