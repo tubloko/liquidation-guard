@@ -1,0 +1,45 @@
+{
+  "seconds": 60,
+  "results": [
+    {
+      "page": "landing, 1440 (hero map + header ticker)",
+      "markRequests": 6,
+      "perMinute": 6
+    },
+    {
+      "page": "landing, 375 (hero map)",
+      "markRequests": 6,
+      "perMinute": 6
+    },
+    {
+      "page": "cockpit, wallet without positions, 1440",
+      "markRequests": 4,
+      "perMinute": 4
+    },
+    {
+      "page": "cockpit, wallet without positions, 375",
+      "markRequests": 4,
+      "perMinute": 4
+    },
+    {
+      "page": "cockpit, empty watchlist, 375",
+      "markRequests": 0,
+      "perMinute": 0
+    },
+    {
+      "page": "cockpit, empty watchlist, 1440 (header ticker only)",
+      "markRequests": 4,
+      "perMinute": 4
+    },
+    {
+      "page": "map SOL, 1440",
+      "markRequests": 12,
+      "perMinute": 12
+    },
+    {
+      "page": "board story: positions in SOL, BTC and ETH, 1440",
+      "markRequests": 36,
+      "perMinute": 36
+    }
+  ]
+}

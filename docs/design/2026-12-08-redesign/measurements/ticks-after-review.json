@@ -1,0 +1,21 @@
+{
+  "seconds": 31,
+  "cpuThrottle": 4,
+  "rows": 20,
+  "mainThreadMsPerSecond": {
+    "task": 124.5,
+    "script": 6.1,
+    "layout": 0.3,
+    "style": 15.9
+  },
+  "longTasksOver50ms": [
+    52
+  ],
+  "jupiterTable": {
+    "domMutations": 41,
+    "rowsTouched": 14,
+    "rowOrCellNodesReplaced": 0
+  },
+  "markRequests": 21,
+  "markRequestsPerMinute": 40.6
+}

@@ -36,9 +36,25 @@ Reading:
   frame at 4× CPU, against about 30 ms (max 113 ms) for FLIP. Unthrottled this is roughly a quarter of that. It is an
   input delay, not a dropped frame.
 
-Kept: `vt` (the spec's default). The stopping rule asks to switch to FLIP if the view-transition re-deal drops frames;
-it dropped none. FLIP stays in `lib/ui/redeal.ts` behind the same call (`REDEAL_TECHNIQUE`, or `?technique=flip` on
-the story) and is the drag-reorder technique the customise step needs anyway.
+### Re-run after the review fixes (same day, same script, 4 rounds = 12 switches per technique, three runs)
+
+Raw: [`measurements/redeal-after-review-run1.json`](measurements/redeal-after-review-run1.json), `-run2`, `-run3`.
+
+| | View Transitions (`vt`) | FLIP via WAAPI (`flip`) |
+|---|---|---|
+| Dropped compositor frames, run 1 / 2 / 3 | **9 / 0 / 0** (the first switch of run 1 had one 164 ms gap) | **1 / 1 / 0** (single frames, 26–27 ms gaps) |
+| Click → motion can start, median (max), run 1 / 2 / 3 | 164 (242) / 158 (237) / 159 (257) ms | 39 (120) / 35 (104) / 33 (105) ms |
+
+All five runs together (57 switches per technique): view transitions had dropped frames in 1 switch (9 frames),
+FLIP in 3 switches (13, 1 and 1 frames). The click delay of view transitions grew from about 120 ms to about 160 ms
+at 4× CPU after the Wallet groups and Add collateral cards got more content.
+
+Kept: `vt` (the spec's default). This is a judgement, not a clean pass: read strictly, the stopping rule ("switch to
+FLIP if the view-transition re-deal drops frames") was hit once in 57 switches, on the first switch after load, and
+FLIP also dropped frames (in 3 of 57). View transitions are kept because their motion is the designed one (cards
+that leave fade out, size changes morph instead of stretching), while FLIP's advantage is a shorter click delay
+(about 35 ms against about 160 ms at 4× CPU). If that delay matters more on real phones, set `REDEAL_TECHNIQUE` to
+`"flip"` in `lib/ui/redeal.ts` (or try `?technique=flip` on the story); nothing else changes.
 
 Limits of this measurement: headless Chrome on one machine; no real display, no Safari or Firefox, no phone; frame
 timing comes from trace events, not from a screen recording. Firefox and older browsers without the API get the
@@ -54,8 +70,44 @@ How: the same story, 21 s idle at 4× CPU (4 ticks of the shared 5 s mark source
 - A tick that lands during a re-deal is held and applied after it (`lib/ui/tickGate.ts`, unit-tested); the browser's
   own `document.activeViewTransition` also counts as busy where it exists (it does in this Chrome).
 
-Not done from the spec's ideal: ticks still go through a React render of the cards (cheap here: no long task), not
-through direct text-node writes; row order still follows each render's risk sort rather than only the 20 s refresh.
+Not done from the spec's ideal: ticks still go through a React render of the cards, not through direct text-node
+writes; row order still follows each render's risk sort rather than only the 20 s refresh.
+
+After the review, position rows are memoised by what they show (`PositionRow` in `components/cockpit/PositionsTable.tsx`).
+Measured with `scripts/measure-ticks.mjs` (31 s idle, 4× CPU, 20 rows, three markets ticking every 5 s):
+
+| Main-thread time per second of wall time | Before | After |
+|---|---|---|
+| Script | 6.3 ms | 6.1 ms |
+| Style recalculation | 25.3 ms | 15.9 ms |
+| Layout | 0.6 ms | 0.3 ms |
+| All tasks | 151.3 ms | 124.5 ms |
+| Long tasks over 50 ms in the window | 1 (92 ms) | 1 (52 ms) |
+
+Reading: script time for a tick was already small and the memo did not move it measurably (6.3 → 6.1 ms/s is within
+noise; one run each). Most main-thread time on an idle board is style and compositing of the running effects, not
+React. The whole board still re-renders per tick through the context; splitting that was not worth it at this cost.
+Raw: `measurements/ticks-before-review.json`, `measurements/ticks-after-review.json`.
+
+## 2b. Mark-price requests per open tab
+
+One request = one market read (`perps-api.jup.ag/v1/market-stats`). Counted in Chrome over a real minute per page
+(`scripts/measure-requests.mjs`, raw: `measurements/mark-requests.json`); the model is unit-tested
+(`lib/ui/markSchedule.ts`).
+
+| Open tab | Requests / minute | Before the redesign | Step 1 as first committed |
+|---|---|---|---|
+| Landing (hero map; the header ticker shares its SOL read) | **6** | 7.5 | 12 |
+| Cockpit, empty watchlist, phone | **0** | 18 | 36 |
+| Cockpit, empty watchlist, ≥ 1280 px (header ticker only) | **4** | 18 | 36 |
+| Cockpit, wallet without open Jupiter positions | **4** | 18 | 36 |
+| Cockpit, open positions in one market | **12** (model; no such wallet was opened) | 18 | 36 |
+| Cockpit, open positions in SOL, BTC and ETH | **36** (measured on the synthetic story) | 18 | 36 |
+| Map page (one market, every 5 s as before) | **12** | 12 | 12 |
+
+The 5 s cadence is kept only for markets with open Jupiter positions; everything else reads SOL every 15 s (hero map
+10 s). The header ticker is not mounted below 1280 px, so it reads nothing there. Other polls (positions every 20 s,
+map snapshots, Phoenix) are unchanged and not counted here.
 
 ## 3. Contrast of the new colour pairs (WCAG 2.x, measured from the tokens in `app/globals.css`)
 

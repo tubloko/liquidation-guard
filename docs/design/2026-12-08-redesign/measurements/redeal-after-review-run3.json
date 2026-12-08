@@ -1,0 +1,361 @@
+{
+  "rows": 20,
+  "cpuThrottle": 4,
+  "viewport": "1440x900",
+  "chrome": "system, headless",
+  "results": {
+    "vt": {
+      "tableRows": 20,
+      "switches": 12,
+      "freezeMs": {
+        "median": 159.3,
+        "max": 256.7
+      },
+      "mainThread": {
+        "rafMaxGapInMotionMs": 283.2,
+        "lateRafFramesInMotion": 10,
+        "rafFramesInMotion": 369,
+        "longTasksMs": [
+          103,
+          77,
+          56,
+          130,
+          61,
+          78,
+          113,
+          71,
+          57,
+          91,
+          62,
+          50,
+          88,
+          66
+        ]
+      },
+      "compositor": {
+        "framesPresented": 348,
+        "framesExpected": 360,
+        "dropped": 0,
+        "maxGapMs": 20.6
+      },
+      "perSwitch": [
+        {
+          "to": "borrower",
+          "freezeMs": 256.7,
+          "motionMs": 506,
+          "rafMaxMotion": 283.2,
+          "comp": {
+            "frames": 29,
+            "expected": 30,
+            "maxGapMs": 17.682,
+            "dropped": 0
+          }
+        },
+        {
+          "to": "all",
+          "freezeMs": 177.4,
+          "motionMs": 507,
+          "rafMaxMotion": 183.4,
+          "comp": {
+            "frames": 29,
+            "expected": 30,
+            "maxGapMs": 17.555,
+            "dropped": 0
+          }
+        },
+        {
+          "to": "perps",
+          "freezeMs": 156,
+          "motionMs": 503,
+          "rafMaxMotion": 166.7,
+          "comp": {
+            "frames": 29,
+            "expected": 30,
+            "maxGapMs": 17.427,
+            "dropped": 0
+          }
+        },
+        {
+          "to": "borrower",
+          "freezeMs": 173.2,
+          "motionMs": 505,
+          "rafMaxMotion": 183.3,
+          "comp": {
+            "frames": 29,
+            "expected": 30,
+            "maxGapMs": 17.801,
+            "dropped": 0
+          }
+        },
+        {
+          "to": "all",
+          "freezeMs": 215.6,
+          "motionMs": 513,
+          "rafMaxMotion": 216.7,
+          "comp": {
+            "frames": 29,
+            "expected": 31,
+            "maxGapMs": 18.151,
+            "dropped": 0
+          }
+        },
+        {
+          "to": "perps",
+          "freezeMs": 152.4,
+          "motionMs": 496,
+          "rafMaxMotion": 150.1,
+          "comp": {
+            "frames": 29,
+            "expected": 30,
+            "maxGapMs": 20.569,
+            "dropped": 0
+          }
+        },
+        {
+          "to": "borrower",
+          "freezeMs": 145.3,
+          "motionMs": 501,
+          "rafMaxMotion": 150,
+          "comp": {
+            "frames": 29,
+            "expected": 30,
+            "maxGapMs": 18.001,
+            "dropped": 0
+          }
+        },
+        {
+          "to": "all",
+          "freezeMs": 159.3,
+          "motionMs": 491,
+          "rafMaxMotion": 16.8,
+          "comp": {
+            "frames": 29,
+            "expected": 29,
+            "maxGapMs": 19.374,
+            "dropped": 0
+          }
+        },
+        {
+          "to": "perps",
+          "freezeMs": 140.7,
+          "motionMs": 493,
+          "rafMaxMotion": 16.8,
+          "comp": {
+            "frames": 29,
+            "expected": 30,
+            "maxGapMs": 17.442,
+            "dropped": 0
+          }
+        },
+        {
+          "to": "borrower",
+          "freezeMs": 121.8,
+          "motionMs": 492,
+          "rafMaxMotion": 16.7,
+          "comp": {
+            "frames": 29,
+            "expected": 30,
+            "maxGapMs": 17.589,
+            "dropped": 0
+          }
+        },
+        {
+          "to": "all",
+          "freezeMs": 161.6,
+          "motionMs": 506,
+          "rafMaxMotion": 166.6,
+          "comp": {
+            "frames": 29,
+            "expected": 30,
+            "maxGapMs": 17.618,
+            "dropped": 0
+          }
+        },
+        {
+          "to": "perps",
+          "freezeMs": 142.4,
+          "motionMs": 504,
+          "rafMaxMotion": 150,
+          "comp": {
+            "frames": 29,
+            "expected": 30,
+            "maxGapMs": 17.63,
+            "dropped": 0
+          }
+        }
+      ]
+    },
+    "flip": {
+      "tableRows": 20,
+      "switches": 12,
+      "freezeMs": {
+        "median": 32.9,
+        "max": 104.6
+      },
+      "mainThread": {
+        "rafMaxGapInMotionMs": 133.3,
+        "lateRafFramesInMotion": 12,
+        "rafFramesInMotion": 348,
+        "longTasksMs": [
+          71,
+          121,
+          133,
+          123,
+          120
+        ]
+      },
+      "compositor": {
+        "framesPresented": 365,
+        "framesExpected": 354,
+        "dropped": 0,
+        "maxGapMs": 17.6
+      },
+      "perSwitch": [
+        {
+          "to": "borrower",
+          "freezeMs": 48.4,
+          "motionMs": 519,
+          "rafMaxMotion": 100.1,
+          "comp": {
+            "frames": 32,
+            "expected": 31,
+            "maxGapMs": 17.253,
+            "dropped": 0
+          }
+        },
+        {
+          "to": "all",
+          "freezeMs": 95.6,
+          "motionMs": 497,
+          "rafMaxMotion": 116.6,
+          "comp": {
+            "frames": 31,
+            "expected": 30,
+            "maxGapMs": 17.246,
+            "dropped": 0
+          }
+        },
+        {
+          "to": "perps",
+          "freezeMs": 23.4,
+          "motionMs": 484,
+          "rafMaxMotion": 33.3,
+          "comp": {
+            "frames": 30,
+            "expected": 29,
+            "maxGapMs": 16.932,
+            "dropped": 0
+          }
+        },
+        {
+          "to": "borrower",
+          "freezeMs": 32.9,
+          "motionMs": 476,
+          "rafMaxMotion": 33.3,
+          "comp": {
+            "frames": 30,
+            "expected": 29,
+            "maxGapMs": 16.761,
+            "dropped": 0
+          }
+        },
+        {
+          "to": "all",
+          "freezeMs": 104.6,
+          "motionMs": 506,
+          "rafMaxMotion": 133.3,
+          "comp": {
+            "frames": 32,
+            "expected": 30,
+            "maxGapMs": 17.204,
+            "dropped": 0
+          }
+        },
+        {
+          "to": "perps",
+          "freezeMs": 24.4,
+          "motionMs": 481,
+          "rafMaxMotion": 33.4,
+          "comp": {
+            "frames": 29,
+            "expected": 29,
+            "maxGapMs": 16.819,
+            "dropped": 0
+          }
+        },
+        {
+          "to": "borrower",
+          "freezeMs": 31.1,
+          "motionMs": 478,
+          "rafMaxMotion": 33.4,
+          "comp": {
+            "frames": 30,
+            "expected": 29,
+            "maxGapMs": 16.784,
+            "dropped": 0
+          }
+        },
+        {
+          "to": "all",
+          "freezeMs": 98.1,
+          "motionMs": 494,
+          "rafMaxMotion": 116.7,
+          "comp": {
+            "frames": 31,
+            "expected": 30,
+            "maxGapMs": 16.997,
+            "dropped": 0
+          }
+        },
+        {
+          "to": "perps",
+          "freezeMs": 23.1,
+          "motionMs": 483,
+          "rafMaxMotion": 33.2,
+          "comp": {
+            "frames": 30,
+            "expected": 29,
+            "maxGapMs": 16.768,
+            "dropped": 0
+          }
+        },
+        {
+          "to": "borrower",
+          "freezeMs": 32.6,
+          "motionMs": 477,
+          "rafMaxMotion": 33.4,
+          "comp": {
+            "frames": 30,
+            "expected": 29,
+            "maxGapMs": 16.778,
+            "dropped": 0
+          }
+        },
+        {
+          "to": "all",
+          "freezeMs": 94.1,
+          "motionMs": 500,
+          "rafMaxMotion": 116.6,
+          "comp": {
+            "frames": 31,
+            "expected": 30,
+            "maxGapMs": 17.044,
+            "dropped": 0
+          }
+        },
+        {
+          "to": "perps",
+          "freezeMs": 22.2,
+          "motionMs": 486,
+          "rafMaxMotion": 33.3,
+          "comp": {
+            "frames": 29,
+            "expected": 29,
+            "maxGapMs": 17.636,
+            "dropped": 0
+          }
+        }
+      ]
+    }
+  }
+}

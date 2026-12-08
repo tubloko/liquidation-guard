@@ -1,6 +1,8 @@
 // Waterline step 2 screenshots: the board pages in the locally installed Chrome (playwright-core, no browser
-// download) at desktop 1440 and mobile 375, dark and light, motion on and reduced. Fails when a page logs a page
-// error, overflows horizontally, misses its key element, or the reduced-motion attribute does not follow the setting.
+// download). Kept in git (21 files): 1440 dark, 1440 light and 375 dark, motion on. `--all` also renders 375 light
+// and every reduced-motion variant (8 combinations; do not commit those: they look the same when still).
+// Fails when a page logs a page error, overflows horizontally, misses its key element, the reduced-motion attribute
+// does not follow the setting, or a wallet's bell does not open that wallet's alert settings.
 //
 //   npm run build && DESIGN_PREVIEW=1 npm run start -- --port 3201
 //   node scripts/waterline-screenshots.mjs --wallet <address> [--base http://localhost:3201] [--label waterline-step2]
@@ -37,10 +39,17 @@ const problems = [];
 const note = (m) => (problems.push(m), console.error(`  ✗ ${m}`));
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 
+const ALL = process.argv.includes("--all");
+const KEPT = new Set(["1440-dark-motion", "1440-light-motion", "375-dark-motion"]);
+// Without --all one reduced-motion pass still runs (checks only, no files).
+const CHECK_ONLY = new Set(ALL ? [] : ["1440-dark-reduced"]);
+
 for (const vp of VIEWPORTS)
   for (const theme of ["dark", "light"])
     for (const motion of ["motion", "reduced"]) {
       const { name, ...opts } = vp;
+      if (!ALL && !KEPT.has(`${name}-${theme}-${motion}`) && !CHECK_ONLY.has(`${name}-${theme}-${motion}`)) continue;
+      const save = !CHECK_ONLY.has(`${name}-${theme}-${motion}`);
       const tag = `${name}-${theme}-${motion}`;
       const ctx = await browser.newContext({ ...opts, viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, colorScheme: theme, reducedMotion: motion === "reduced" ? "reduce" : "no-preference" });
       // The theme is this app's stored choice. Motion is NOT stored: the attribute must follow the system setting.
@@ -57,7 +66,7 @@ for (const vp of VIEWPORTS)
         const m = await page.evaluate(() => ({ overflow: document.documentElement.scrollWidth - window.innerWidth, motion: document.documentElement.dataset.motion, h: document.documentElement.scrollHeight }));
         if (m.overflow > 1) note(`${tag}/${shot}: horizontal overflow of ${m.overflow}px`);
         if (m.motion !== (motion === "reduced" ? "reduce" : "full")) note(`${tag}/${shot}: data-motion is ${m.motion}`);
-        await page.screenshot({ path: `${OUT}${LABEL}-${shot}-${tag}.png`, fullPage: true, clip: { x: 0, y: 0, width: vp.width, height: Math.min(m.h, MAX_H[name]) } });
+        if (save) await page.screenshot({ path: `${OUT}${LABEL}-${shot}-${tag}.png`, fullPage: true, clip: { x: 0, y: 0, width: vp.width, height: Math.min(m.h, MAX_H[name]) } });
         console.log(`  ✓ ${shot} ${tag}`);
       };
       const board = async (shot, cards) => {
@@ -85,6 +94,7 @@ for (const vp of VIEWPORTS)
       await preset("perps");
       await page.reload({ waitUntil: "domcontentloaded" });
       await board("wallet", ["closest", "summary", "whatif", "jup", "phx", "map", "move5", "move10", "alerts", "collateral", "trust", "wallets"]);
+      if (await page.locator('[data-testid="mark-ticker"]').count() !== (vp.width >= 1280 ? 1 : 0)) note(`${tag}/wallet: the header ticker is ${vp.width >= 1280 ? "missing" : "mounted on a narrow screen"}`);
       await page.goto(`${BASE}/wallets`, { waitUntil: "domcontentloaded" });
       if (!(await page.locator('section[aria-label="Watchlist"]').count())) note(`${tag}/wallets: no wallet manager`);
       await board("wallets");
@@ -111,8 +121,22 @@ for (const vp of VIEWPORTS)
           if ((await page.evaluate(() => JSON.parse(localStorage.getItem("lg:layout:v1") ?? "{}").preset)) !== p) note(`${tag}/story: preset ${p} was not stored`);
           await board(`board-${p === "all" ? "everything" : p}`);
         }
-        // the layout survives a reload
+        // a wallet's bell opens that wallet's own alert settings inside Wallet groups, without selecting the wallet
+        const bell = page.locator('[data-card="wallets"] [data-wallet-row] button[aria-label^="Alerts for"]').first();
+        await bell.click();
+        if (!(await page.locator('[data-card="wallets"] [id^="alerts-"] section[aria-label="Alerts"]').count())) note(`${tag}/story: the wallet bell did not open its alert settings`);
+        if (await page.locator('[data-card="wallets"] [aria-current="true"]').count()) note(`${tag}/story: opening a wallet's alerts selected the wallet`);
+        await bell.click();
+        // the layout survives a reload, and the default board is not dealt first
         await page.reload({ waitUntil: "domcontentloaded" });
+        const firstBoard = await page.evaluate(() => new Promise((res) => {
+          const look = () => {
+            const b = document.querySelector('[data-testid="board"]');
+            b ? res(b.querySelectorAll(":scope > [data-card]").length) : requestAnimationFrame(look);
+          };
+          look();
+        }));
+        if (firstBoard !== 15) note(`${tag}/story: the first board after a reload had ${firstBoard} cards (the stored preset has 15)`);
         await page.locator('[data-testid="preset-switch"] [data-preset="all"][aria-pressed="true"]').waitFor({ timeout: 10_000 }).catch(() => note(`${tag}/story: the preset did not survive a reload`));
       }
       await ctx.close();

@@ -172,7 +172,8 @@ Borrower / Everything) deal a ready set of cards, and the chosen role is kept in
 (`localStorage["lg:layout:v1"]`). Every card has the same shell: header, risk rail, a provenance line saying how its
 number is made, and loading / empty / error / stale states. "Borrow positions" (per-wallet lending positions) is shown
 as planned: nothing reads them yet, so it shows no numbers. Reordering, resizing and hiding cards is not built yet.
-Frame and contrast measurements: [`MEASUREMENTS.md`](docs/design/2026-12-08-redesign/MEASUREMENTS.md).
+In-tab alerts are checked by the cockpit itself for all wallets and for each wallet at once, so they do not depend on
+the selected wallet or on which cards are on the board. Frame, request-rate and contrast measurements: [`MEASUREMENTS.md`](docs/design/2026-12-08-redesign/MEASUREMENTS.md).
 
 Screenshots (dark and light, desktop 1440 and mobile 375) are in [`docs/screenshots`](docs/screenshots). To retake them
 and run the visual smoke check (uses your installed Chrome through `playwright-core`; it stops at the simulation result
