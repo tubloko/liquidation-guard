@@ -10,8 +10,9 @@ import { useLiveMark } from "@/lib/hooks/useLiveMarks";
 import type { MarketSymbol } from "@/lib/jupiter/constants";
 import type { MarketMap } from "@/lib/data/mapSchema";
 import { fmtAge, fmtPrice, fmtUsd } from "@/lib/format";
-import { Alert, ArrowDown, ArrowUp, Bank, Gauge, Layers, Reset } from "@/components/ui/icons";
-import Card from "@/components/card/Card";
+import type { ReactNode } from "react";
+import { Alert, ArrowDown, ArrowUp, Bank, Reset } from "@/components/ui/icons";
+import InfoPopover, { WarnLine } from "@/components/ui/InfoPopover";
 import { MoveBody } from "@/components/cards/bodies";
 import LiquidationHistogram, { type SeriesMode } from "./LiquidationHistogram";
 import LendingBoundary from "./LendingBoundary";
@@ -66,15 +67,9 @@ export default function MapView({ symbol, waitlistEnabled = false }: { symbol: M
       {!m && map.loading && <MapSkeleton />}
       {!m && !map.loading && map.error && (
         <div role="alert" className="card flex flex-col items-start gap-3 p-6">
-          <span className="badge" data-level="danger">
-            <Alert size={13} /> Snapshot unavailable
-          </span>
-          <p className="text-sm text-muted">
-            The {symbol} map could not be loaded ({map.error}). The collector is scheduled every 10 minutes (GitHub may run it late); this page retries on its
-            own.
-          </p>
+          <WarnLine>Map unavailable ({map.error}). Retrying.</WarnLine>
           <button className="btn" onClick={() => map.refresh()}>
-            <Reset size={14} /> Try again
+            <Reset size={14} /> Retry
           </button>
         </div>
       )}
@@ -122,6 +117,8 @@ export interface MapBodyProps {
  * The loaded map (pure props; rendered on the server in tests). The perps view is the default and matches the map
  * without lending: lending tiles, the lending age and the lending notes appear only in the Lending / Both views, and
  * every lending element sits behind LendingBoundary, so a malformed or partial lending file can only remove lending.
+ * Copy review 2026-12-08: a plain stat strip instead of four cards, the chart card has no header of its own (the
+ * chart title is its header), method prose lives on /method (info popovers link there).
  */
 export function MapBody({ symbol, map: m, mark, liveOk, liveFailed, lending: raw, series, onSeries, win, onWin, onLendingError, waitlistEnabled = false, nowMs }: MapBodyProps) {
   const at = Date.parse(m.generatedAt);
@@ -133,20 +130,18 @@ export function MapBody({ symbol, map: m, mark, liveOk, liveFailed, lending: raw
   const showLending = lending !== null && mode !== "perps";
   // keyed by the window so the grow wave replays when it changes (M14)
   const perpsChart = <LiquidationHistogram key={`perps:${win}`} map={m} mark={mark} windowPct={win} height={360} />;
+  const notDrawn = m.overflow.below.longN + m.overflow.above.shortN;
 
   return (
     <>
-      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted" data-state={stale ? "stale" : undefined}>
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted" data-state={stale ? "stale" : undefined}>
         <span className="flex items-center gap-2">
           <span className="live-dot" data-level={stale ? "watch" : "safe"} data-live={!stale} />
           <span>
-            <span className="num font-medium text-ink">{(m.totals.long.n + m.totals.short.n).toLocaleString("en-US")}</span> open positions decoded
-            from chain
+            <span className="num font-medium text-ink">{(m.totals.long.n + m.totals.short.n).toLocaleString("en-US")}</span> positions
           </span>
         </span>
-        <span className="num">
-          snapshot {age !== null ? fmtAge(age) : "?"} old{m.origin === "bundled" ? " (bundled copy)" : ""}
-        </span>
+        <span className="num">· {age !== null ? fmtAge(age) : "?"} old</span>
         {stale && (
           <span className="badge" data-level="watch">
             <Alert size={13} /> older than 30 min
@@ -156,7 +151,7 @@ export function MapBody({ symbol, map: m, mark, liveOk, liveFailed, lending: raw
         {showLending && lf.ageMs !== null && (
           <LendingBoundary resetKey={lending} onError={onLendingError}>
             <span className="num">
-              · lending levels {fmtAge(lf.ageMs)} old{lending.origin === "bundled" ? " (bundled copy)" : ""}
+              · lending {fmtAge(lf.ageMs)} old
               {lf.level === "stale" && (
                 <span className="badge ml-2" data-level="watch">
                   <Alert size={13} /> older than 4 h
@@ -167,167 +162,207 @@ export function MapBody({ symbol, map: m, mark, liveOk, liveFailed, lending: raw
         )}
       </p>
 
-      <div className="board" role="region" aria-label={`${symbol} liquidation map cards`}>
-        <Card title="Live mark" icon={<Gauge size={14} />} venue={symbol} size="s" state={liveOk ? "live" : "idle"} provenance={liveOk ? "Jupiter mark, read every 5 s while this tab is visible." : "Snapshot mark: the live price is not available right now."}>
-          <div className="num text-[26px] font-semibold leading-tight tracking-tight">{fmtPrice(mark)}</div>
-          <div className="num text-xs text-muted">{liveOk ? "updates every 5 s" : "snapshot mark"}</div>
-        </Card>
-        <Card title="Open interest" icon={<Layers size={14} />} venue="Jupiter Perps" size="s" state="idle" provenance="Sum of every open position decoded from chain at snapshot time.">
-          <div className="num text-[26px] font-semibold leading-tight tracking-tight">{fmtUsd(m.totals.long.usd + m.totals.short.usd, { compact: true })}</div>
-          <div className="num text-xs text-muted">
+      <section className="grid grid-cols-2 gap-2 lg:grid-cols-4" aria-label={`${symbol} market numbers`} data-testid="map-stats">
+        <div className="tile min-w-0 p-3 sm:p-4">
+          <h2 className="text-[13px] font-normal text-muted">Live mark</h2>
+          <div className="num mt-1 text-[20px] font-semibold leading-tight tracking-tight">{fmtPrice(mark)}</div>
+          {!liveOk && <div className="mt-0.5 text-[13px] text-muted">Snapshot mark: live price unavailable.</div>}
+          <div className="mt-0.5 text-[13px] text-muted">Powered by Jupiter</div>
+        </div>
+        <div className="tile min-w-0 p-3 sm:p-4">
+          <h2 className="text-[13px] font-normal text-muted">Open interest</h2>
+          <div className="num mt-1 text-[20px] font-semibold leading-tight tracking-tight">{fmtUsd(m.totals.long.usd + m.totals.short.usd, { compact: true })}</div>
+          <div className="num mt-0.5 text-[13px] text-muted">
             {fmtUsd(m.totals.long.usd, { compact: true })} long · {fmtUsd(m.totals.short.usd, { compact: true })} short
           </div>
-        </Card>
+        </div>
         {([5, 10] as const).map((p) => (
-          <Card key={p} title={`${p}% move`} icon={<ArrowDown size={14} />} venue={symbol} size="s" state={stale ? "stale" : "idle"} staleFor={age !== null ? fmtAge(age) : undefined} provenance="Real open interest in the map snapshot, against the live mark.">
-            <MoveBody title={`Liquidated by a ${p}% move`} w={liquidatedWithin(m, mark, p / 100)} pct={p} />
-          </Card>
+          <div key={p} className="tile min-w-0 p-3 sm:p-4">
+            <h2 className="mb-1 text-[13px] font-normal text-muted">{p}% move</h2>
+            <MoveBody w={liquidatedWithin(m, mark, p / 100)} pct={p} />
+          </div>
         ))}
+      </section>
 
-        <Card
-          id="map"
-          title="Liquidation map"
-          icon={<Layers size={14} />}
-          venue={`Jupiter Perps · ${symbol}`}
-          size="l"
-          state={stale ? "stale" : "live"}
-          staleFor={age !== null ? fmtAge(age) : undefined}
-          age={age !== null ? <span className="num">{fmtAge(age)}</span> : undefined}
-          provenance="Every open position decoded from chain. Aggregates only: no wallet or position addresses."
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold">
-              {mode === "perps" ? "Position size by liquidation price" : mode === "lending" ? "Lending debt by liquidation price" : "Perps positions and lending debt by liquidation price"}
-            </h2>
-            <div className="flex flex-wrap items-center gap-2">
-              {lending && (
-                <div className="seg" role="group" aria-label="Series">
-                  {SERIES.map((x) => (
-                    <button key={x.id} onClick={() => onSeries?.(x.id)} aria-pressed={mode === x.id}>
-                      {x.label}
+      <div className="board" role="region" aria-label={`${symbol} liquidation map cards`}>
+        <article className="wcard" data-card="map" data-size="l" data-state={stale ? "stale" : "live"} aria-labelledby="map-chart-title" style={{ viewTransitionName: "c-map" }}>
+          <div className="wcard-b pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-1">
+                <h2 id="map-chart-title" className="text-[15px] font-semibold">
+                  {mode === "perps" ? "Position size by liquidation price" : mode === "lending" ? "Lending debt by liquidation price" : "Perps positions and lending debt by liquidation price"}
+                </h2>
+                <InfoPopover label="the liquidation map" anchor="map">
+                  Every open position decoded from chain. Aggregates only: no wallet or position addresses.
+                </InfoPopover>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {lending && (
+                  <div className="seg" role="group" aria-label="Series">
+                    {SERIES.map((x) => (
+                      <button key={x.id} onClick={() => onSeries?.(x.id)} aria-pressed={mode === x.id}>
+                        {x.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <div className="seg" role="group" aria-label="Price window around the mark">
+                  {WINDOWS.map((w) => (
+                    <button key={w} onClick={() => onWin?.(w)} aria-pressed={win === w} className="num">
+                      ±{w * 100}%
                     </button>
                   ))}
                 </div>
-              )}
-              <div className="seg" role="group" aria-label="Price window around the mark">
-                {WINDOWS.map((w) => (
-                  <button key={w} onClick={() => onWin?.(w)} aria-pressed={win === w} className="num">
-                    ±{w * 100}%
-                  </button>
-                ))}
               </div>
             </div>
-          </div>
-          <div className="well">
-            {showLending ? (
-              <LendingBoundary resetKey={lending} onError={onLendingError} fallback={perpsChart}>
-                <LiquidationHistogram key={`${mode}:${win}`} map={m} mark={mark} windowPct={win} height={360} lending={lending} mode={mode} />
+            <div className="well">
+              {showLending ? (
+                <LendingBoundary resetKey={lending} onError={onLendingError} fallback={perpsChart}>
+                  <LiquidationHistogram key={`${mode}:${win}`} map={m} mark={mark} windowPct={win} height={360} lending={lending} mode={mode} />
+                </LendingBoundary>
+              ) : (
+                perpsChart
+              )}
+            </div>
+            <p className="text-[13px] text-muted" data-testid="map-coverage">
+              {notDrawn > 0 && (
+                <>
+                  <span className="num">{notDrawn.toLocaleString("en-US")}</span> positions beyond ±50% are not drawn.{" "}
+                </>
+              )}
+              <TLink href="/method#map" className="underline underline-offset-2">
+                How this is computed
+              </TLink>
+            </p>
+            {showLending && (
+              <LendingBoundary resetKey={lending} onError={onLendingError}>
+                <LendingNotDrawn lending={lending} />
               </LendingBoundary>
-            ) : (
-              perpsChart
             )}
           </div>
-        </Card>
+        </article>
 
         {showLending && (
           <LendingBoundary resetKey={lending} onError={onLendingError}>
-            <Card title="Lending levels" icon={<Bank size={14} />} venue="SOL · Kamino · marginfi · Jupiter Lend" size="l" state={lf.level === "stale" ? "stale" : "idle"} staleFor={lf.ageMs !== null ? fmtAge(lf.ageMs) : undefined} provenance="Every borrower decoded from chain with each protocol's own liquidation rule. Buckets only.">
-              <LendingTiles lending={lending} mark={mark} ageMs={lf.ageMs} />
-            </Card>
+            <Panel
+              title="Lending levels"
+              icon={<Bank size={14} />}
+              tag="SOL"
+              size="l"
+              stale={lf.level === "stale" ? (lf.ageMs !== null ? fmtAge(lf.ageMs) : "") : undefined}
+              info={
+                <InfoPopover label="the lending levels" anchor="lending">
+                  Every borrower decoded from chain with each protocol&apos;s own liquidation rule. Buckets only.
+                </InfoPopover>
+              }
+            >
+              <LendingTiles lending={lending} mark={mark} />
+            </Panel>
           </LendingBoundary>
         )}
 
         <Clusters map={m} mark={mark} />
+
+        {showLending && (
+          <LendingBoundary resetKey={lending} onError={onLendingError}>
+            <ByProtocol lending={lending} nowMs={nowMs} />
+          </LendingBoundary>
+        )}
       </div>
 
-
-      <p className="max-w-3xl text-xs leading-relaxed text-muted">
-        Each bar sums the size of open positions whose exact liquidation price falls in that price bin (published buckets are {fmtPrice(m.step)}{" "}
-        wide; narrow screens merge neighbours). Only aggregated buckets are published: no wallet or position addresses. Liquidation prices are
-        computed with the same code as the wallet cockpit at snapshot time; borrow fees keep accruing, so prices drift slowly toward the mark.
-        {m.overflow.below.longN + m.overflow.above.shortN > 0 &&
-          ` ${m.overflow.below.longN + m.overflow.above.shortN} positions liquidate more than 50% away and are not drawn.`}
-      </p>
-      {showLending && (
-        <LendingBoundary resetKey={lending} onError={onLendingError}>
-          <LendingNotes lending={lending} nowMs={nowMs} />
-        </LendingBoundary>
-      )}
       <ProAlertsWaitlist enabled={waitlistEnabled} page={`/map/${symbol}`} />
-      <p className="text-xs text-faint">
-        Live mark: Powered by Jupiter (perps-api.jup.ag). Perps positions and lending levels are decoded from Solana accounts by this site.
-      </p>
     </>
   );
 }
 
-/** "Lending debt liquidated by a 5% / 10% move": the lending counterpart of the perps tiles, against the live mark. */
-function LendingTiles({ lending, mark, ageMs }: { lending: LendingMap; mark: number; ageMs: number | null }) {
-  const parts = LENDING_PROTOCOLS.filter((p) => lending.protocols[p]);
+/** A board card without the provenance footer: header (icon, title, market tag, stale badge, info button) + body. */
+function Panel({ title, icon, tag, size, stale, info, children }: { title: string; icon?: ReactNode; tag?: string; size: "m" | "l"; /** Age text of the stale badge. */ stale?: string; info?: ReactNode; children: ReactNode }) {
   return (
-    <section className="grid grid-cols-2 gap-2 lg:grid-cols-4" aria-label="Lending liquidation levels">
+    <article className="wcard" data-size={size} data-state={stale !== undefined ? "stale" : "idle"} aria-label={title}>
+      <header className="wcard-h">
+        {icon && <span className="wcard-ic">{icon}</span>}
+        <h2>{title}</h2>
+        {tag && <span className="wcard-venue">{tag}</span>}
+        {info}
+        {stale !== undefined && (
+          <span className="wcard-age">
+            <span className="badge" data-level="watch">
+              <Alert size={12} strokeWidth={2.2} /> stale{stale ? ` · ${stale}` : ""}
+            </span>
+          </span>
+        )}
+      </header>
+      <div className="wcard-b">{children}</div>
+    </article>
+  );
+}
+
+/** Lending debt liquidated by a 5% / 10% SOL move: the lending counterpart of the perps tiles, against the live mark. */
+function LendingTiles({ lending, mark }: { lending: LendingMap; mark: number }) {
+  return (
+    <section className="grid grid-cols-2 gap-2 lg:grid-cols-3" aria-label="Lending liquidation levels">
       {[0.05, 0.1].map((p) => {
         const w = liquidatedWithin(lending, mark, p);
         return (
           <div key={p} className="tile p-3 sm:p-4">
-            <div className="text-xs text-muted">Lending debt liquidated by a {p * 100}% move</div>
-            <div className="num mt-1.5 flex flex-col gap-0.5 text-[15px] font-semibold sm:text-lg">
+            <div className="text-[13px] text-muted">{p * 100}% SOL move</div>
+            <div className="num mt-1.5 flex flex-col gap-0.5 text-[15px] font-semibold">
               <span className="flex items-center gap-1.5">
-                <ArrowDown size={14} className="text-lend-down" /> {fmtUsd(w.long.usd, { compact: true })}
-                <span className="text-xs font-normal text-faint">{w.long.n} borrowers</span>
+                <ArrowDown size={14} className="text-lend-down" aria-hidden />
+                <span className="sr-only">if SOL falls</span> {fmtUsd(w.long.usd, { compact: true })}
+                <span className="text-[13px] font-normal text-muted">{w.long.n.toLocaleString("en-US")} borrowers</span>
               </span>
               <span className="flex items-center gap-1.5">
-                <ArrowUp size={14} className="text-lend-up" /> {fmtUsd(w.short.usd, { compact: true })}
-                <span className="text-xs font-normal text-faint">{w.short.n} borrowers</span>
+                <ArrowUp size={14} className="text-lend-up" aria-hidden />
+                <span className="sr-only">if SOL rises</span> {fmtUsd(w.short.usd, { compact: true })}
+                <span className="text-[13px] font-normal text-muted">{w.short.n.toLocaleString("en-US")} borrowers</span>
               </span>
             </div>
           </div>
         );
       })}
-      <div className="tile p-3 sm:p-4">
-        <div className="text-xs text-muted">Lending debt with a SOL liquidation price</div>
-        <div className="num mt-1.5 text-lg font-semibold tracking-tight sm:text-2xl">{fmtUsd(lending.totals.long.usd + lending.totals.short.usd, { compact: true })}</div>
-        <div className="num mt-0.5 text-xs text-faint">
-          <span className="text-lend-down">{fmtUsd(lending.totals.long.usd, { compact: true })}</span> if SOL falls ·{" "}
-          <span className="text-lend-up">{fmtUsd(lending.totals.short.usd, { compact: true })}</span> if it rises
+      <div className="tile col-span-2 p-3 sm:p-4 lg:col-span-1">
+        <div className="text-[13px] text-muted">Debt with a SOL trigger</div>
+        <div className="num mt-1.5 text-[20px] font-semibold tracking-tight">{fmtUsd(lending.totals.long.usd + lending.totals.short.usd, { compact: true })}</div>
+        <div className="num mt-0.5 flex flex-wrap items-center gap-x-2 text-[13px] text-muted">
+          <span className="flex items-center gap-1">
+            <ArrowDown size={13} className="text-lend-down" aria-hidden />
+            <span className="sr-only">if SOL falls</span>
+            {fmtUsd(lending.totals.long.usd, { compact: true })}
+          </span>
+          <span className="flex items-center gap-1">
+            <ArrowUp size={13} className="text-lend-up" aria-hidden />
+            <span className="sr-only">if SOL rises</span>
+            {fmtUsd(lending.totals.short.usd, { compact: true })}
+          </span>
         </div>
-      </div>
-      <div className="tile p-3 sm:p-4">
-        <div className="text-xs text-muted">Lending snapshot</div>
-        <div className="num mt-1.5 text-lg font-semibold tracking-tight sm:text-2xl">{ageMs !== null ? `${fmtAge(ageMs)} old` : "—"}</div>
-        <div className="mt-0.5 text-xs text-faint">{parts.map((p) => PROTOCOL_LABEL[p].replace(" (main market)", "")).join(" · ")}</div>
       </div>
     </section>
   );
 }
 
-function LendingNotes({ lending, nowMs }: { lending: LendingMap; nowMs: number }) {
-  const rows = LENDING_PROTOCOLS.map((p) => ({ p, part: lending.protocols[p] }));
-  const present = rows.flatMap((r) => (r.part ? [r.part] : []));
+/** Coverage limit of the lending levels (safety information: always visible next to the chart). */
+function LendingNotDrawn({ lending }: { lending: LendingMap }) {
+  const present = LENDING_PROTOCOLS.flatMap((p) => (lending.protocols[p] ? [lending.protocols[p]!] : []));
   const partly = present.reduce((a, p) => ({ usd: a.usd + (p.partlySol?.usd ?? 0), n: a.n + (p.partlySol?.n ?? 0) }), { usd: 0, n: 0 });
   const unresolved = present.reduce((a, p) => a + p.unresolved, 0);
+  if (partly.n === 0 && unresolved === 0) return null;
   return (
-    <details className="card p-4 text-xs leading-relaxed text-muted">
-      <summary className="cursor-pointer text-sm font-semibold text-ink">How the lending levels are computed</summary>
-      <p className="mt-2 max-w-3xl">
-        Every borrower with debt in Kamino&apos;s main market, marginfi&apos;s main group and Jupiter Lend vaults is decoded from chain with each
-        protocol&apos;s own liquidation rule (Kamino: liquidation threshold and borrow factor, incl. elevation groups; marginfi: maintenance
-        weights, oracle confidence and e-mode; Jupiter Lend: the vault&apos;s liquidation threshold on the position&apos;s tick). A SOL move moves SOL
-        and SOL liquid-staking tokens together and holds every other asset at its price; the bar is the borrower&apos;s whole debt at the SOL
-        price where it becomes liquidatable. Borrowers that no SOL price alone liquidates (e.g. LST/SOL loops, or debt covered by stable
-        collateral) are not drawn. Borrowers with less than {fmtUsd(lending.minDebtUsd)} of debt are skipped. Only sums per price bucket
-        are published: no wallet, obligation or position address. Levels are prices, so they stay valid as the mark moves; they change
-        when borrowers repay, add collateral or borrow more, and as interest accrues. Faded bars are levels the live mark has already passed
-        since the snapshot.
-      </p>
-      <p className="mt-2 max-w-3xl">
-        Not drawn either: {partly.n.toLocaleString("en-US")} borrowers ({fmtUsd(partly.usd, { compact: true })} of debt) with a JLP leg, whose
-        price only partly follows SOL (JLP holds SOL next to BTC, ETH and stables; this model does not split it), and{" "}
-        {unresolved.toLocaleString("en-US")} borrowers that could not be priced or sit in an already liquidated tick.
-      </p>
-      <table className="mt-3 w-full max-w-3xl text-left">
+    <WarnLine data-testid="lending-not-drawn">
+      <span className="num">
+        Not drawn: {partly.n.toLocaleString("en-US")} borrowers ({fmtUsd(partly.usd, { compact: true })}) with a JLP leg; {unresolved.toLocaleString("en-US")} unpriced.
+      </span>
+    </WarnLine>
+  );
+}
+
+function ByProtocol({ lending, nowMs }: { lending: LendingMap; nowMs: number }) {
+  const rows = LENDING_PROTOCOLS.map((p) => ({ p, part: lending.protocols[p] }));
+  return (
+    <Panel title="By protocol" icon={<Bank size={14} />} size="l">
+      <table className="w-full text-left text-[13px] text-muted">
         <thead>
-          <tr className="text-faint">
+          <tr>
             <th className="py-1 font-normal">Protocol</th>
             <th className="py-1 text-right font-normal">If SOL falls</th>
             <th className="py-1 text-right font-normal">If SOL rises</th>
@@ -348,12 +383,12 @@ function LendingNotes({ lending, nowMs }: { lending: LendingMap; nowMs: number }
                   <td className="hidden py-1.5 text-right sm:table-cell">{fmtUsd(part.noSolTrigger.usd, { compact: true })}</td>
                   <td className="hidden py-1.5 text-right sm:table-cell">{fmtUsd(part.liquidatableNow.usd, { compact: true })}</td>
                   <td className="hidden py-1.5 text-right sm:table-cell">{part.partlySol ? fmtUsd(part.partlySol.usd, { compact: true }) : "—"}</td>
-                  <td className="py-1.5 text-right text-faint">
+                  <td className="py-1.5 text-right">
                     {fmtAge(Math.max(0, nowMs - Date.parse(part.generatedAt)))} ago{part.error ? ` (kept: ${part.error.replace("_", " ")})` : ""}
                   </td>
                 </>
               ) : (
-                <td className="py-1.5 text-right text-faint" colSpan={6}>
+                <td className="py-1.5 text-right" colSpan={6}>
                   unavailable
                 </td>
               )}
@@ -361,7 +396,7 @@ function LendingNotes({ lending, nowMs }: { lending: LendingMap; nowMs: number }
           ))}
         </tbody>
       </table>
-    </details>
+    </Panel>
   );
 }
 
@@ -377,13 +412,13 @@ function Clusters({ map, mark }: { map: MarketMap; mark: number }) {
   const side = (title: string, cls: string, rows: { p0: number; p1: number; usd: number; n: number }[]) => {
     const max = Math.max(1, ...rows.map((r) => r.usd));
     return (
-      <Card title={title} icon={<i className={`h-2.5 w-2.5 rounded-sm ${cls}`} />} size="m" state="idle" provenance="The largest published price buckets on this side of the live mark.">
+      <Panel title={title} icon={<i className={`h-2.5 w-2.5 rounded-sm ${cls}`} />} size="m">
         {rows.length === 0 ? (
-          <p className="text-sm text-muted">None on this side of the mark.</p>
+          <p className="text-[13px] text-muted">None on this side of the mark.</p>
         ) : (
-          <table className="w-full text-sm">
+          <table className="w-full text-[13px]">
             <thead>
-              <tr className="text-left text-xs text-faint">
+              <tr className="text-left text-[13px] text-muted">
                 <th className="py-1 font-normal">Price bucket</th>
                 <th className="py-1 text-right font-normal">From mark</th>
                 <th className="py-1 text-right font-normal">Size</th>
@@ -407,13 +442,13 @@ function Clusters({ map, mark }: { map: MarketMap; mark: number }) {
             </tbody>
           </table>
         )}
-      </Card>
+      </Panel>
     );
   };
   return (
     <>
-      {side("Largest long clusters below the mark", "bg-long", top.long)}
-      {side("Largest short clusters above the mark", "bg-short", top.short)}
+      {side("Largest long clusters", "bg-long", top.long)}
+      {side("Largest short clusters", "bg-short", top.short)}
     </>
   );
 }

@@ -31,13 +31,15 @@ const render = (p: Partial<MapBodyProps>) =>
   );
 /** The perps map is on the page: its chart title, its long / short bars and the clusters table. */
 const expectPerps = (html: string) => {
-  expect(html).toContain("Liquidated by a 5% move");
+  expect(html).toContain("5% move");
+  expect(html).toContain('data-testid="move-5"');
   expect(html).toContain("url(#g-SOL-l)");
   expect(html).toContain("url(#g-SOL-s)");
-  expect(html).toContain("Largest long clusters below the mark");
+  expect(html).toContain("Largest long clusters");
+  expect(html).not.toContain("below the mark");
   expect(html).toContain("Powered by Jupiter");
 };
-const LENDING_ONLY = ["Lending debt liquidated by a 5% move", "· lending levels", "How the lending levels are computed", "Lending snapshot"];
+const LENDING_ONLY = ["5% SOL move", "· lending ", "By protocol", "Debt with a SOL trigger", "Lending levels"];
 
 describe("/map/SOL view", () => {
   it("default (perps) view: no lending tiles, age line or notes even when lending data is loaded; the toggle is offered", () => {
@@ -84,8 +86,29 @@ describe("/map/SOL view", () => {
     expect(lending.protocols.marginfi).not.toBeNull();
     const html = render({ lending, series: "both" });
     expectPerps(html);
-    expect(html).toContain("Lending debt liquidated by a 5% move");
+    expect(html).toContain("5% SOL move");
     expect(html).toContain("unavailable");
+  });
+  it("copy review: stat strip, coverage lines, no method prose, Pro alerts only when sign-ups are on", () => {
+    const html = render({ lending: parseLendingMap(lendingRaw()), series: "both" });
+    expect(html).toContain('data-testid="map-stats"');
+    expect(html).not.toContain("wcard-f");
+    expect(html).toContain("positions beyond ±50% are not drawn.");
+    expect(html).toContain('href="/method#map"');
+    expect(html).toMatch(/Not drawn: [\d,]+ borrowers \(\$[\d.]+[KMB]?\) with a JLP leg; [\d,]+ unpriced\./);
+    expect(html).toContain("warnline");
+    for (const gone of ["Each bar sums", "How the lending levels are computed", "perps-api.jup.ag", "Pro alerts", "decoded from chain", "linear scale"]) expect(html).not.toContain(gone);
+    expect(render({ waitlistEnabled: true })).toContain("Pro alerts");
+    expect(render({ liveOk: false, liveFailed: true })).toContain("live price unavailable: snapshot mark shown");
+    expect(render({ liveOk: false })).toContain("Powered by Jupiter");
+  });
+  it("legend: full wording on the map page; compact charts show the short names and keep the wording for screen readers", () => {
+    const chart = (compact: boolean) => renderToStaticMarkup(createElement(LiquidationHistogram, { map: perps, mark: perps.mark, compact }));
+    expect(chart(false)).toContain("<span>liquidated if price falls</span>");
+    expect(chart(false)).toContain("tallest bar ");
+    expect(chart(true)).toContain('<span class="sr-only">liquidated if price falls</span>');
+    expect(chart(true)).toContain('<span class="sr-only">liquidated if price rises</span>');
+    expect(chart(true)).not.toContain("tallest bar ");
   });
   it("expired lending (older than 24 h): perps only", () => {
     const html = render({ lending: parseLendingMap(lendingRaw(25 * 3_600_000)), series: "both" });
@@ -102,11 +125,11 @@ describe("lending levels the mark has passed (N8)", () => {
   it("a 'SOL falls' level above the mark and a 'SOL rises' level below it are faded and captioned", () => {
     const crossed = svg(lend([[110, 5e6, 3, 0, 0], [90, 0, 0, 4e6, 2]]), "lending");
     expect(crossed).toContain('opacity="0.3"');
-    expect(crossed).toContain("faded: lending levels the live mark has already passed");
+    expect(crossed).toContain("faded = already passed");
     const ok = svg(lend([[90, 5e6, 3, 0, 0], [110, 0, 0, 4e6, 2]]), "lending");
     expect(ok).not.toContain('opacity="0.3"');
-    expect(ok).not.toContain("faded:");
-    expect(svg(lend([[110, 5e6, 3, 0, 0]]), "perps")).not.toContain("faded:");
+    expect(ok).not.toContain("faded =");
+    expect(svg(lend([[110, 5e6, 3, 0, 0]]), "perps")).not.toContain("faded =");
   });
 });
 

@@ -156,19 +156,26 @@ describe("route transitions", () => {
 
 describe("map page in the card shell", () => {
   const html = renderToStaticMarkup(h(MapBody, { symbol: "SOL", map: perps, mark: perps.mark, liveOk: true, lending: null, series: "perps", win: 0.25, nowMs: NOW }));
-  it("the tiles are cards on a board, each with a provenance line", () => {
+  it("a plain stat strip (four tiles), then the chart and the clusters as cards on a board, no provenance footers", () => {
+    const strip = /<section class="[^"]*" aria-label="SOL market numbers" data-testid="map-stats">(.*?)<\/section>/s.exec(html)![1];
+    expect([...strip.matchAll(/<h2[^>]*>([^<]+)<\/h2>/g)].map((m) => m[1])).toEqual(["Live mark", "Open interest", "5% move", "10% move"]);
+    expect(strip.match(/class="tile /g)).toHaveLength(4);
+    expect(strip).not.toContain("wcard");
+    expect(strip).toContain("Powered by Jupiter");
     expect(html).toMatch(/<div class="board" role="region"/);
-    const titles = [...html.matchAll(/<article class="wcard[^>]*>.*?<h2 id="[^"]*">([^<]+)<\/h2>/gs)].map((m) => m[1]);
-    expect(titles).toEqual(["Live mark", "Open interest", "5% move", "10% move", "Liquidation map", "Largest long clusters below the mark", "Largest short clusters above the mark"]);
-    expect(html.match(/class="wcard-f"/g)).toHaveLength(7);
-    expect(html.match(/data-size="s"/g)).toHaveLength(4);
+    const titles = [...html.matchAll(/<article class="wcard[^>]*>.*?<h2[^>]*>([^<]+)<\/h2>/gs)].map((m) => m[1]);
+    expect(titles).toEqual(["Position size by liquidation price", "Largest long clusters", "Largest short clusters"]);
+    expect(html).not.toContain('class="wcard-f"');
+    expect(html).toContain('data-testid="info-button"');
     expect(html).toContain('data-testid="move-5"');
     expect(html).toContain('data-testid="move-10"');
   });
   it("a stale snapshot marks the cards that depend on it", () => {
     const stale = renderToStaticMarkup(h(MapBody, { symbol: "SOL", map: { ...perps, generatedAt: new Date(NOW - 45 * 60_000).toISOString() }, mark: perps.mark, liveOk: true, lending: null, series: "perps", win: 0.25, nowMs: NOW }));
-    expect(stale.match(/data-state="stale"/g)!.length).toBeGreaterThanOrEqual(3);
-    expect(stale).toContain("stale · 45 min");
+    // the status line and the chart card (desaturated); the stat strip has no chrome of its own to mark
+    expect(stale.match(/data-state="stale"/g)!.length).toBeGreaterThanOrEqual(2);
+    expect(stale).toContain("· 45 min old");
+    expect(stale).toContain("older than 30 min");
   });
 });
 

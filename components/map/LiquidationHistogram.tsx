@@ -326,33 +326,40 @@ export default function LiquidationHistogram({ map, mark, windowPct = 0.25, heig
           </div>
         )}
       </div>
-      <figcaption className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
+      {/* Legend. Compact (cockpit card, hero): the short names only; the full wording stays for screen readers. */}
+      <figcaption className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted">
         {showPerps && (
           <>
             <span className="flex items-center gap-1.5">
-              <i className="h-2.5 w-2.5 rounded-sm bg-long" /> {showLend ? "Perps longs" : "Longs"} <span className="text-faint">liquidated if price falls</span>
+              <i className="h-2.5 w-2.5 rounded-sm bg-long" /> <span className="text-ink">{showLend ? "Perps longs" : "Longs"}</span>{" "}
+              <span className={compact ? "sr-only" : undefined}>liquidated if price falls</span>
             </span>
             <span className="flex items-center gap-1.5">
-              <i className="h-2.5 w-2.5 rounded-sm bg-short" /> {showLend ? "Perps shorts" : "Shorts"} <span className="text-faint">liquidated if price rises</span>
+              <i className="h-2.5 w-2.5 rounded-sm bg-short" /> <span className="text-ink">{showLend ? "Perps shorts" : "Shorts"}</span>{" "}
+              <span className={compact ? "sr-only" : undefined}>liquidated if price rises</span>
             </span>
           </>
         )}
         {showLend && (
           <>
             <span className="flex items-center gap-1.5">
-              <i className="h-2.5 w-2.5 rounded-sm bg-lend-down" /> Lending debt <span className="text-faint">liquidated if SOL falls</span>
+              <i className="h-2.5 w-2.5 rounded-sm bg-lend-down" /> <span className="text-ink">Lending debt</span>{" "}
+              <span className={compact ? "sr-only" : undefined}>liquidated if SOL falls</span>
             </span>
             <span className="flex items-center gap-1.5">
-              <i className="h-2.5 w-2.5 rounded-sm bg-lend-up" /> Lending debt <span className="text-faint">liquidated if SOL rises</span>
+              <i className="h-2.5 w-2.5 rounded-sm bg-lend-up" /> <span className="text-ink">Lending debt</span>{" "}
+              <span className={compact ? "sr-only" : undefined}>liquidated if SOL rises</span>
             </span>
           </>
         )}
-        {anyCrossed && <span className="text-faint">faded: lending levels the live mark has already passed</span>}
-        {!compact && (
-          <span className="num text-faint sm:ml-auto">
-            {clipped
-              ? `lending bins above ${fmtUsd(maxY, { compact: true })} clipped (▲; tallest ${fmtUsd(lendPeak, { compact: true })}) · linear scale`
-              : `tallest bar ${fmtUsd(peak, { compact: true })} · linear scale`}
+        {(anyCrossed || !compact) && (
+          <span className="num sm:ml-auto">
+            {[
+              anyCrossed ? "faded = already passed" : null,
+              compact ? null : clipped ? `▲ clipped at ${fmtUsd(maxY, { compact: true })} (tallest ${fmtUsd(lendPeak, { compact: true })})` : `tallest bar ${fmtUsd(peak, { compact: true })}`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </span>
         )}
       </figcaption>

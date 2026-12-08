@@ -22,6 +22,7 @@ import { rebin, type Bin } from "@/components/ui/bins";
 import { prefersReducedMotion, useGlide, useWidth } from "@/components/ui/hooks";
 import { DistanceBar, RiskBadge, riskLevel, type RiskLevel } from "@/components/ui/risk";
 import { ArrowDown, ArrowUp, Layers, Reset, Sliders } from "@/components/ui/icons";
+import { WarnLine } from "@/components/ui/InfoPopover";
 import { WalletChip } from "@/components/watchlist/WalletChip";
 
 const STEP = 0.001;
@@ -54,16 +55,16 @@ function WhatIfPanel({ positions, maps, marks, tags, bare = false }: Props) {
   return (
     <section id="whatif" aria-labelledby={bare ? undefined : "whatif-h"} aria-label={bare ? "What-if price slider" : undefined} className={bare ? "flex flex-col gap-4" : "card flex flex-col gap-4 p-4 sm:p-6"}>
       <div className={`flex flex-wrap items-center justify-between gap-3 ${bare && markets.length < 2 ? "hidden" : ""}`}>
-        <div className={bare ? "text-xs text-muted" : "hidden"}>Drag the chart.</div>
+        <div className={bare ? "text-[13px] text-muted" : "hidden"}>Drag the chart.</div>
         <div className={bare ? "hidden" : "flex items-center gap-3"}>
           <span className="grid h-9 w-9 place-items-center rounded-lg bg-surface-2 text-accent ring-1 ring-line">
             <Sliders size={18} />
           </span>
           <div>
             <h2 id="whatif-h" className="text-lg font-semibold leading-tight tracking-tight">
-              What if the price moves?
+              What-if
             </h2>
-            <p className="text-xs text-muted">Drag the chart. Nothing is fetched while you drag.</p>
+            <p className="text-[13px] text-muted">Drag the chart.</p>
           </div>
         </div>
         {markets.length > 1 && (
@@ -125,6 +126,8 @@ function MarketSlider({ market, positions, map, refMark, tags }: { market: strin
   // Snap outward to the step grid so a jump lands at or just past the liquidation price (never just short of it).
   const jump = (m: number) => glide(Math.max(-range, Math.min(range, Number(((m < 0 ? Math.floor(m / STEP) : Math.ceil(m / STEP)) * STEP).toFixed(4)))));
   const anyDead = dead.length > 0;
+  const single = positions.length === 1;
+  const hasJup = positions.some((p) => p.venue === "jupiter");
 
   // "Haptic" beat when one more position dies: a short thud on the status + a flash on the chart (+ vibration on phones).
   const [hit, setHit] = useState(0);
@@ -152,15 +155,11 @@ function MarketSlider({ market, positions, map, refMark, tags }: { market: strin
       {/* Readout */}
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
-          <div className="eyebrow">{market} price · what-if</div>
-          <div className="mt-1 flex flex-wrap items-baseline gap-x-3">
+          <div className="flex flex-wrap items-baseline gap-x-3">
             <span className="num text-[2.5rem] font-semibold leading-none tracking-[-0.04em] sm:text-5xl">{fmtPrice(price)}</span>
             <span className={`num text-base font-medium ${move === 0 ? "text-muted" : move < 0 ? "text-short" : "text-long"}`}>
               {move === 0 ? "at the mark" : signedPct(move)}
             </span>
-          </div>
-          <div className="num mt-1.5 text-xs text-muted">
-            {move === 0 ? `${market} at the current mark` : `${signedPct(move)} from the mark ${fmtPrice(refMark)}`}
           </div>
         </div>
         <div key={hit} data-level={level} className={`flex items-center gap-3 rounded-xl border px-3.5 py-2.5 ${hit > 0 && anyDead ? "thud" : ""}`}
@@ -212,53 +211,50 @@ function MarketSlider({ market, positions, map, refMark, tags }: { market: strin
       <div className="flex flex-wrap gap-2">
         {down && (
           <button className="btn" onClick={() => jump(down.move)}>
-            <ArrowDown size={14} className="text-danger" /> Jump to first liquidation <span className="num text-muted">({signedPct(down.move)})</span>
+            <ArrowDown size={14} className="text-danger" /> To first liquidation <span className="num text-muted">({signedPct(down.move)})</span>
           </button>
         )}
         {up && (
           <button className="btn" onClick={() => jump(up.move)}>
-            <ArrowUp size={14} className="text-danger" /> Jump to first liquidation <span className="num text-muted">({signedPct(up.move)})</span>
+            <ArrowUp size={14} className="text-danger" /> To first liquidation <span className="num text-muted">({signedPct(up.move)})</span>
           </button>
         )}
         <button className="btn btn-ghost" onClick={() => glide(0)} disabled={move === 0}>
-          <Reset size={14} /> Reset to mark
+          <Reset size={14} /> Reset
         </button>
       </div>
 
       {/* Numbers at this price */}
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-        <Tile label={positions.length > 1 ? `PnL · ${positions.length} positions` : "PnL at this price"} value={fmtUsd(pnlSum, { sign: true, compact: Math.abs(pnlSum) >= 1e5 })} tone={pnlSum > 0 ? "long" : pnlSum < 0 ? "short" : undefined} />
+        <Tile label={positions.length > 1 ? `PnL · ${positions.length} positions` : "PnL"} value={fmtUsd(pnlSum, { sign: true, compact: Math.abs(pnlSum) >= 1e5 })} tone={pnlSum > 0 ? "long" : pnlSum < 0 ? "short" : undefined} />
         <Tile
           label={positions.length > 1 ? "Thinnest margin buffer" : "Margin buffer"}
           value={Number.isFinite(minBuffer) ? fmtUsd(minBuffer, { sign: true, compact: Math.abs(minBuffer) >= 1e5 }) : "—"}
-          sub="equity above the liq. threshold"
           tone={minBuffer <= 0 ? "danger" : undefined}
         />
         <Tile
           label={overlay?.between ? (overlay.between.beyond ? "Liquidated with you" : "Liquidates before you") : "Real open interest"}
           value={overlay?.between ? fmtUsd(overlay.between.usd, { compact: true }) : "—"}
-          sub={overlay?.between ? `${overlay.between.n.toLocaleString("en-US")} real ${overlay.between.side} positions` : map ? "no liquidation price" : "market map not loaded"}
+          sub={overlay?.between ? `${overlay.between.n.toLocaleString("en-US")} ${overlay.between.side}s` : map ? "no liquidation price" : hasJup ? undefined : "no map for this market"}
           icon
         />
         <Tile
-          label="Wiped out on the way here"
+          label="Liquidated on the way"
           value={overlay?.casc ? fmtUsd(overlay.casc.sum.usd, { compact: true }) : map ? "$0.00" : "—"}
-          sub={overlay?.casc ? `${overlay.casc.sum.n.toLocaleString("en-US")} ${overlay.casc.side}s in the snapshot` : "move the price to see the cascade"}
+          sub={overlay?.casc ? `${overlay.casc.sum.n.toLocaleString("en-US")} ${overlay.casc.side}s` : map ? "drag to see" : undefined}
         />
       </div>
 
-      <div aria-live="polite" className="flex flex-col gap-1.5 text-sm">
+      {/* The tiles and the badge carry these numbers on screen; the sentences stay for screen readers (same live region). */}
+      <div aria-live="polite" className="flex flex-col gap-1.5 text-[13px]">
         {focus && (
-          <p data-state="liquidated" className="font-medium">
-            <span className="state-text">
-              You are liquidated at <span className="num">{fmtPrice(focus.p.mark * (1 + focus.move))}</span> (<span className="num">{signedPct(focus.move)}</span>)
-            </span>{" "}
-            <span className="font-normal text-muted">· {focus.p.label}</span>
+          <p className="sr-only">
+            You are liquidated at {fmtPrice(focus.p.mark * (1 + focus.move))} ({signedPct(focus.move)}) · {focus.p.label}
           </p>
         )}
         {!focus && <p className="text-muted">No price in this market liquidates these positions on its own.</p>}
         {anyDead && (
-          <p data-state="liquidated">
+          <p data-state="liquidated" className={single ? "sr-only" : undefined}>
             <span className="state-text font-semibold">
               At <span className="num">{fmtPrice(price)}</span>: {dead.length} of {positions.length} liquidated
             </span>
@@ -266,39 +262,27 @@ function MarketSlider({ market, positions, map, refMark, tags }: { market: strin
           </p>
         )}
         {overlay?.between && (
-          <p className="flex items-start gap-2 text-muted">
-            <Layers size={15} className="mt-0.5 shrink-0 text-accent" />
-            <span>
-              {overlay.between.beyond ? (
-                <>
-                  Between the mark and your liquidation price, <b className="num text-ink">{fmtUsd(overlay.between.usd, { compact: true })}</b> of Jupiter{" "}
-                  {overlay.between.side}s ({overlay.between.n} positions) is liquidated with you.
-                </>
-              ) : (
-                <>
-                  <b className="num text-ink">{fmtUsd(overlay.between.usd, { compact: true })}</b> of real Jupiter {overlay.between.side} open interest (
-                  {overlay.between.n} positions) liquidates between here and your liquidation price <span className="num">{fmtPrice(overlay.between.liq)}</span>.
-                </>
-              )}
-            </span>
+          <p className="sr-only">
+            {overlay.between.beyond
+              ? `Between the mark and your liquidation price, ${fmtUsd(overlay.between.usd, { compact: true })} of Jupiter ${overlay.between.side}s (${overlay.between.n} positions) is liquidated with you.`
+              : `${fmtUsd(overlay.between.usd, { compact: true })} of Jupiter ${overlay.between.side} open interest (${overlay.between.n} positions) liquidates between here and your liquidation price ${fmtPrice(overlay.between.liq)}.`}
           </p>
         )}
         {overlay?.casc && overlay.casc.sum.usd > 0 && (
           <p className="sr-only">
             Moving the price here liquidates {fmtUsd(overlay.casc.sum.usd, { compact: true })} of Jupiter {overlay.casc.side}s ({overlay.casc.sum.n} positions)
-            in the market snapshot.
+            in the snapshot.
           </p>
         )}
-        {!map && positions.some((p) => p.venue === "jupiter") && <p className="text-muted">Market map not loaded (or its snapshot is too old): no open-interest overlay.</p>}
+        {!map && hasJup && <WarnLine data-testid="whatif-nomap">No market map: open-interest numbers hidden.</WarnLine>}
         {map && mapAge.level === "stale" && mapAge.ageMs !== null && (
-          <p data-level="watch" className="lvl-text text-xs">
-            The open-interest numbers come from a market-map snapshot {fmtAge(mapAge.ageMs)} old (the collector is a GitHub schedule, which can run late).
-          </p>
+          <WarnLine data-testid="whatif-stale">Open-interest numbers are from a {fmtAge(mapAge.ageMs)} old snapshot.</WarnLine>
         )}
       </div>
 
-      {/* Positions at this price */}
-      <div role="table" aria-label={`Positions at ${fmtPrice(price)}`} className="overflow-hidden rounded-xl border border-line">
+      {/* Positions at this price. One position: the readout, the badge and the tiles show the same numbers, so the table
+          is kept for screen readers only. */}
+      <div role="table" aria-label={`Positions at ${fmtPrice(price)}`} className={single ? "sr-only" : "overflow-hidden rounded-xl border border-line"}>
         <div role="row" className="hidden grid-cols-[minmax(0,2.2fr)_1fr_1fr_1fr_1fr_minmax(150px,1.3fr)] gap-3 border-b border-line bg-surface-2 px-4 py-2 text-[11px] uppercase tracking-wider text-faint md:grid">
           <span role="columnheader">Position</span>
           <span role="columnheader" className="text-right">Price</span>
@@ -339,11 +323,6 @@ function MarketSlider({ market, positions, map, refMark, tags }: { market: strin
           );
         })}
       </div>
-      <p className="text-xs leading-relaxed text-faint">
-        Each position is evaluated at its own venue&apos;s mark moved by the same %. Jupiter: PnL after close and borrow fees; liquidation when
-        equity reaches size/max leverage + fees. Phoenix: other markets in the subaccount are held at their current mark. Liquidation
-        prices themselves drift slowly as borrow fees / funding accrue.
-      </p>
     </div>
   );
 }
@@ -360,14 +339,14 @@ function Cell({ label, value, className = "" }: { label: string; value: string; 
 function Tile({ label, value, sub, tone, icon }: { label: string; value: string; sub?: string; tone?: "long" | "short" | "danger"; icon?: boolean }) {
   return (
     <div className="tile min-w-0 p-3">
-      <div className="flex items-start gap-1.5 text-xs leading-tight text-muted">
+      <div className="flex items-start gap-1.5 text-[13px] leading-tight text-muted">
         {icon && <Layers size={12} className="shrink-0 text-accent" />}
         {label}
       </div>
       <div className={`num mt-1 truncate text-lg font-semibold tracking-tight sm:text-xl ${tone === "long" ? "text-long" : tone === "short" ? "text-short" : tone === "danger" ? "text-danger" : ""}`}>
         {value}
       </div>
-      {sub && <div className="mt-0.5 text-[11px] leading-tight text-faint">{sub}</div>}
+      {sub && <div className="mt-0.5 text-[13px] leading-tight text-muted">{sub}</div>}
     </div>
   );
 }
@@ -538,9 +517,6 @@ function Strip({ positions, map, refMark, jupMark, range, move, down, up, hit, t
         </g>
       </svg>
       {children}
-      {!map && positions.some((p) => p.venue === "jupiter") && (
-        <span className="pointer-events-none absolute right-3 top-2 text-[11px] text-faint">open-interest overlay unavailable</span>
-      )}
     </div>
   );
 }
