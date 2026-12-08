@@ -23,7 +23,7 @@ export default function HeroMap() {
   const age = m ? Date.now() - Date.parse(m.generatedAt) : null;
 
   return (
-    <div className="card relative overflow-hidden p-4 sm:p-5">
+    <div className="card vt-map relative overflow-hidden p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="eyebrow flex items-center gap-2">

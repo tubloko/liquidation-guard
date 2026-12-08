@@ -10,7 +10,9 @@ import { useLiveMark } from "@/lib/hooks/useLiveMarks";
 import type { MarketSymbol } from "@/lib/jupiter/constants";
 import type { MarketMap } from "@/lib/data/mapSchema";
 import { fmtAge, fmtPrice, fmtUsd } from "@/lib/format";
-import { Alert, ArrowDown, ArrowUp, Reset } from "@/components/ui/icons";
+import { Alert, ArrowDown, ArrowUp, Bank, Gauge, Layers, Reset } from "@/components/ui/icons";
+import Card from "@/components/card/Card";
+import { MoveBody } from "@/components/cards/bodies";
 import LiquidationHistogram, { type SeriesMode } from "./LiquidationHistogram";
 import LendingBoundary from "./LendingBoundary";
 import ProAlertsWaitlist from "@/components/waitlist/ProAlertsWaitlist";
@@ -46,8 +48,8 @@ export default function MapView({ symbol, waitlistEnabled = false }: { symbol: M
   const lending = lendingPoll.data && lendingPoll.data !== broken ? lendingPoll.data : null;
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="flex flex-col gap-4">
+      <div className="pagehead justify-between">
         <div>
           <p className="eyebrow">Jupiter Perps · {symbol}</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">Liquidation map</h1>
@@ -129,7 +131,8 @@ export function MapBody({ symbol, map: m, mark, liveOk, liveFailed, lending: raw
   const lending = raw && (lf.level === "fresh" || lf.level === "stale") ? raw : null;
   const mode: SeriesMode = lending ? series : "perps";
   const showLending = lending !== null && mode !== "perps";
-  const perpsChart = <LiquidationHistogram map={m} mark={mark} windowPct={win} height={360} />;
+  // keyed by the window so the grow wave replays when it changes (M14)
+  const perpsChart = <LiquidationHistogram key={`perps:${win}`} map={m} mark={mark} windowPct={win} height={360} />;
 
   return (
     <>
@@ -164,78 +167,79 @@ export function MapBody({ symbol, map: m, mark, liveOk, liveFailed, lending: raw
         )}
       </p>
 
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Totals">
-        <Stat label="Live mark" value={fmtPrice(mark)} sub={liveOk ? "updates every 5 s" : "snapshot mark"} />
-        <Stat
-          label="Open interest"
-          value={fmtUsd(m.totals.long.usd + m.totals.short.usd, { compact: true })}
-          sub={
-            <>
-              <span className="text-long">{fmtUsd(m.totals.long.usd, { compact: true })}</span> long ·{" "}
-              <span className="text-short">{fmtUsd(m.totals.short.usd, { compact: true })}</span> short
-            </>
-          }
-        />
-        {[0.05, 0.1].map((p) => {
-          const w = liquidatedWithin(m, mark, p);
-          return (
-            <div key={p} className="tile p-3 sm:p-4">
-              <div className="text-xs text-muted">Liquidated by a {p * 100}% move</div>
-              <div className="num mt-1.5 flex flex-col gap-0.5 text-[15px] font-semibold sm:text-lg">
-                <span className="flex items-center gap-1.5">
-                  <ArrowDown size={14} className="text-long" /> {fmtUsd(w.long.usd, { compact: true })}
-                  <span className="text-xs font-normal text-faint">{w.long.n} longs</span>
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <ArrowUp size={14} className="text-short" /> {fmtUsd(w.short.usd, { compact: true })}
-                  <span className="text-xs font-normal text-faint">{w.short.n} shorts</span>
-                </span>
-              </div>
-            </div>
-          );
-        })}
-      </section>
+      <div className="board" role="region" aria-label={`${symbol} liquidation map cards`}>
+        <Card title="Live mark" icon={<Gauge size={14} />} venue={symbol} size="s" state={liveOk ? "live" : "idle"} provenance={liveOk ? "Jupiter mark, read every 5 s while this tab is visible." : "Snapshot mark: the live price is not available right now."}>
+          <div className="num text-[26px] font-semibold leading-tight tracking-tight">{fmtPrice(mark)}</div>
+          <div className="num text-xs text-muted">{liveOk ? "updates every 5 s" : "snapshot mark"}</div>
+        </Card>
+        <Card title="Open interest" icon={<Layers size={14} />} venue="Jupiter Perps" size="s" state="idle" provenance="Sum of every open position decoded from chain at snapshot time.">
+          <div className="num text-[26px] font-semibold leading-tight tracking-tight">{fmtUsd(m.totals.long.usd + m.totals.short.usd, { compact: true })}</div>
+          <div className="num text-xs text-muted">
+            {fmtUsd(m.totals.long.usd, { compact: true })} long · {fmtUsd(m.totals.short.usd, { compact: true })} short
+          </div>
+        </Card>
+        {([5, 10] as const).map((p) => (
+          <Card key={p} title={`${p}% move`} icon={<ArrowDown size={14} />} venue={symbol} size="s" state={stale ? "stale" : "idle"} staleFor={age !== null ? fmtAge(age) : undefined} provenance="Real open interest in the map snapshot, against the live mark.">
+            <MoveBody title={`Liquidated by a ${p}% move`} w={liquidatedWithin(m, mark, p / 100)} pct={p} />
+          </Card>
+        ))}
 
-      {showLending && (
-        <LendingBoundary resetKey={lending} onError={onLendingError}>
-          <LendingTiles lending={lending} mark={mark} ageMs={lf.ageMs} />
-        </LendingBoundary>
-      )}
-
-      <section className="card p-3 sm:p-5">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold">
-            {mode === "perps" ? "Position size by liquidation price" : mode === "lending" ? "Lending debt by liquidation price" : "Perps positions and lending debt by liquidation price"}
-          </h2>
-          <div className="flex flex-wrap items-center gap-2">
-            {lending && (
-              <div className="seg" role="group" aria-label="Series">
-                {SERIES.map((x) => (
-                  <button key={x.id} onClick={() => onSeries?.(x.id)} aria-pressed={mode === x.id}>
-                    {x.label}
+        <Card
+          id="map"
+          title="Liquidation map"
+          icon={<Layers size={14} />}
+          venue={`Jupiter Perps · ${symbol}`}
+          size="l"
+          state={stale ? "stale" : "live"}
+          staleFor={age !== null ? fmtAge(age) : undefined}
+          age={age !== null ? <span className="num">{fmtAge(age)}</span> : undefined}
+          provenance="Every open position decoded from chain. Aggregates only: no wallet or position addresses."
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold">
+              {mode === "perps" ? "Position size by liquidation price" : mode === "lending" ? "Lending debt by liquidation price" : "Perps positions and lending debt by liquidation price"}
+            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              {lending && (
+                <div className="seg" role="group" aria-label="Series">
+                  {SERIES.map((x) => (
+                    <button key={x.id} onClick={() => onSeries?.(x.id)} aria-pressed={mode === x.id}>
+                      {x.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="seg" role="group" aria-label="Price window around the mark">
+                {WINDOWS.map((w) => (
+                  <button key={w} onClick={() => onWin?.(w)} aria-pressed={win === w} className="num">
+                    ±{w * 100}%
                   </button>
                 ))}
               </div>
-            )}
-            <div className="seg" role="group" aria-label="Price window around the mark">
-              {WINDOWS.map((w) => (
-                <button key={w} onClick={() => onWin?.(w)} aria-pressed={win === w} className="num">
-                  ±{w * 100}%
-                </button>
-              ))}
             </div>
           </div>
-        </div>
-        {showLending ? (
-          <LendingBoundary resetKey={lending} onError={onLendingError} fallback={perpsChart}>
-            <LiquidationHistogram map={m} mark={mark} windowPct={win} height={360} lending={lending} mode={mode} />
-          </LendingBoundary>
-        ) : (
-          perpsChart
-        )}
-      </section>
+          <div className="well">
+            {showLending ? (
+              <LendingBoundary resetKey={lending} onError={onLendingError} fallback={perpsChart}>
+                <LiquidationHistogram key={`${mode}:${win}`} map={m} mark={mark} windowPct={win} height={360} lending={lending} mode={mode} />
+              </LendingBoundary>
+            ) : (
+              perpsChart
+            )}
+          </div>
+        </Card>
 
-      <Clusters map={m} mark={mark} />
+        {showLending && (
+          <LendingBoundary resetKey={lending} onError={onLendingError}>
+            <Card title="Lending levels" icon={<Bank size={14} />} venue="SOL · Kamino · marginfi · Jupiter Lend" size="l" state={lf.level === "stale" ? "stale" : "idle"} staleFor={lf.ageMs !== null ? fmtAge(lf.ageMs) : undefined} provenance="Every borrower decoded from chain with each protocol's own liquidation rule. Buckets only.">
+              <LendingTiles lending={lending} mark={mark} ageMs={lf.ageMs} />
+            </Card>
+          </LendingBoundary>
+        )}
+
+        <Clusters map={m} mark={mark} />
+      </div>
+
 
       <p className="max-w-3xl text-xs leading-relaxed text-muted">
         Each bar sums the size of open positions whose exact liquidation price falls in that price bin (published buckets are {fmtPrice(m.step)}{" "}
@@ -261,7 +265,7 @@ export function MapBody({ symbol, map: m, mark, liveOk, liveFailed, lending: raw
 function LendingTiles({ lending, mark, ageMs }: { lending: LendingMap; mark: number; ageMs: number | null }) {
   const parts = LENDING_PROTOCOLS.filter((p) => lending.protocols[p]);
   return (
-    <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Lending liquidation levels">
+    <section className="grid grid-cols-2 gap-2 lg:grid-cols-4" aria-label="Lending liquidation levels">
       {[0.05, 0.1].map((p) => {
         const w = liquidatedWithin(lending, mark, p);
         return (
@@ -373,14 +377,11 @@ function Clusters({ map, mark }: { map: MarketMap; mark: number }) {
   const side = (title: string, cls: string, rows: { p0: number; p1: number; usd: number; n: number }[]) => {
     const max = Math.max(1, ...rows.map((r) => r.usd));
     return (
-      <div className="card p-4">
-        <h3 className="flex items-center gap-2 text-sm font-semibold">
-          <i className={`h-2.5 w-2.5 rounded-sm ${cls}`} /> {title}
-        </h3>
+      <Card title={title} icon={<i className={`h-2.5 w-2.5 rounded-sm ${cls}`} />} size="m" state="idle" provenance="The largest published price buckets on this side of the live mark.">
         {rows.length === 0 ? (
-          <p className="mt-3 text-sm text-muted">None on this side of the mark.</p>
+          <p className="text-sm text-muted">None on this side of the mark.</p>
         ) : (
-          <table className="mt-2 w-full text-sm">
+          <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs text-faint">
                 <th className="py-1 font-normal">Price bucket</th>
@@ -406,36 +407,24 @@ function Clusters({ map, mark }: { map: MarketMap; mark: number }) {
             </tbody>
           </table>
         )}
-      </div>
+      </Card>
     );
   };
   return (
-    <section aria-label="Largest liquidation clusters" className="grid gap-3 md:grid-cols-2">
+    <>
       {side("Largest long clusters below the mark", "bg-long", top.long)}
       {side("Largest short clusters above the mark", "bg-short", top.short)}
-    </section>
+    </>
   );
 }
 
 function MapSkeleton() {
   return (
-    <div className="flex flex-col gap-4" aria-busy="true" aria-label="Loading the liquidation map">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="skeleton h-[84px]" />
-        ))}
-      </div>
-      <div className="skeleton h-[420px]" />
-    </div>
-  );
-}
-
-function Stat({ label, value, sub }: { label: string; value: React.ReactNode; sub?: React.ReactNode }) {
-  return (
-    <div className="tile p-3 sm:p-4">
-      <div className="text-xs text-muted">{label}</div>
-      <div className="num mt-1.5 text-lg font-semibold tracking-tight sm:text-2xl">{value}</div>
-      {sub && <div className="num mt-0.5 text-xs text-faint">{sub}</div>}
+    <div className="board" aria-busy="true" aria-label="Loading the liquidation map">
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} data-size="s" className="skeleton h-[120px]" style={{ borderRadius: "var(--radius-card)" }} />
+      ))}
+      <div data-size="l" className="skeleton h-[460px]" style={{ borderRadius: "var(--radius-card)" }} />
     </div>
   );
 }

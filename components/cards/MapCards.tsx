@@ -7,8 +7,8 @@ import Card, { type CardState } from "@/components/card/Card";
 import { frame, type CardSlot } from "@/components/card/meta";
 import { useBoard } from "@/components/board/context";
 import LiquidationHistogram from "@/components/map/LiquidationHistogram";
-import Odometer from "@/components/ui/Odometer";
-import { ArrowDown, ArrowUp, Expand } from "@/components/ui/icons";
+import { Expand } from "@/components/ui/icons";
+import { MoveBody } from "./bodies";
 import { usePolling } from "@/lib/hooks/usePolling";
 import { fetchMarketMap } from "@/lib/data/fetchMap";
 import { mapFreshness } from "@/lib/data/freshness";
@@ -78,28 +78,7 @@ function MoveCard({ pct, slot }: { pct: 5 | 10; slot: CardSlot }) {
       message={{ title: "Map snapshot unavailable", text: "It retries on its own." }}
       onRetry={m.refresh}
     >
-      {w && (
-        <div className="movelist" data-testid={`move-${pct}`}>
-          <div className="flex items-center gap-1.5">
-            <ArrowDown size={15} className="shrink-0 text-long" />
-            <span className="v num">
-              <Odometer text={fmtUsd(w.long.usd, { compact: true })} />
-            </span>
-          </div>
-          <span className="s num">
-            {w.long.n.toLocaleString("en-US")} longs liquidated by −{pct}%
-          </span>
-          <div className="mt-1 flex items-center gap-1.5">
-            <ArrowUp size={15} className="shrink-0 text-short" />
-            <span className="v num">
-              <Odometer text={fmtUsd(w.short.usd, { compact: true })} />
-            </span>
-          </div>
-          <span className="s num">
-            {w.short.n.toLocaleString("en-US")} shorts liquidated by +{pct}%
-          </span>
-        </div>
-      )}
+      {w && <MoveBody w={w} pct={pct} />}
     </Card>
   );
 }

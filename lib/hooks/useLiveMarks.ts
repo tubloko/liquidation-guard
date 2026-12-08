@@ -38,26 +38,15 @@ const subs = new Set<MarkSub<MarketSymbol>>();
 const lastTry = new Map<MarketSymbol, number>();
 let timer: ReturnType<typeof setTimeout> | undefined;
 let ctrl: AbortController | null = null;
-let gen = 0;
 let bound = false;
 
-/** One cycle: read the markets that are due; a newer call (new subscriber, tab visible again) supersedes a running one. */
-async function cycle() {
-  clearTimeout(timer);
-  ctrl?.abort();
-  const g = ++gen;
-  const wanted = wantedIntervals(subs);
-  if (!wanted.size) return;
-  if (document.visibilityState === "hidden") return; // resumed by visibilitychange
-  const now = Date.now();
-  const list = dueMarkets(wanted, lastTry, now);
-  if (list.length) {
-    for (const m of list) lastTry.set(m, now);
-    ctrl = new AbortController();
-    const res = await Promise.allSettled(list.map((m) => fetchMark(m, ctrl!.signal)));
-    if (g !== gen) return;
-    const at = Date.now();
-    // Markets not read in this cycle keep their latest read; a market that was read and failed is dropped.
+/** Read `list` and merge the result into the shared state (a market that was read and failed is dropped from `data`). */
+async function read(list: MarketSymbol[], signal: AbortSignal) {
+  const res = await Promise.allSettled(list.map((m) => fetchMark(m, signal)));
+  if (signal.aborted) return;
+  const at = Date.now();
+  tickGate.run(() => {
+    const wanted = wantedIntervals(subs);
     const data: Marks = {};
     for (const m of wanted.keys()) if (!list.includes(m) && state.data[m] !== undefined) data[m] = state.data[m];
     const readAt = { ...state.readAt }, triedAt = { ...state.triedAt };
@@ -69,17 +58,30 @@ async function cycle() {
       }
     });
     const error = Object.keys(data).length ? undefined : "Jupiter mark prices unavailable";
-    tickGate.run(() => {
-      state = { data, updatedAt: at, error, lastGood: { ...state.lastGood, ...data }, readAt, triedAt };
-      listeners.forEach((l) => l());
-    });
+    state = { data, updatedAt: at, error, lastGood: { ...state.lastGood, ...data }, readAt, triedAt };
+    listeners.forEach((l) => l());
+  });
+}
+
+/** One cycle: start a read of the markets that are due and sleep until the next one is. Safe to call at any time. */
+function cycle() {
+  clearTimeout(timer);
+  const wanted = wantedIntervals(subs);
+  if (!wanted.size) return;
+  if (document.visibilityState === "hidden") return; // resumed by visibilitychange
+  const now = Date.now();
+  const list = dueMarkets(wanted, lastTry, now);
+  if (list.length) {
+    for (const m of list) lastTry.set(m, now);
+    ctrl ??= new AbortController();
+    void read(list, ctrl.signal);
   }
-  const d = nextDelay(wantedIntervals(subs), lastTry, Date.now());
+  const d = nextDelay(wanted, lastTry, Date.now());
   if (d !== null) timer = setTimeout(cycle, Math.max(250, d));
 }
 
 const onVisibility = () => {
-  if (document.visibilityState === "visible") void cycle();
+  if (document.visibilityState === "visible") cycle();
 };
 
 function subscribeMarkets(sub: MarkSub<MarketSymbol>) {
@@ -93,13 +95,13 @@ function subscribeMarkets(sub: MarkSub<MarketSymbol>) {
     document.addEventListener("visibilitychange", onVisibility);
   }
   // A market nobody read yet is read right away; otherwise the running schedule simply picks the new cadence up.
-  void cycle();
+  cycle();
   return () => {
     subs.delete(sub);
     if (!subs.size) {
       clearTimeout(timer);
       ctrl?.abort();
-      gen++;
+      ctrl = null;
       document.removeEventListener("visibilitychange", onVisibility);
       bound = false;
     }

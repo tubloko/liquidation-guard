@@ -9,6 +9,7 @@ import { THEME_SCRIPT } from "@/lib/ui/theme";
 import WalletsLink from "@/components/watchlist/WalletsLink";
 import { RpcSettingsButton } from "@/components/settings/RpcSettings";
 import MotionToggle from "@/components/ui/MotionToggle";
+import RouteTransition from "@/components/ui/RouteTransition";
 import MarkTicker from "@/components/ui/MarkTicker";
 import { MOTION_SCRIPT } from "@/lib/ui/motion";
 import { Github, Layers, Logo } from "@/components/ui/icons";
@@ -76,7 +77,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </nav>
           </header>
           <main id="main" className="mx-auto max-w-6xl px-4 py-6 sm:py-8">
-            {children}
+            <RouteTransition>{children}</RouteTransition>
           </main>
           <footer className="mx-auto mt-8 max-w-6xl border-t border-line px-4 py-6 text-xs text-muted">
             <div className="flex flex-wrap items-center gap-x-5 gap-y-3">

@@ -22,7 +22,7 @@ const mark = (name: string) => {
   } catch {}
 };
 
-type VTDocument = Document & { startViewTransition?: (cb: () => void) => { finished: Promise<void>; ready: Promise<void> } };
+type VTDocument = Document & { startViewTransition?: (cb: () => void) => { finished: Promise<void>; ready: Promise<void>; skipTransition?: () => void }; activeViewTransition?: unknown };
 
 /**
  * Run `update` (which must change the DOM synchronously, e.g. flushSync(setState)) as a re-deal of the cards
@@ -48,6 +48,23 @@ function viewTransition(update: () => void): Promise<void> {
   const t = doc.startViewTransition(update);
   t.ready.then(() => mark("redeal:ready"), () => {});
   return t.finished.catch(() => {});
+}
+
+/**
+ * Warm-up: the first view transition of a page pays for the browser's snapshot path once (measured: the only
+ * re-deal that dropped frames was the first after load). Run one empty transition while the page is idle and skip it
+ * as soon as the snapshot is taken: nothing moves on screen. No-op under reduced motion, in "flip" mode, without the
+ * API, or while another transition runs.
+ */
+export function prewarmRedeal(technique: RedealTechnique = REDEAL_TECHNIQUE): void {
+  if (typeof document === "undefined" || technique !== "vt" || isReducedMotion()) return;
+  const doc = document as VTDocument;
+  if (!doc.startViewTransition || doc.activeViewTransition || tickGate.busy()) return;
+  try {
+    const t = doc.startViewTransition(() => {});
+    t.ready.then(() => t.skipTransition?.(), () => {});
+    tickGate.hold(t.finished.catch(() => {}));
+  } catch {}
 }
 
 const cards = (board: HTMLElement) => [...board.querySelectorAll<HTMLElement>(":scope > [data-card]")];

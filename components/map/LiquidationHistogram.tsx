@@ -12,7 +12,7 @@ import { useMemo, useState } from "react";
 import type { BucketMap, MarketMap } from "@/lib/data/mapSchema";
 import { fmtPrice, fmtUsd } from "@/lib/format";
 import { binWidth, niceMax, rebin, rebinAbs, type Bin } from "@/components/ui/bins";
-import { useWidth } from "@/components/ui/hooks";
+import { useSeen, useWidth } from "@/components/ui/hooks";
 
 interface Props {
   map: MarketMap;
@@ -30,6 +30,7 @@ interface Props {
 }
 
 export type SeriesMode = "perps" | "lending" | "both";
+const WAVE = [0, 1, 2, 3, 4, 5, 6, 7];
 /** A display bin: perps sides (long / short) and lending sides (down = SOL falls, up = SOL rises). */
 interface Row extends Bin { down: number; downN: number; up: number; upN: number }
 const withLending = (b: Bin): Row => ({ ...b, down: 0, downN: 0, up: 0, upN: 0 });
@@ -107,9 +108,12 @@ export default function LiquidationHistogram({ map, mark, windowPct = 0.25, heig
   const ax = active ? (x(Math.max(active.p0, lo)) + x(Math.min(active.p1, hi))) / 2 : 0;
   const tipLeft = Math.max(4, Math.min(W - 196, ax - 96));
   const gid = `g-${map.market}`;
+  // Band of a bin for the grow wave: 0 at the mark, WAVE.length - 1 at the edge of the window.
+  const bandOf = (b: { p0: number; p1: number }) => Math.min(WAVE.length - 1, Math.floor((Math.abs((b.p0 + b.p1) / 2 / mark - 1) / windowPct) * WAVE.length));
+  const [figRef, seen] = useSeen<HTMLElement>();
 
   return (
-    <figure className="w-full">
+    <figure ref={figRef} className={`w-full ${seen ? "chart-in" : ""}`}>
       <div
         ref={ref}
         className="relative w-full select-none rounded-lg"
@@ -207,8 +211,13 @@ export default function LiquidationHistogram({ map, mark, windowPct = 0.25, heig
           )}
 
           {/* bars */}
-          <g className="bars-grow">
-            {bins.map((b, i) => {
+          {/* M14 map grow: bars rise in a wave outward from the mark. One transform per band of bars (not per bar);
+              the wave starts when the chart is first on screen and again when market / series / window change. */}
+          <g>
+            {WAVE.map((k) => (
+              <g key={k} className="bars-wave" style={{ animationDelay: `${k * 70}ms` }}>
+                {bins.map((b, i) => {
+                  if (bandOf(b) !== k) return null;
               const bx = x(Math.max(b.p0, lo));
               const bw = Math.max(1, x(Math.min(b.p1, hi)) - bx - (plotW / bins.length > 5 ? 1.5 : 0.75));
               const dim = active && hover !== i ? 0.45 : 1;
@@ -223,6 +232,8 @@ export default function LiquidationHistogram({ map, mark, windowPct = 0.25, heig
                 </g>
               );
             })}
+              </g>
+            ))}
           </g>
 
           {/* baseline + price axis */}

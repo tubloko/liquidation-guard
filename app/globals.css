@@ -490,6 +490,12 @@ body {
 .fade-in { animation: fade 180ms ease-out both; }
 .spin { animation: spin 0.8s linear infinite; }
 .bars-grow { transform-origin: bottom; transform-box: fill-box; animation: grow 620ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+/* M14 map grow: bands of bars rise outward from the mark (delay per band set inline; 7 x 70 + 620 ms = 1.1 s).
+   Held at zero height until the chart is on screen (.chart-in). Only when motion is on AND the head script ran
+   (data-motion="full"): without JavaScript, or with reduced motion, the bars are simply drawn complete. */
+.bars-wave { transform-origin: bottom; transform-box: fill-box; }
+[data-motion="full"] .bars-wave { animation: grow 620ms cubic-bezier(0.2, 0.8, 0.2, 1) both paused; }
+[data-motion="full"] .chart-in .bars-wave { animation-play-state: running; }
 
 .live-dot {
   position: relative;
@@ -1045,6 +1051,14 @@ table.pos {
 }
 ::view-transition-old(root),
 ::view-transition-new(root) { animation: none; }
+/* M7 route morph. React starts the transition for a navigation (components/ui/RouteTransition.tsx gives the page
+   the class below); the map card is ONE shared element across home, cockpit and the map page (c-map), so it
+   glides and resizes between them; everything else cross-fades with a 14 px rise; the top bar stays put. */
+.vt-map { view-transition-name: c-map; }
+::view-transition-old(.route) { animation: vt-out 220ms ease-in both; }
+::view-transition-new(.route) { animation: vt-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes vt-out { to { opacity: 0; transform: scale(0.985); } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(14px); } }
 .topbar { view-transition-name: topbar; }
 ::view-transition-group(topbar) { z-index: 10; }
 ::view-transition-old(topbar),
@@ -1064,6 +1078,10 @@ table.pos {
   transition-delay: 0ms !important;
   scroll-behavior: auto !important;
 }
+/* view transitions (route morph, re-deal): instant swap */
+[data-motion="reduce"]::view-transition-group(*),
+[data-motion="reduce"]::view-transition-old(*),
+[data-motion="reduce"]::view-transition-new(*) { animation: none !important; }
 [data-motion="reduce"] .live-dot::after { display: none; }
 [data-motion="reduce"] .tick-ring .fg { animation: none; stroke-dashoffset: 0; }
 [data-motion="reduce"] .wcard[data-level]::after { animation: none; opacity: 1; }

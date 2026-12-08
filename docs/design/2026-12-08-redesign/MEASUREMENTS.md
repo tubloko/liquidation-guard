@@ -56,6 +56,24 @@ that leave fade out, size changes morph instead of stretching), while FLIP's adv
 (about 35 ms against about 160 ms at 4× CPU). If that delay matters more on real phones, set `REDEAL_TECHNIQUE` to
 `"flip"` in `lib/ui/redeal.ts` (or try `?technique=flip` on the story); nothing else changes.
 
+### Warm-up (step 3)
+
+The board now runs one empty view transition while the page is idle after the deal-in and skips it as soon as the
+snapshot is taken (`prewarmRedeal` in `lib/ui/redeal.ts`). Two more runs of the same script (3 rounds = 9 switches
+each): 0 dropped compositor frames in 18 switches, longest gap 17.7 ms; the first switch after load took 175 ms and
+222 ms from click to motion and dropped nothing. Too few runs to call the first-switch stall gone, but it did not recur.
+
+### Route transitions (step 3), checked in Chrome 158
+
+Scripted navigation home → /wallets → /map/SOL, then back, back, forward:
+
+- Link navigations run as view transitions; the map card is a shared element (`c-map` group present) on
+  home → cockpit and cockpit → map.
+- **Back / forward navigate correctly but are mostly not animated**: of three history navigations one started a view
+  transition. React animates navigations that run as transitions; Next restores history entries synchronously.
+- With reduced motion the transitions start but no group animates (instant swap), and there is no page error.
+- Not checked: Safari, Firefox (no API: plain navigation by construction), real devices.
+
 Limits of this measurement: headless Chrome on one machine; no real display, no Safari or Firefox, no phone; frame
 timing comes from trace events, not from a screen recording. Firefox and older browsers without the API get the
 instant swap.

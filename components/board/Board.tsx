@@ -7,6 +7,7 @@
 import { forwardRef, useEffect, useState, type ReactNode } from "react";
 import { sizeOf, type BoardLayout, type CardId } from "@/lib/layout/presets";
 import { REGISTRY } from "@/components/card/registry";
+import { prewarmRedeal } from "@/lib/ui/redeal";
 
 interface Props {
   layout: BoardLayout;
@@ -24,7 +25,13 @@ const Board = forwardRef<HTMLDivElement, Props>(function Board({ layout, tools, 
   useEffect(() => {
     if (!hydrated) return;
     const id = setTimeout(() => setEnter(false), 700 + layout.order.length * 45 + 50);
-    return () => clearTimeout(id);
+    // Once the deal-in is over and the page is idle: warm the view-transition path so the first re-deal is smooth.
+    const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    const warm = setTimeout(() => (idle ? idle(() => prewarmRedeal(), { timeout: 3000 }) : prewarmRedeal()), 700 + layout.order.length * 45 + 600);
+    return () => {
+      clearTimeout(id);
+      clearTimeout(warm);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hydrated]);
   if (!hydrated)

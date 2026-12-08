@@ -26,6 +26,25 @@ export function useWidth<T extends HTMLElement>(fallback = 800): [React.RefObjec
   return [ref, w];
 }
 
+/** True once the element has been on screen (stays true). Without IntersectionObserver: true at once. */
+export function useSeen<T extends Element>(): [React.RefObject<T | null>, boolean] {
+  const ref = useRef<T | null>(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") return setSeen(true);
+    const io = new IntersectionObserver((es) => {
+      if (es.some((e) => e.isIntersecting)) {
+        setSeen(true);
+        io.disconnect();
+      }
+    }, { rootMargin: "80px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return [ref, seen];
+}
+
 /**
  * Animate a numeric state to a target (ease-out). Used for the slider "jump": the value itself travels, so every
  * derived number is exact at each frame and exact at the end. Instant under prefers-reduced-motion; a timer
