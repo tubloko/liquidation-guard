@@ -50,6 +50,12 @@ export const JLEND_POSITION_MINT_AT = 14;
 export const MAX_NFT_CANDIDATES = 12;
 /** A protocol price older than this makes the position unknown (the program refreshes prices before liquidating). */
 export const MAX_PRICE_AGE_S = 30 * 60;
+/** Above this the row shows its price age ("price 4 min old"). Pyth push feeds of marginfi banks were measured at up
+ *  to ~5 min between updates on 2026-12-08 (p90 ~4 min), so a shorter bound would flag normal rows. */
+export const SHOW_PRICE_AGE_S = 120;
+/** Above this a position is never shown as Safe (Unknown instead; Watch / Danger / Liquidated stay): in a fast move,
+ *  numbers from minutes-old prices must not look safe. */
+export const NO_SAFE_PRICE_AGE_S = 5 * 60;
 export const MIN_DEBT_USD = 1;
 
 export type Filter = { dataSize: number } | { memcmp: { offset: number; bytes: string } };
@@ -117,6 +123,8 @@ export interface LendingPosition {
   state: RiskState;
   /** Age of the oldest price used (s), when the protocol stores one. */
   priceAgeS: number | null;
+  /** priceAgeS > SHOW_PRICE_AGE_S: the row shows the age. */
+  stalePrice?: boolean;
   /** The four weighted sums of the protocol's rule at its current prices (./exposure.ts); null when unpriced. */
   exposure: Exposure | null;
   notes: string[];
@@ -485,14 +493,19 @@ function finish(
   }
   let state: RiskState =
     trigger === "past" ? "liquidated" : trigger === "unpriced" ? "unknown" : distance !== null ? riskState(distance) : riskState(buffer);
+  const age = base.priceAgeS;
   if (stale && state !== "liquidated") {
     state = "unknown";
     notes.push(stale);
+  } else if (age !== null && age > NO_SAFE_PRICE_AGE_S && state === "safe") {
+    state = "unknown";
+    notes.push(`The oldest price used is ${Math.round(age / 60)} min old: not shown as Safe until it is refreshed.`);
   }
+  const stalePrice = age !== null && age > SHOW_PRICE_AGE_S;
   if (trigger === "jlp") notes.push("A JLP leg: JLP holds SOL next to BTC, ETH and stables, so its SOL share is not modelled; the risk shown is the health buffer.");
   if (trigger === "hedged") notes.push("SOL (or LST) legs on both sides, or debt covered by non-SOL collateral: no SOL price alone liquidates it; the risk shown is the health buffer (e.g. an LST depeg or interest).");
   if (trigger === "no-sol-leg") notes.push("No SOL leg: SOL does not move this position; the risk shown is the health buffer.");
-  return { ...base, health, buffer, trigger, solPrice, liqPrice, distance, state, exposure: e, notes };
+  return { ...base, health, buffer, trigger, solPrice, liqPrice, distance, state, exposure: e, notes, ...(stalePrice ? { stalePrice } : null) };
 }
 
 const unpricedPosition = (
@@ -575,8 +588,20 @@ function marginfiPosition(addr: string, owner: string, f: Fetcher, ctx: Ctx): Le
     const setup = r.bank ? ctx.banks.get(r.bank)?.setup : undefined;
     return unpricedPosition(base, r.reason === "no-price" ? `A bank's oracle (${setup ?? "unknown setup"}) has no price here: nothing is guessed.` : `marginfi: ${r.reason}`);
   }
-  const ageS = ctx.marginfiSol ? ctx.nowSec - ctx.marginfiSol.publishTime : null;
-  return finish({ ...base, collateralUsd: r.exposure.collateralUsd, debtUsd: r.exposure.debtUsd, ltv: null, liqLtv: null, priceAgeS: ageS }, r.exposure, ctx.marginfiSol?.price ?? null, tooOld(ageS, "The SOL oracle price"));
+  // Oldest oracle update among the account's banks (and the SOL reference when a SOL leg is priced against it).
+  const ts = acct.balances.map((b) => bankPriceTs(ctx.banks.get(b.bank)!, f)).filter((x): x is number => x !== null);
+  if (ctx.marginfiSol && (r.exposure.collSol > 0 || r.exposure.debtSol > 0)) ts.push(ctx.marginfiSol.publishTime);
+  const ageS = ts.length ? ctx.nowSec - Math.min(...ts) : null;
+  return finish({ ...base, collateralUsd: r.exposure.collateralUsd, debtUsd: r.exposure.debtUsd, ltv: null, liqLtv: null, priceAgeS: ageS }, r.exposure, ctx.marginfiSol?.price ?? null, tooOld(ageS, "An oracle price"));
+}
+
+/** Time of a bank's oracle price: Pyth publish time or Scope entry time; null for setups without one (Fixed). */
+function bankPriceTs(B: M.MBank, f: Fetcher): number | null {
+  const raw = B.oracleKeys[0] ? f.get(B.oracleKeys[0]) : null;
+  if (!raw) return null;
+  if (B.setup === "Scope" || B.setup === "ScopeJuplend") return M.parseScopeEntry(raw, B.scopeIndex)?.ts ?? null;
+  if (/Pyth/.test(B.setup)) return M.parsePythPush(raw)?.publishTime ?? null;
+  return null;
 }
 
 // ---- Jupiter Lend ---------------------------------------------------------------------------------------------------

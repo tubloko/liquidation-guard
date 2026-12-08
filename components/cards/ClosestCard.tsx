@@ -12,7 +12,7 @@ import Odometer from "@/components/ui/Odometer";
 import { Eye, Plus, Sliders } from "@/components/ui/icons";
 import { walletName } from "@/components/watchlist/WalletChip";
 import { fmtPct, fmtPrice } from "@/lib/format";
-import { lendingLabel } from "@/lib/lending/rows";
+import { lendingLabel, lendingRisk } from "@/lib/lending/rows";
 
 const VENUE = { jupiter: "Jupiter", phoenix: "Phoenix" } as const;
 const MAX_DOTS = 60;
@@ -31,7 +31,10 @@ export default function ClosestCard(slot: CardSlot) {
   const level = b.closestLevel;
   const dots = [
     ...b.rows.filter((r) => r.distance !== null && r.state !== "unknown").map((r) => ({ id: r.id, distance: r.distance!, level: riskLevel(r.state, r.distance), title: `${r.market} ${r.side} ${fmtPct(r.distance)}` })),
-    ...b.lending.rows.filter((r) => r.distance !== null && r.state !== "unknown").map((r) => ({ id: r.rowId, distance: r.distance!, level: riskLevel(r.state, r.distance), title: `${lendingLabel(r)} ${fmtPct(r.distance)} (SOL move)` })),
+    ...b.lending.rows.flatMap((r) => {
+      const k = lendingRisk(r);
+      return k ? [{ id: r.rowId, distance: k.value, level: riskLevel(r.state, k.value), title: `${lendingLabel(r)} ${fmtPct(k.value)} (${k.kind === "sol" ? "SOL move" : "health buffer"})` }] : [];
+    }),
   ]
     .sort((x, y) => x.distance - y.distance)
     .slice(0, MAX_DOTS);
@@ -39,7 +42,8 @@ export default function ClosestCard(slot: CardSlot) {
   const onBoard = b.whatIf.length > 0;
   const any = b.rows.length + b.lending.rows.length;
   const unknown = b.totals.unknown + b.lending.rows.filter((r) => r.state === "unknown").length;
-  const distance = lend ? lend.distance : c?.distance ?? null;
+  const lendK = lend ? lendingRisk(lend) : null;
+  const distance = lendK ? lendK.value : c?.distance ?? null;
   return (
     <Card
       {...frame("closest", slot)}
@@ -53,7 +57,7 @@ export default function ClosestCard(slot: CardSlot) {
       onRetry={b.retryAll}
       notice={b.incomplete ? <span><b className="font-semibold">The closest position may not be the one shown.</b> {b.incomplete}</span> : undefined}
     >
-      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2" data-level={level} data-state={lend ? lend.state : c?.state} data-kind={lend ? "lending" : c ? "perps" : undefined}>
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2" data-level={level} data-state={lend ? lend.state : c?.state} data-kind={lend ? (lendK?.kind === "buffer" ? "lending-buffer" : "lending") : c ? "perps" : undefined}>
         <div className="flex min-w-0 flex-col gap-0.5">
           <div className="big num lvl-text" data-testid="closest-distance">
             {distance !== null ? <Odometer text={fmtPct(distance)} value={distance} /> : "—"}
@@ -62,8 +66,16 @@ export default function ClosestCard(slot: CardSlot) {
             {lend ? (
               <>
                 {lendingLabel(lend)} · {lend.market}
-                {!b.only && lend.wallet ? ` · ${walletName(lend.wallet)}` : ""} · liquidated if SOL {lend.trigger === "sol-up" ? "rises" : "falls"} to{" "}
-                <b className="num font-semibold text-ink">{fmtPrice(lend.liqPrice)}</b>
+                {!b.only && lend.wallet ? ` · ${walletName(lend.wallet)}` : ""} ·{" "}
+                {lend.trigger === "past" ? (
+                  <b className="font-semibold text-ink">past the liquidation threshold now</b>
+                ) : lendK?.kind === "buffer" ? (
+                  <>health buffer (SOL does not trigger it: {lend.trigger === "jlp" ? "JLP leg" : lend.trigger === "no-sol-leg" ? "no SOL leg" : "SOL on both sides"})</>
+                ) : (
+                  <>
+                    liquidated if SOL {lend.trigger === "sol-up" ? "rises" : "falls"} to <b className="num font-semibold text-ink">{fmtPrice(lend.liqPrice)}</b>
+                  </>
+                )}
               </>
             ) : c ? (
               <>

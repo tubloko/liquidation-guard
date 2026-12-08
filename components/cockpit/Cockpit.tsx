@@ -15,7 +15,7 @@ import { createPortal } from "react-dom";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useMultiWallet, POSITIONS_MS } from "@/lib/hooks/useMultiWallet";
 import { useLending } from "@/lib/hooks/useLending";
-import { byLendingRisk, closestLending, lendingCardState, lendingRows, lendingWatched, type LendingRow } from "@/lib/lending/rows";
+import { byLendingRisk, closestLending, lendingCardState, lendingRisk, lendingRows, lendingWatched, type LendingRow } from "@/lib/lending/rows";
 import { PROTOCOL_NAME, positionPair } from "@/lib/lending/wallet";
 import type { LendingProtocol } from "@/lib/data/lendingSchema";
 import { usePolling } from "@/lib/hooks/usePolling";
@@ -185,7 +185,7 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
       out[a] = {
         ...s,
         positions: s.positions === undefined ? (lr.length ? lr.length : undefined) : s.positions + lr.length,
-        closest: lc && (s.closest === null || s.closest === undefined || lc.distance! < s.closest) ? lc.distance : s.closest,
+        closest: lc && (s.closest === null || s.closest === undefined || lendingRisk(lc)!.value < s.closest) ? lendingRisk(lc)!.value : s.closest,
         unknown: (s.unknown ?? 0) + lr.filter((r) => r.state === "unknown").length,
       };
     }
@@ -203,8 +203,10 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
   // Fail closed: unknown rows are never "safe"; with any unknown row a Safe headline becomes Unknown.
   // The headline is the closest of perps (mark distance) and lending (SOL distance); unknown rows of either count.
   const lc = closestLending(lendRows);
-  const lendingFirst = lc && (!t.closest || lc.distance! < (t.closest.distance ?? Infinity)) ? lc : null;
-  const knownLevel = lendingFirst ? riskLevel(lendingFirst.state, lendingFirst.distance) : t.closest ? riskLevel(t.closest.state, t.closest.distance) : undefined;
+  // A borrow position binds by its SOL move, or by its health buffer when SOL does not trigger it (a hedged loop in
+  // Danger must not sit under a Safe headline).
+  const lendingFirst = lc && (!t.closest || lendingRisk(lc)!.value < (t.closest.distance ?? Infinity)) ? lc : null;
+  const knownLevel = lendingFirst ? riskLevel(lendingFirst.state, lendingRisk(lendingFirst)!.value) : t.closest ? riskLevel(t.closest.state, t.closest.distance) : undefined;
   const unknownAll = t.unknown + lendRows.filter((r) => r.state === "unknown").length;
   const closestLevel = unknownAll > 0 && (!knownLevel || knownLevel === "safe") ? "unknown" : knownLevel;
 

@@ -3,7 +3,7 @@
 // kept (and turned Unknown once stale), per-protocol failures visible.
 import { describe, expect, it } from "vitest";
 import { LendingLoader, DISCOVERY_MS } from "../lib/lending/loader";
-import { closestLending, lendingCardState, lendingRows, lendingTotals, lendingWatched, STALE_LENDING_NOTE } from "../lib/lending/rows";
+import { closestLending, lendingCardState, lendingRisk, lendingRows, lendingTotals, lendingWatched, STALE_LENDING_NOTE } from "../lib/lending/rows";
 import type { Filter, LendingIo } from "../lib/lending/wallet";
 import * as K from "../lib/lending/kamino";
 import { syntheticKey } from "./synthetic";
@@ -113,6 +113,12 @@ describe("lending rows", () => {
     expect(rows.every((r) => r.rowId.startsWith(`${A}|kamino:`))).toBe(true);
     const t = lendingTotals([...rows, { ...rows[0], debtUsd: NaN, rowId: "u" }]);
     expect(t).toMatchObject({ debtUsd: 150, collateralUsd: 300, positions: 4, unpriced: 1, wallets: 1 });
+  });
+  it("the closest borrow position binds by SOL move or, without a SOL trigger, by its health buffer", () => {
+    const rows = lendingRows(A, { data: { positions: [pos(0.12), { ...pos(null), buffer: 0.04, state: "risk" as const }], depositOnly: 0, failed: {} }, at: 1 }, 2);
+    expect(closestLending(rows)?.trigger).toBe("hedged");
+    expect(lendingRisk(closestLending(rows)!)).toEqual({ value: 0.04, kind: "buffer" });
+    expect(lendingRisk({ state: "unknown", distance: 0.1, buffer: 0.2 })).toBeNull();
   });
   it("alerts watch the SOL distance; hedged and unknown carry none; past the threshold is liquidated", () => {
     const [sol, hedged] = lendingRows(A, { data: { positions: [pos(0.04), pos(null)], depositOnly: 0, failed: {} }, at: 1 }, 2);

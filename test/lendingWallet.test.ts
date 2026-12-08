@@ -146,6 +146,25 @@ describe("per-wallet Kamino (recorded main-market reserves, obligations rebuilt 
     }
   });
 
+  it("price age: shown past 2 min; past 5 min a position is never Safe (Watch / Danger stay); past 30 min Unknown", async () => {
+    const at = async (age: number) => {
+      const c = new FakeChain(0);
+      for (const [k, v] of chain.accounts) c.add(k, chain.programOf.get(k)!, v);
+      const fresh = await read(c, owner); // nowSec 0: each position's oldest price time is -priceAgeS
+      const ts = fresh.positions.map((p) => -p.priceAgeS!);
+      c.now = (age > 100 ? Math.max(...ts) : Math.min(...ts)) + age; // every position at least / at most `age` old
+      return (await read(c, owner)).positions;
+    };
+    const young = await at(60);
+    expect(young.every((p) => !p.stalePrice)).toBe(true);
+    const shown = await at(200);
+    expect(shown.some((p) => p.stalePrice)).toBe(true);
+    const old5 = await at(400);
+    expect(old5.some((p) => p.state === "safe")).toBe(false);
+    expect(old5.filter((p) => p.state === "unknown").every((p) => p.notes.join(" ").includes("not shown as Safe") || p.notes.join(" ").includes("min old"))).toBe(true);
+    expect(young.some((p) => p.state === "safe")).toBe(true); // the same positions are Safe on fresh prices
+  });
+
   it("Kamino discovery failing is reported for that protocol, not as no positions", async () => {
     const bad = new FakeChain(chain.now);
     for (const [k, v] of chain.accounts) bad.add(k, chain.programOf.get(k)!, v);

@@ -75,9 +75,24 @@ export function lendingCardState(states: VenueState<LendingWallet>[], now: numbe
   };
 }
 
-/** The lending row closest to liquidation by SOL distance (known risk only), or null. */
+/**
+ * How close a borrow position is to liquidation, in the metric that binds it: the SOL move when a SOL price triggers
+ * it (0 when already past), else its health buffer (how much its weighted collateral can lose). null when unknown.
+ */
+export function lendingRisk(r: Pick<LendingPosition, "state" | "distance" | "buffer">): { value: number; kind: "sol" | "buffer" } | null {
+  if (r.state === "unknown") return null;
+  if (r.distance !== null) return { value: r.distance, kind: "sol" };
+  return r.buffer !== null ? { value: r.buffer, kind: "buffer" } : null;
+}
+
+/** The lending row closest to liquidation (known risk only) by its binding metric, SOL move or health buffer, or null. */
 export function closestLending(rows: LendingRow[]): LendingRow | null {
-  return rows.filter((r) => r.distance !== null && r.state !== "unknown").sort((a, b) => a.distance! - b.distance!)[0] ?? null;
+  return (
+    rows
+      .map((r) => ({ r, k: lendingRisk(r) }))
+      .filter((x) => x.k !== null)
+      .sort((a, b) => a.k!.value - b.k!.value)[0]?.r ?? null
+  );
 }
 
 /** Alert label: "Kamino JitoSOL / USDC". */

@@ -23,15 +23,22 @@ The liquidation rules and decoders are the ones the market-wide lending levels u
   covered by non-SOL collateral), *SOL does not move it* (no SOL leg), *JLP leg* (JLP's SOL share is not modelled),
   *unpriced* (a leg without an on-chain price here), *in liquidation* (Jupiter Lend tick already liquidated). Rows
   without a SOL distance show their **health buffer** (1 − 1/health), labelled as such, never as a SOL move.
-- **Unknown, never Safe**: a price older than 30 min (the program refreshes before liquidating), an unpriced leg, or
-  lending reads failing for more than 60 s (old numbers kept, risk Unknown).
+- **Price age**: the oldest price a row uses (Kamino Scope / cached reserve price, each marginfi bank's Pyth or Scope
+  oracle, the Kamino prices of a Jupiter Lend vault) is shown on the row as "stale price · 4 min old" past 2 min.
+  Past **5 min** a row is never Safe (Unknown; Watch / Danger / Liquidated stay); past 30 min it is Unknown. (marginfi's
+  Pyth push feeds were measured up to ~5 min between updates, p90 ~4 min, so a tighter bound would flag normal rows.)
+- **Unknown, never Safe**: an unpriced leg, or lending reads failing for more than 60 s (old numbers kept, risk Unknown).
+- Jupiter Lend rows say on the row (visible on phones) that they are priced with Kamino oracle prices, not Jupiter
+  Lend's own (±0.3 %).
 - A protocol that cannot be read for a wallet is named in the card ("marginfi could not be read for 1 of 2
   wallets"), in Closest and Summary; with nothing to show the card is an error, never "No borrow positions".
 - A list that could not be re-read keeps the previous one and says so ("Kamino position list may be out of date …
   listed 12 min ago"). A rate-limited scan is not a failure: the wallet is "still listing" (the card notice; the
   headline never reads Safe meanwhile) and is listed at the next refreshes, oldest list first.
 
-Closest to liquidation takes a borrow position when its SOL distance is smaller than every perps distance. Alerts
+Closest to liquidation (and each wallet's "closest" in Wallet groups) takes a borrow position when its binding
+metric is smaller than every perps distance: its SOL move, or, when SOL does not trigger it, its health buffer
+(shown as such), so a hedged loop in Danger never sits under a Safe headline. Alerts
 (in-tab and Telegram) watch the SOL distance and fire "at or past its liquidation price" for positions past the
 threshold; positions without a SOL distance (no SOL trigger, no SOL leg, JLP) do not alert on their health buffer
 (see "Open decisions"). A Telegram alert links to `/w/<wallet>?pos=kamino:<obligation>` (or `marginfi:` /

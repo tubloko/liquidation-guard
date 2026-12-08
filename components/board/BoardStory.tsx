@@ -22,7 +22,7 @@ import type { WalletSummary, WalletTag } from "@/lib/watchlist/types";
 import type { RedealTechnique } from "@/lib/ui/redeal";
 import { riskLevel } from "@/components/ui/risk";
 import AlertRunner, { type AlertRow } from "@/components/alerts/AlertRunner";
-import { closestLending, lendingWatched, type LendingRow } from "@/lib/lending/rows";
+import { closestLending, lendingRisk, lendingWatched, type LendingRow } from "@/lib/lending/rows";
 import type { LendingLeg, LendingPosition } from "@/lib/lending/wallet";
 
 const ALPHA = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
@@ -130,7 +130,7 @@ export default function BoardStory({ rows: n, technique }: { rows: number; techn
     [data.all, lendAll],
   );
   const lc = closestLending(lendRows);
-  const lendingFirst = lc && (!t.closest || lc.distance! < (t.closest.distance ?? Infinity)) ? lc : null;
+  const lendingFirst = lc && (!t.closest || lendingRisk(lc)!.value < (t.closest.distance ?? Infinity)) ? lc : null;
 
   const board: BoardData = {
     only,
@@ -139,7 +139,7 @@ export default function BoardStory({ rows: n, technique }: { rows: number; techn
     summaries,
     rows,
     totals: t,
-    closestLevel: lendingFirst ? riskLevel(lendingFirst.state, lendingFirst.distance) : t.closest ? riskLevel(t.closest.state, t.closest.distance) : undefined,
+    closestLevel: lendingFirst ? riskLevel(lendingFirst.state, lendingRisk(lendingFirst)!.value) : t.closest ? riskLevel(t.closest.state, t.closest.distance) : undefined,
     closestLending: lendingFirst,
     lending: {
       rows: lendRows,

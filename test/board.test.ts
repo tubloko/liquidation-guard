@@ -250,6 +250,24 @@ describe("board", () => {
     expect(listingSome).toContain("Still listing positions for 1 of 2 wallets");
     expect(listingSome).toContain("new positions appear within ~5 min (Retry lists them now)");
   });
+  it("Closest: a borrow position bound by its health buffer (no SOL trigger) heads the card when it is the worst; past the threshold says so", () => {
+    const hedged = lrow(3, { trigger: "hedged", liqPrice: null, distance: null, health: 1.04, buffer: 1 - 1 / 1.04, state: "risk" });
+    const html = render(presetLayout("borrower"), data(rows, { lending: lendingData([hedged]), closestLending: hedged, closestLevel: "danger" }));
+    expect(card(html, "closest")).toContain('data-kind="lending-buffer"');
+    expect(card(html, "closest")).toContain('<span class="sr-only">3.8%</span>');
+    expect(card(html, "closest")).toContain("health buffer (SOL does not trigger it: SOL on both sides)");
+    expect(card(html, "closest")).toMatch(/data-level="danger"/);
+    const past = lrow(4, { trigger: "past", distance: 0, liqPrice: null, state: "liquidated", health: 0.98 });
+    const p = card(render(presetLayout("borrower"), data(rows, { lending: lendingData([past]), closestLending: past, closestLevel: "liquidated" })), "closest");
+    expect(p).toContain("past the liquidation threshold now");
+    expect(p).not.toContain("liquidated if SOL");
+  });
+  it("Borrow rows show a stale price and the Jupiter Lend pricing caveat as visible text (phones have no tooltips)", () => {
+    const jl = lrow(5, { protocol: "jlend", id: "jlend:L5", rowId: `${OWNER}|jlend:L5`, market: "Vault 1", stalePrice: true, priceAgeS: 250 });
+    const c = card(render(presetLayout("borrower"), data(rows, { lending: lendingData([jl]) })), "borrow");
+    expect(c).toContain("stale price · 4 min old");
+    expect(c).toContain("Priced with Kamino oracle prices, not Jupiter Lend&#x27;s own (±0.3%).");
+  });
   it("Closest to liquidation takes a borrow position when it is closer (by SOL move), and Summary shows what is borrowed", () => {
     const l = lrow(1, { distance: 0.031, state: "risk", liqPrice: 58.14 });
     const html = render(presetLayout("borrower"), data(rows, { lending: lendingData([l]), closestLending: l, closestLevel: "danger" }));

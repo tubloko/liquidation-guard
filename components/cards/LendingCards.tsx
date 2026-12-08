@@ -209,7 +209,13 @@ function BorrowRow({ r, showWallet, focused }: { r: LendingRow; showWallet: bool
         <div className="mt-1 flex flex-wrap items-center gap-1.5 whitespace-nowrap text-xs text-muted">
           {PROTOCOL_NAME[r.protocol]} · {r.market}
           {showWallet && r.wallet && <WalletChip wallet={r.wallet} />}
+          {r.stalePrice && r.priceAgeS !== null && (
+            <span className="badge" data-level="watch" data-stale-price>
+              stale price · {fmtAge(r.priceAgeS * 1000)} old
+            </span>
+          )}
         </div>
+        {r.protocol === "jlend" && <div className="mt-0.5 whitespace-normal text-[11px] text-muted">Priced with Kamino oracle prices, not Jupiter Lend&apos;s own (±0.3%).</div>}
       </td>
       <td role="cell" className="num" data-l="Collateral">
         {fmtUsd(r.collateralUsd, { compact: true })}
