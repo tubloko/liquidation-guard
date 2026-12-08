@@ -113,8 +113,11 @@ unpriced, failures per protocol.
   whales were checked for the shared decoders in `docs/lending-levels.md`, not through this path.
 - Kamino markets other than the main market are read with the same rule and their own reserves / elevation groups,
   but no other market was in the parity sample.
-- Not run in a browser against a real wallet; the cockpit path was checked with synthetic data (design preview) and
-  unit tests. The proxy shapes were tested in code, not against the deployed `/api/rpc` and its upstream.
+- Browser check (2026-12-08, local `next dev` only, not the deployment): one public Kamino borrower opened at
+  `/w/<wallet>` read through the local `/api/rpc` (3 discovery scans + 3 account reads on the cold start) and showed
+  the same LTV / liquidation LTV, deposits and debt as Kamino's API (57.6 % / 80 %, $41.8k / $24.1k); the server path
+  (`statusText`) printed the same position. The card at 375 px (design preview, synthetic rows): stacked rows, no
+  horizontal scroll. The deployed `/api/rpc` and its `SOLANA_RPC_URL` upstream were not exercised.
 - A `SOLANA_RPC_URL` provider may refuse `getProgramAccounts` on klend / marginfi even with filters; then discovery
   fails per protocol (shown) and the public endpoint is tried by `/api/rpc` only on HTTP-level failures.
 - Not modelled: Kamino obligation orders / autodeleverage, marginfi Kamino-wrapped banks' same-slot refresh, Jupiter
