@@ -34,7 +34,7 @@ export default function HeroMap({ sol }: { sol?: PollState<MarketMap> }) {
           </p>
           {/* Same line and width before and after the snapshot arrives (the count sits in a fixed-width slot): a line
               that grew on load was measured as the page's largest contentful paint, seconds after first paint. */}
-          <p className="mt-1 text-sm text-muted">
+          <p className="mt-1 text-[13px] text-muted">
             <span className="num inline-block min-w-[3.2em] font-medium text-ink">{m ? (m.totals.long.n + m.totals.short.n).toLocaleString("en-US") : "…"}</span> open {symbol} positions on
             Jupiter Perps
           </p>
@@ -50,19 +50,19 @@ export default function HeroMap({ sol }: { sol?: PollState<MarketMap> }) {
 
       <div className="mt-4 grid grid-cols-2 gap-2">
         <div className="tile p-3">
-          <div className="flex items-center gap-1.5 text-xs text-muted">
+          <div className="flex items-center gap-1.5 text-[13px] text-muted">
             <ArrowDown size={13} className="text-long" /> A −10% move liquidates
           </div>
-          <div className="num mt-1 text-xl font-semibold tracking-tight sm:text-2xl">
+          <div className="num mt-1 text-[20px] font-semibold tracking-tight sm:text-2xl">
             {w ? fmtUsd(w.long.usd, { compact: true }) : <span className="skeleton">$00.0M</span>}
           </div>
           <div className="num text-[13px] text-muted">{w ? `${w.long.n.toLocaleString("en-US")} longs` : " "}</div>
         </div>
         <div className="tile p-3">
-          <div className="flex items-center gap-1.5 text-xs text-muted">
+          <div className="flex items-center gap-1.5 text-[13px] text-muted">
             <ArrowUp size={13} className="text-short" /> A +10% move liquidates
           </div>
-          <div className="num mt-1 text-xl font-semibold tracking-tight sm:text-2xl">
+          <div className="num mt-1 text-[20px] font-semibold tracking-tight sm:text-2xl">
             {w ? fmtUsd(w.short.usd, { compact: true }) : <span className="skeleton">$00.0M</span>}
           </div>
           <div className="num text-[13px] text-muted">{w ? `${w.short.n.toLocaleString("en-US")} shorts` : " "}</div>

@@ -216,7 +216,7 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
         <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-line-strong sm:hidden" aria-hidden />
         <div className="flex items-start justify-between gap-3 px-4 pt-3 sm:px-5 sm:pt-5">
           <div className="min-w-0">
-            <h2 id="ac-title" className="text-lg font-semibold tracking-tight">
+            <h2 id="ac-title" className="text-[20px] font-semibold tracking-tight">
               Add collateral · {position.market} {position.side}
             </h2>
           </div>
@@ -235,7 +235,7 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
               <li key={name} aria-current={current ? "step" : undefined} className="flex flex-col gap-1.5">
                 <span className={`h-1 rounded-full transition-colors ${failed ? "bg-danger" : complete ? "bg-safe" : current ? "bg-accent" : "bg-surface-2"}`} />
                 <span className={`flex items-center gap-1.5 text-[11px] font-medium ${failed ? "text-danger" : current ? "text-ink" : complete ? "text-muted" : "text-faint"}`}>
-                  <span className={`num grid h-4 w-4 place-items-center rounded-full text-[10px] ${failed ? "bg-danger text-bg" : complete ? "bg-safe text-bg" : current ? "bg-accent text-accent-ink" : "bg-surface-2"}`}>
+                  <span className={`num grid h-4 w-4 place-items-center rounded-full text-[11px] ${failed ? "bg-danger text-bg" : complete ? "bg-safe text-bg" : current ? "bg-accent text-accent-ink" : "bg-surface-2"}`}>
                     {failed ? "!" : complete ? <Check size={10} strokeWidth={3} /> : n}
                   </span>
                   {name}
@@ -258,12 +258,12 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
           </p>
 
           {!col && (
-            <p className="mt-3 flex items-center gap-2 text-sm text-danger">
+            <p className="mt-3 flex items-center gap-2 text-[13px] text-danger">
               <XOctagon size={15} /> This position&apos;s collateral token is not supported (SOL, USDC, USDT only).
             </p>
           )}
           {!position.core && phase.k !== "tracking" && (
-            <p className="mt-3 flex items-center gap-2 text-sm text-danger">
+            <p className="mt-3 flex items-center gap-2 text-[13px] text-danger">
               <XOctagon size={15} /> Exact on-chain data unavailable (API fallback): cannot build safely.
             </p>
           )}
@@ -271,7 +271,7 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
           {col && position.core && (
             <>
               <div className="mt-4 flex flex-col gap-1.5">
-                <label htmlFor="ac-amount" className="text-sm font-medium">
+                <label htmlFor="ac-amount" className="text-[13px] font-medium">
                   Amount ({col.symbol})
                 </label>
                 <div className="flex gap-2">
@@ -281,7 +281,7 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
                       ref={input}
                       inputMode="decimal"
                       autoComplete="off"
-                      className="field num pr-24 text-lg"
+                      className="field num pr-24 text-[20px]"
                       placeholder={col.symbol === "SOL" ? "0.1" : "10"}
                       value={text}
                       onChange={(e) => {
@@ -291,7 +291,7 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
                       aria-invalid={text !== "" && amount === null}
                       disabled={busy}
                     />
-                    <span className="num pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted">
+                    <span className="num pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[13px] text-muted">
                       {preview ? `≈ ${fmtUsd(preview.addedUsd)}` : col.symbol}
                     </span>
                   </div>
@@ -305,7 +305,7 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
                     )}
                   </button>
                 </div>
-                {text !== "" && amount === null && <p className="text-xs text-danger">Enter a number with at most {col.decimals} decimals.</p>}
+                {text !== "" && amount === null && <p className="text-[13px] text-danger">Enter a number with at most {col.decimals} decimals.</p>}
               </div>
 
               <section aria-label="Preview" className="tile mt-4 p-3.5">
@@ -341,7 +341,7 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
 
           <div ref={reviewRef} className="scroll-mt-2" />
           {phase.k === "error" && (
-            <p role="alert" className="mt-4 flex items-start gap-2 rounded-lg border border-danger/50 bg-danger/10 p-3 text-sm text-danger">
+            <p role="alert" className="mt-4 flex items-start gap-2 rounded-lg border border-danger/50 bg-danger/10 p-3 text-[13px] text-danger">
               <Alert size={16} className="mt-0.5 shrink-0" />
               <span>{phase.msg}</span>
             </p>
@@ -360,7 +360,7 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
                 <Spinner size={15} /> Waiting for your wallet… Nothing is sent until the signed bytes are checked.
               </p>
             ) : !phase.p.sim.ok ? (
-              <p className="flex items-start gap-2 text-sm text-danger">
+              <p className="flex items-start gap-2 text-[13px] text-danger">
                 <XOctagon size={16} className="mt-0.5 shrink-0" />
                 <span>Simulation failed, so signing is not offered: {phase.p.sim.error}</span>
               </p>
@@ -387,7 +387,7 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
                 )}
               </div>
             ) : (
-              <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-3 text-[13px]">
                 <span className="flex items-center gap-2 text-muted">
                   <Eye size={15} className="shrink-0" />
                   {connected ? "The connected wallet does not own this position." : "Preview only. Connect the owner wallet to sign:"}
@@ -409,10 +409,10 @@ function Side({ title, liq, dist, strong = false }: { title: string; liq: number
   return (
     <div className="min-w-0" data-level={level}>
       <div className="text-[11px] uppercase tracking-wider text-faint">{title}</div>
-      <div className={`num truncate text-xl tracking-tight ${strong ? "font-semibold" : "text-muted"}`}>{liq === null ? "—" : fmtPrice(liq)}</div>
+      <div className={`num truncate text-[20px] tracking-tight ${strong ? "font-semibold" : "text-muted"}`}>{liq === null ? "—" : fmtPrice(liq)}</div>
       <div className="mt-1.5 flex items-center gap-2">
         <DistanceBar distance={d} level={level} className="flex-1" />
-        <span className={`num w-12 text-right text-xs ${strong ? "lvl-text font-semibold" : "text-muted"}`}>{fmtPct(d)}</span>
+        <span className={`num w-12 text-right text-[13px] ${strong ? "lvl-text font-semibold" : "text-muted"}`}>{fmtPct(d)}</span>
       </div>
     </div>
   );
@@ -424,7 +424,7 @@ function Review({ p, position, symbol, decimals, title, liqAfter }: { p: Prepare
   const amount = `${formatUnits(g.params.collateralTokenDelta, decimals)} ${symbol}`;
   return (
     <section aria-label="What you sign" className="mt-4 overflow-hidden rounded-xl border border-line">
-      <div className="p-3.5 text-sm">
+      <div className="p-3.5 text-[13px]">
         <h3 className="flex items-center gap-2 font-semibold">
           <Shield size={15} className="text-accent" /> What you sign
         </h3>
@@ -491,7 +491,7 @@ function Review({ p, position, symbol, decimals, title, liqAfter }: { p: Prepare
           )}
         </dl>
         <details className="mt-3 rounded-lg bg-surface-2 px-3 py-2">
-          <summary className="cursor-pointer text-xs font-medium text-muted">Raw transaction</summary>
+          <summary className="cursor-pointer text-[13px] font-medium text-muted">Raw transaction</summary>
           <ol className="num mt-2 list-decimal pl-5 text-[11px]">
             {g.message.instructions.map((ix, i) => (
               <li key={i} className="break-all">
@@ -529,7 +529,7 @@ function Status({ rec, st, onForget }: { rec: PendingRequest; st: PostSignState 
   const age = Date.now() - rec.createdAt;
   const slow = age > 120_000;
   return (
-    <div role="status" aria-live="polite" data-level={level} data-post-sign={k} className="mt-4 flex items-start gap-2.5 rounded-xl border p-3.5 text-sm"
+    <div role="status" aria-live="polite" data-level={level} data-post-sign={k} className="mt-4 flex items-start gap-2.5 rounded-xl border p-3.5 text-[13px]"
       style={{ borderColor: "color-mix(in srgb, var(--lvl) 40%, transparent)", background: "color-mix(in srgb, var(--lvl) 8%, transparent)" }}>
       <span className="lvl-text mt-0.5 shrink-0">
         {working ? <Spinner size={16} /> : k === "filled" ? <CheckCircle size={16} /> : k === "failed" ? <XOctagon size={16} /> : <Alert size={16} />}
@@ -575,7 +575,7 @@ function Status({ rec, st, onForget }: { rec: PendingRequest; st: PostSignState 
           </p>
         )}
         {working && age > FORGET_AFTER_MS && (
-          <button className="btn btn-ghost self-start text-xs" onClick={onForget}>
+          <button className="btn btn-ghost self-start text-[13px]" onClick={onForget}>
             I checked on Solscan: forget this request
           </button>
         )}

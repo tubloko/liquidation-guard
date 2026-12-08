@@ -468,7 +468,7 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
                 <span className={sel.label ? "" : "num"}>{sel.label || shortAddr(sel.address)}</span>
                 <AccessBadge access={sel.access} via={sel.via} />
               </h1>
-              <div className="mt-1.5 flex items-center gap-1 text-xs text-muted">
+              <div className="mt-1.5 flex items-center gap-1 text-[13px] text-muted">
                 <span className="num min-w-0 truncate">{sel.address}</span>
                 <button className="btn btn-ghost btn-sm btn-icon !min-h-7 !w-7 shrink-0" onClick={() => copy(sel.address)} aria-label="Copy address" title="Copy address">
                   {copied ? <Check size={13} className="text-safe" /> : <Copy size={13} />}
@@ -480,7 +480,7 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
             </>
           ) : (
             <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-              All wallets <span className="num ml-1 text-base font-normal text-muted">{addresses.length}</span>
+              All wallets <span className="num ml-1 text-[15px] font-normal text-muted">{addresses.length}</span>
             </h1>
           )}
         </div>
@@ -516,7 +516,7 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
         />
       )}
       {ext.error && (
-        <p role="alert" className="text-xs text-danger">
+        <p role="alert" className="text-[13px] text-danger">
           {ext.error}
         </p>
       )}

@@ -24,8 +24,8 @@ export default async function WalletPage({ params }: { params: Promise<{ address
           <XOctagon size={13} /> Invalid address
         </span>
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Not a valid Solana address</h1>
-        <p className="num break-all rounded-lg bg-surface-2 p-3 text-sm text-muted">{address}</p>
-        <p className="text-sm text-muted">A wallet address is 32–44 characters of letters and digits. Paste it again:</p>
+        <p className="num break-all rounded-lg bg-surface-2 p-3 text-[13px] text-muted">{address}</p>
+        <p className="text-[13px] text-muted">A wallet address is 32–44 characters of letters and digits. Paste it again:</p>
         <AddressInput />
         <Link href="/" className="btn btn-ghost self-start">
           Back to the start

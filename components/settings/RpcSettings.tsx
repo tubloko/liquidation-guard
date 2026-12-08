@@ -121,12 +121,12 @@ export default function RpcSettings({ onClose }: { onClose: () => void; wallets?
           The shared endpoint is rate-limited. With your own RPC every wallet refreshes at once.
         </p>
 
-        <label htmlFor="rpc-url" className="mt-4 block text-sm font-medium">
+        <label htmlFor="rpc-url" className="mt-4 block text-[13px] font-medium">
           RPC URL
         </label>
         <input
           id="rpc-url"
-          className="field num mt-1.5 text-sm"
+          className="field num mt-1.5 text-[13px]"
           placeholder="https://your-provider.example/your-key"
           value={text}
           onChange={(e) => {
@@ -141,7 +141,7 @@ export default function RpcSettings({ onClose }: { onClose: () => void; wallets?
           aria-describedby="rpc-privacy"
         />
         {error && (
-          <p role="alert" className="mt-1.5 text-sm text-danger">
+          <p role="alert" className="mt-1.5 text-[13px] text-danger">
             {error}
           </p>
         )}
@@ -164,7 +164,7 @@ export default function RpcSettings({ onClose }: { onClose: () => void; wallets?
             </p>
           )}
           {test && test !== "running" && test.ok && (
-            <p className="flex flex-wrap items-center gap-2 text-sm">
+            <p className="flex flex-wrap items-center gap-2 text-[13px]">
               <span className="badge" data-level="safe">
                 <CheckCircle size={13} /> Connected
               </span>
@@ -179,12 +179,12 @@ export default function RpcSettings({ onClose }: { onClose: () => void; wallets?
             </p>
           )}
           {test && test !== "running" && !test.ok && (
-            <p className="flex items-start gap-2 text-sm text-danger">
+            <p className="flex items-start gap-2 text-[13px] text-danger">
               <Alert size={15} className="mt-0.5 shrink-0" /> {test.error}
             </p>
           )}
           {!test && saved && (
-            <p className="flex items-center gap-2 text-sm text-muted">
+            <p className="flex items-center gap-2 text-[13px] text-muted">
               <Bolt size={14} className="text-safe" /> In use: <span className="num text-ink">{rpcHost(saved)}</span>
             </p>
           )}

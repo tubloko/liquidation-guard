@@ -111,7 +111,7 @@ export default function WatchlistPanel({
               <AccessBadge access={a} via={via?.(w.address)} />
             </span>
             {summaries && (
-              <span className="num flex w-[8.5rem] shrink-0 items-center justify-end gap-2 text-right text-xs">
+              <span className="num flex w-[8.5rem] shrink-0 items-center justify-end gap-2 text-right text-[13px]">
                 {(!s || s.load === "queued") && <span className="text-faint">queued</span>}
                 {s?.load === "loading" && (
                   <span className="flex items-center gap-1.5 text-muted">
@@ -155,13 +155,13 @@ export default function WatchlistPanel({
   return (
     <section aria-label="Wallets" className="card overflow-hidden">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 sm:px-4">
-        <button className="flex items-center gap-2 text-sm font-semibold" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+        <button className="flex items-center gap-2 text-[13px] font-semibold" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
           <Chevron size={15} className={`text-muted transition-transform ${open ? "" : "-rotate-90"}`} />
           Wallets
-          <span className="num rounded-md bg-surface-2 px-1.5 py-0.5 text-xs font-medium text-muted">{wallets.length}</span>
+          <span className="num rounded-md bg-surface-2 px-1.5 py-0.5 text-[13px] font-medium text-muted">{wallets.length}</span>
         </button>
         {summaries && counts.loading > 0 && (
-          <span className="flex items-center gap-1.5 text-xs text-muted" role="status">
+          <span className="flex items-center gap-1.5 text-[13px] text-muted" role="status">
             <Spinner size={12} /> <span className="num">{counts.ready + counts.error}</span> of <span className="num">{wallets.length}</span> loaded
           </span>
         )}
@@ -184,7 +184,7 @@ export default function WatchlistPanel({
               ),
             )}
             {wallets.length > STRIP_MAX && (
-              <button className="num shrink-0 text-xs text-muted hover:text-ink" onClick={() => setOpen(true)}>
+              <button className="num shrink-0 text-[13px] text-muted hover:text-ink" onClick={() => setOpen(true)}>
                 +{wallets.length - STRIP_MAX} more
               </button>
             )}
@@ -233,7 +233,7 @@ export default function WatchlistPanel({
             </div>
           </form>
           {note && (
-            <p className="mt-1.5 text-xs text-muted" role="status">
+            <p className="mt-1.5 text-[13px] text-muted" role="status">
               {note}
             </p>
           )}
@@ -258,7 +258,7 @@ export default function WatchlistPanel({
 
           <div className="-mx-1 mt-2 max-h-[340px] overflow-y-auto px-1">
             {shown.length === 0 && (
-              <p className="py-6 text-center text-sm text-muted">{wallets.length ? `No wallet matches “${query}”.` : "No wallets yet. Paste an address or connect a wallet."}</p>
+              <p className="py-6 text-center text-[13px] text-muted">{wallets.length ? `No wallet matches “${query}”.` : "No wallets yet. Paste an address or connect a wallet."}</p>
             )}
             {groups.map(({ group, wallets: ws }) => {
               const k = group ?? "";

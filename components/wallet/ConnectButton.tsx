@@ -76,7 +76,7 @@ export default function ConnectButton({ navigate = true, label = "Connect", shor
 
   if (connected && publicKey) {
     return (
-      <div className={`flex items-center gap-1.5 text-sm ${className}`}>
+      <div className={`flex items-center gap-1.5 text-[13px] ${className}`}>
         <span className="btn btn-sm pointer-events-none gap-2" title={publicKey.toBase58()}>
           <span className="live-dot" data-live="true" />
           {wallet?.adapter.icon && <img src={wallet.adapter.icon} alt="" width={14} height={14} />}
@@ -90,7 +90,7 @@ export default function ConnectButton({ navigate = true, label = "Connect", shor
   }
 
   return (
-    <div ref={root} className={`relative text-sm ${className}`}>
+    <div ref={root} className={`relative text-[13px] ${className}`}>
       <button
         className={`btn ${variant === "primary" ? "btn-primary" : ""} ${small ? "btn-sm" : ""}`}
         onClick={() => setOpen((o) => !o)}
@@ -110,7 +110,7 @@ export default function ConnectButton({ navigate = true, label = "Connect", shor
       </button>
       {open && (
         <div role="menu" className={`card fade-in absolute z-40 mt-2 w-72 p-2 ${align === "right" ? "right-0" : "left-0"}`}>
-          <p className="flex items-start gap-2 px-2 pb-2 pt-1 text-xs leading-relaxed text-muted">
+          <p className="flex items-start gap-2 px-2 pb-2 pt-1 text-[13px] leading-relaxed text-muted">
             <Lock size={14} className="mt-0.5 shrink-0 text-safe" />
             Shares your public key only. Nothing is signed on connect.
           </p>
@@ -146,13 +146,13 @@ export default function ConnectButton({ navigate = true, label = "Connect", shor
             >
               {w.adapter.icon && <img src={w.adapter.icon} alt="" width={22} height={22} className="rounded" />}
               {w.adapter.name}
-              <span className="ml-auto text-xs font-normal text-faint">detected</span>
+              <span className="ml-auto text-[13px] font-normal text-faint">detected</span>
             </button>
           ))}
         </div>
       )}
       {error && (
-        <p role="alert" className="absolute right-0 mt-1 w-64 rounded-lg border border-line bg-raised p-2 text-xs text-danger">
+        <p role="alert" className="absolute right-0 mt-1 w-64 rounded-lg border border-line bg-raised p-2 text-[13px] text-danger">
           {error}
         </p>
       )}

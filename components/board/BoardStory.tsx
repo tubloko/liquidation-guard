@@ -183,7 +183,7 @@ export default function BoardStory({ rows: n, technique }: { rows: number; techn
         <div className="min-w-0">
           <p className="eyebrow">Design preview · synthetic positions</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
-            Board story <span className="num ml-1 text-base font-normal text-muted">{rows.length} rows</span>
+            Board story <span className="num ml-1 text-[15px] font-normal text-muted">{rows.length} rows</span>
           </h1>
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -198,7 +198,7 @@ export default function BoardStory({ rows: n, technique }: { rows: number; techn
       <p className="sr-only" aria-live="polite">
         {said} {note}
       </p>
-      <p className="max-w-3xl text-xs text-muted">
+      <p className="max-w-3xl text-[13px] text-muted">
         Synthetic wallets and positions; nothing here is read from a wallet. Market cards (map, 5% / 10%, lending levels) use the real snapshots and the
         live Jupiter marks. {note}
       </p>

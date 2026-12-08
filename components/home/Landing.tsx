@@ -114,7 +114,7 @@ export default function Landing({ examples, displayClass }: { examples: ExampleW
             <aside className="wcard float" data-level="watch" aria-label="Example of a cockpit card">
               <div className="wcard-b !gap-1.5 !p-3.5">
                 <span className="eyebrow">Example · closest</span>
-                <span className="num lvl-text text-[22px] font-semibold leading-tight">5.8%</span>
+                <span className="num lvl-text text-[20px] font-semibold leading-tight">5.8%</span>
                 <DistanceBar distance={0.058} level="watch" />
                 <span className="text-[13px] text-muted">
                   SOL long · liquidates at <span className="num">{mark ? fmtPrice(mark * (1 - 0.058)) : "—"}</span>

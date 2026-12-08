@@ -31,7 +31,7 @@ export default function AddressInput({ initial = "", size = "md" }: { initial?: 
           <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-faint" />
           <input
             id="addr"
-            className={`field num pl-10 text-sm ${lg ? "min-h-[52px] sm:text-[15px]" : ""}`}
+            className={`field num pl-10 text-[13px] ${lg ? "min-h-[52px] sm:text-[15px]" : ""}`}
             placeholder="Paste a Solana wallet address"
             value={value}
             onChange={(e) => {

@@ -61,7 +61,7 @@ function WhatIfPanel({ positions, maps, marks, tags, bare = false }: Props) {
             <Sliders size={18} />
           </span>
           <div>
-            <h2 id="whatif-h" className="text-lg font-semibold leading-tight tracking-tight">
+            <h2 id="whatif-h" className="text-[20px] font-semibold leading-tight tracking-tight">
               What-if
             </h2>
             <p className="text-[13px] text-muted">Drag the chart.</p>
@@ -157,7 +157,7 @@ function MarketSlider({ market, positions, map, refMark, tags }: { market: strin
         <div>
           <div className="flex flex-wrap items-baseline gap-x-3">
             <span className="num text-[2.5rem] font-semibold leading-none tracking-[-0.04em] sm:text-5xl">{fmtPrice(price)}</span>
-            <span className={`num text-base font-medium ${move === 0 ? "text-muted" : move < 0 ? "text-short" : "text-long"}`}>
+            <span className={`num text-[15px] font-medium ${move === 0 ? "text-muted" : move < 0 ? "text-short" : "text-long"}`}>
               {move === 0 ? "at the mark" : signedPct(move)}
             </span>
           </div>
@@ -165,20 +165,20 @@ function MarketSlider({ market, positions, map, refMark, tags }: { market: strin
         <div key={hit} data-level={level} className={`flex items-center gap-3 rounded-xl border px-3.5 py-2.5 ${hit > 0 && anyDead ? "thud" : ""}`}
           style={{ borderColor: "color-mix(in srgb, var(--lvl) 40%, transparent)", background: "color-mix(in srgb, var(--lvl) 9%, transparent)" }}>
           <RiskBadge level={level} />
-          <div className="text-sm leading-tight">
+          <div className="text-[13px] leading-tight">
             {anyDead ? (
               <>
                 <div className="font-semibold">
                   <span className="num">{dead.length}</span> of <span className="num">{positions.length}</span> position{positions.length === 1 ? "" : "s"} gone
                 </div>
-                <div className="num text-xs text-muted">at {fmtPrice(price)}</div>
+                <div className="num text-[13px] text-muted">at {fmtPrice(price)}</div>
               </>
             ) : nearest ? (
               <>
                 <div className="font-semibold">
                   <span className="num lvl-text">{fmtPct(nearest.r.distance)}</span> from liquidation
                 </div>
-                <div className="num text-xs text-muted">first to go at {fmtPrice(nearest.p.liq)}</div>
+                <div className="num text-[13px] text-muted">first to go at {fmtPrice(nearest.p.liq)}</div>
               </>
             ) : (
               <div className="text-muted">No liquidation price in this market</div>
@@ -300,7 +300,7 @@ function MarketSlider({ market, positions, map, refMark, tags }: { market: strin
               role="row"
               data-state={r.state}
               data-level={lvl}
-              className="grid grid-cols-1 gap-x-3 gap-y-1.5 border-b border-line px-4 py-3 text-sm transition-colors last:border-0 md:grid-cols-[minmax(0,2.2fr)_1fr_1fr_1fr_1fr_minmax(150px,1.3fr)] md:items-center"
+              className="grid grid-cols-1 gap-x-3 gap-y-1.5 border-b border-line px-4 py-3 text-[13px] transition-colors last:border-0 md:grid-cols-[minmax(0,2.2fr)_1fr_1fr_1fr_1fr_minmax(150px,1.3fr)] md:items-center"
               style={r.liquidated ? { background: "color-mix(in srgb, var(--liquidated) 8%, transparent)" } : undefined}
             >
               <div role="cell" className="mb-1 flex flex-wrap items-center gap-2 md:mb-0">
@@ -314,7 +314,7 @@ function MarketSlider({ market, positions, map, refMark, tags }: { market: strin
               <Cell label="Liq. price" value={p.liq === null ? "none" : fmtPrice(p.liq)} />
               <div role="cell">
                 <div className="flex items-center justify-between gap-2 md:justify-start">
-                  <span className="text-xs text-muted md:hidden">Distance</span>
+                  <span className="text-[13px] text-muted md:hidden">Distance</span>
                   <span className="num lvl-text font-semibold">{r.liquidated ? "—" : fmtPct(r.distance)}</span>
                 </div>
                 <DistanceBar distance={r.distance} level={lvl} className="mt-1.5" />
@@ -330,7 +330,7 @@ function MarketSlider({ market, positions, map, refMark, tags }: { market: strin
 function Cell({ label, value, className = "" }: { label: string; value: string; className?: string }) {
   return (
     <div role="cell" className="flex items-baseline justify-between gap-2 md:block md:text-right">
-      <span className="text-xs text-muted md:hidden">{label}</span>
+      <span className="text-[13px] text-muted md:hidden">{label}</span>
       <span className={`num ${className}`}>{value}</span>
     </div>
   );
@@ -343,7 +343,7 @@ function Tile({ label, value, sub, tone, icon }: { label: string; value: string;
         {icon && <Layers size={12} className="shrink-0 text-accent" />}
         {label}
       </div>
-      <div className={`num mt-1 truncate text-lg font-semibold tracking-tight sm:text-xl ${tone === "long" ? "text-long" : tone === "short" ? "text-short" : tone === "danger" ? "text-danger" : ""}`}>
+      <div className={`num mt-1 truncate text-[20px] font-semibold tracking-tight sm:text-[20px] ${tone === "long" ? "text-long" : tone === "short" ? "text-short" : tone === "danger" ? "text-danger" : ""}`}>
         {value}
       </div>
       {sub && <div className="mt-0.5 text-[13px] leading-tight text-muted">{sub}</div>}

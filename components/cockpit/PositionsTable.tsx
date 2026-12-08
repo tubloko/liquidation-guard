@@ -110,7 +110,7 @@ const PositionRow = memo(
             <RiskBadge level={level} />
           </span>
         </div>
-        <div className="mt-1 flex flex-wrap items-center gap-1.5 whitespace-nowrap text-xs text-muted">
+        <div className="mt-1 flex flex-wrap items-center gap-1.5 whitespace-nowrap text-[13px] text-muted">
           {r.account}
           {showWallet && r.wallet && <WalletChip wallet={r.wallet} />}
         </div>

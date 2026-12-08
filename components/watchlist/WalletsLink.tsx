@@ -10,7 +10,7 @@ export default function WalletsLink() {
     <TLink href="/wallets" className="btn btn-ghost btn-sm">
       <Wallet size={15} />
       <span className="hidden sm:inline">Wallets</span>
-      {wallets.length > 0 && <span className="num rounded-md bg-surface-2 px-1.5 text-xs font-medium text-muted">{wallets.length}</span>}
+      {wallets.length > 0 && <span className="num rounded-md bg-surface-2 px-1.5 text-[13px] font-medium text-muted">{wallets.length}</span>}
     </TLink>
   );
 }

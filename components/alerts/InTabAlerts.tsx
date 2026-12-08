@@ -82,7 +82,7 @@ export default function InTabAlerts({ address, bare = false, title = "Tab alerts
                 <span>
                   <span className="lvl-text font-semibold">{b.kind === "below" ? "Liquidation risk" : "Recovered"}</span> · {b.label} ·{" "}
                   <span className="num">{b.distance === null ? "at/past liquidation" : b.metric === "buffer" ? `health buffer ${fmtPct(b.distance)}` : `${fmtPct(b.distance)} ${b.metric === "sol" ? "SOL move " : ""}to liquidation`}</span>{" "}
-                  <span className="num text-xs text-faint">{new Date(b.at).toLocaleTimeString()}</span>
+                  <span className="num text-[13px] text-faint">{new Date(b.at).toLocaleTimeString()}</span>
                 </span>
               </span>
               <button aria-label="Dismiss" className="btn btn-ghost btn-icon !min-h-7 !w-7 shrink-0" onClick={() => dismissBanner(address, b)}>

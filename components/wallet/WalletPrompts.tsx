@@ -28,7 +28,7 @@ export function SwitchPrompt({ wallet, state = "waiting", currentAddress, onCanc
     <div role="status" data-level={state === "switched" ? "safe" : "watch"} className="flex items-start gap-3 rounded-xl border p-3.5"
       style={{ borderColor: "color-mix(in srgb, var(--lvl) 40%, transparent)", background: "color-mix(in srgb, var(--lvl) 8%, transparent)" }}>
       <span className="lvl-text mt-0.5 shrink-0">{state === "switched" ? <CheckCircle size={20} /> : <Swap size={20} />}</span>
-      <div className="min-w-0 flex-1 text-sm">
+      <div className="min-w-0 flex-1 text-[13px]">
         {state === "switched" ? (
           <p className="font-semibold">Switched. Continuing…</p>
         ) : (
@@ -44,7 +44,7 @@ export function SwitchPrompt({ wallet, state = "waiting", currentAddress, onCanc
                 <Alert size={13} /> {via} is on <span className="num">{shortAddr(currentAddress)}</span>, which does not own this position.
               </p>
             )}
-            <p className="mt-2 flex items-center gap-2 text-xs text-muted">
+            <p className="mt-2 flex items-center gap-2 text-[13px] text-muted">
               <Spinner size={13} /> Waiting for {via}…
             </p>
           </>
@@ -91,7 +91,7 @@ export function Connections({ connections, others = [], onUse, onDisconnect }: {
   return (
     <section aria-label="Connected wallet" className="flex flex-wrap items-center gap-2">
       <span className="eyebrow mr-1">Live connection</span>
-      {connections.length === 0 && <span className="text-xs text-muted">No wallet connected: nothing can be signed.</span>}
+      {connections.length === 0 && <span className="text-[13px] text-muted">No wallet connected: nothing can be signed.</span>}
       {connections.map((c) => (
         <span key={c.name} className="tile inline-flex h-9 items-center gap-2 pl-2 pr-1 text-[13px]" title={c.address}>
           <span className="live-dot" data-live="true" />

@@ -275,7 +275,7 @@ export default function LiquidationHistogram({ map, mark, windowPct = 0.25, heig
 
         {active && (
           <div
-            className="pointer-events-none absolute z-10 w-48 rounded-lg border border-line-strong bg-raised p-2.5 text-xs shadow-xl"
+            className="pointer-events-none absolute z-10 w-48 rounded-lg border border-line-strong bg-raised p-2.5 text-[13px] shadow-xl"
             style={{ left: tipLeft, top: PAD.t + 4 }}
             role="status"
           >
