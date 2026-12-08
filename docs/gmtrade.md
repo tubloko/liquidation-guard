@@ -66,6 +66,21 @@ Where the docs are silent, the rule was derived from on-chain observations, and 
 So a wallet costs 1 account read share + 1 price request share per refresh and 1 scan per 5 min. The Telegram worker
 does the same per wallet on the server's RPC.
 
-## Self-check
+## Self-check (2026-12-08)
 
-See the report section at the end of this file (filled by the self-check run).
+GMTrade's web app shows liquidation prices only for a connected wallet, so nothing was compared with its display.
+The checks use public behaviour only: real liquidation transactions and the program's own numbers in their events.
+No constant was tuned to match; every rule above has its source or observation.
+
+- **PnL**: our price PnL equals the program's `pnl` in **300 / 300** recent liquidations
+  (`npx tsx scripts/gmtrade-selfcheck.ts --n 300`), and in 400 / 400 in the first analysis.
+- **Liquidation rule**: at execution, 296 / 300 liquidated positions were below `max(min collateral value, size x
+  min collateral factor for liquidation)` once the close fee is counted (72 / 300 without it). The 4 others (NVDA at
+  21:00 and 14:30 UTC, USD/MXN at 22:07 UTC) were below the **market-closed** threshold (10% / 0.4% of size): the
+  off-hours factor applies around market close / open, which the cockpit uses while the keeper says `isOpen: false`.
+- **Liquidation price**: with the event's own borrow / funding fees and the higher close fee, 296 / 300 positions were
+  executed at or past the price we compute (median 2.5 bps past, p95 9.2 bps, max 29.7 bps; the 4 exceptions are the
+  market-closed ones). 14 of them, across 11 markets, both sides and USDC / WSOL / WGMX collateral, are a test fixture
+  (`test/fixtures/gmtrade/liquidations.json`): all executed 0.4–6.2 bps past our price.
+- **Borrow-rate model** (only used until a rate is measured): 43 / 48 measured market intervals within 2%.
+- **Forward check**: see below.
