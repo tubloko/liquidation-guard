@@ -11,6 +11,7 @@
 // its own owner check, guard and simulation gate). "Mine" wallets get "Switch to <label> in <extension>" and the
 // flow continues when the adapter reports that account. Watch-only wallets get "Connect to act".
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useMultiWallet, POSITIONS_MS } from "@/lib/hooks/useMultiWallet";
 import { usePolling } from "@/lib/hooks/usePolling";
@@ -539,7 +540,8 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
         {said}
       </p>
 
-      {addSheet}
+      {/* Portal to <body>: any ancestor with transform/filter/backdrop-filter would otherwise clip a fixed sheet. */}
+      {addSheet && typeof document !== "undefined" ? createPortal(addSheet, document.body) : null}
 
       <section className="max-w-3xl text-xs leading-relaxed text-muted">
         <p>

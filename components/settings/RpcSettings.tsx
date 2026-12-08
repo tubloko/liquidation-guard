@@ -2,6 +2,7 @@
 // "Bring your own RPC" dialog: paste a Solana RPC URL, test it from the browser, keep it in this browser only.
 // Presentation + local storage; the data layer reads it through lib/settings/rpc.ts (loadCustomRpc).
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { loadCustomRpc, rpcHost, saveCustomRpc, testRpc, validateRpcUrl, type RpcTest } from "@/lib/settings/rpc";
 import { rpcRoute, type RpcRoute } from "@/lib/rpc/client";
 import { useModal } from "@/components/ui/hooks";
@@ -57,7 +58,9 @@ export function RpcSettingsButton({ wallets = 1, compact = false, header = false
           {custom ? <span className="num">{rpcHost(custom)}{fellBack ? " · fallback" : ""}</span> : header ? "RPC" : "Use your own RPC"}
         </span>
       </button>
-      {open && <RpcSettings wallets={wallets} onClose={() => setOpen(false)} />}
+      {/* Portal: the header uses backdrop-filter, which makes it the containing block of position:fixed children,
+          so a dialog rendered inside it was clipped to the header (a 56 px strip). */}
+      {open && createPortal(<RpcSettings wallets={wallets} onClose={() => setOpen(false)} />, document.body)}
     </>
   );
 }
