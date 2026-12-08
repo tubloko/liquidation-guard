@@ -13,7 +13,7 @@ export default function SummaryCard(slot: CardSlot) {
   const priced = b.rows.filter((r) => r.pnlUsd !== null);
   const pnl = priced.length ? priced.reduce((s, r) => s + (r.pnlUsd ?? 0), 0) : null;
   return (
-    <Card {...frame("summary", slot)} title={b.only ? "Wallet summary" : "Summary of all wallets"} state={b.loadingFirst ? "loading" : "live"}>
+    <Card {...frame("summary", slot)} title={b.only ? "Wallet summary" : "Summary of all wallets"} state={b.loadingFirst ? "loading" : "live"} notice={b.incomplete ? <span><b className="font-semibold">Totals cover only the wallets that were read.</b> {b.incomplete}</span> : undefined}>
       <section className="stats" aria-label={b.only ? "Totals" : "Totals across wallets"} data-testid="totals">
         <div className="tile" data-testid="total-positions" data-value={t.positions}>
           <div className="k">Open positions</div>

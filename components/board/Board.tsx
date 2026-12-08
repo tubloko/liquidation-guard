@@ -13,16 +13,29 @@ interface Props {
   /** Customise seam: header controls per card. */
   tools?: (id: CardId) => ReactNode;
   label?: string;
+  /** False until the stored layout was read (lib/hooks/useLayout.ts): a neutral skeleton is shown instead of dealing
+   *  the default preset first and then jumping to the stored one. Default true (tests, server-rendered stories). */
+  hydrated?: boolean;
 }
 
-const Board = forwardRef<HTMLDivElement, Props>(function Board({ layout, tools, label = "Cockpit cards" }, ref) {
+const Board = forwardRef<HTMLDivElement, Props>(function Board({ layout, tools, label = "Cockpit cards", hydrated = true }, ref) {
   // M8 deal-in: only the first time the board opens; the class goes away so later changes are re-deals, not entries.
   const [enter, setEnter] = useState(true);
   useEffect(() => {
+    if (!hydrated) return;
     const id = setTimeout(() => setEnter(false), 700 + layout.order.length * 45 + 50);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [hydrated]);
+  if (!hydrated)
+    return (
+      <div ref={ref} className="board" role="region" aria-label={label} aria-busy="true" data-testid="board-skeleton">
+        <span className="sr-only">Loading your board…</span>
+        {(["m", "m", "l", "l"] as const).map((size, i) => (
+          <div key={i} data-size={size} className="skeleton" style={{ height: size === "l" ? 260 : 200, borderRadius: "var(--radius-card)" }} />
+        ))}
+      </div>
+    );
   return (
     <div ref={ref} className={`board ${enter ? "enter" : ""}`} role="region" aria-label={label} data-testid="board">
       {layout.order.map((id, i) => {

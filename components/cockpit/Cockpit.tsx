@@ -16,7 +16,8 @@ import { useMultiWallet, POSITIONS_MS } from "@/lib/hooks/useMultiWallet";
 import { usePolling } from "@/lib/hooks/usePolling";
 import { useWatchlist } from "@/lib/hooks/useWatchlist";
 import { useMine } from "@/lib/hooks/useMine";
-import { useLiveMarks } from "@/lib/hooks/useLiveMarks";
+import { LIVE_MARKS_MS, SLOW_MARKS_MS, useLiveMarks } from "@/lib/hooks/useLiveMarks";
+import { MARKETS, type MarketSymbol } from "@/lib/jupiter/constants";
 import type { CustodySymbol } from "@/lib/jupiter/constants";
 import { fetchMapIndex, fetchMarketMap } from "@/lib/data/fetchMap";
 import { usableMaps } from "@/lib/data/freshness";
@@ -34,7 +35,8 @@ import PresetSwitch from "@/components/board/PresetSwitch";
 import TrustBar from "@/components/board/TrustBar";
 import { BoardProvider, type BoardData } from "@/components/board/context";
 import { useBoardLayout } from "@/components/board/useBoardLayout";
-import { venueCard } from "@/lib/multi/venueState";
+import { incompleteNote, venueCard } from "@/lib/multi/venueState";
+import AlertRunner, { type AlertRow } from "@/components/alerts/AlertRunner";
 import WatchlistPanel from "@/components/watchlist/WatchlistPanel";
 import { AccessBadge, WalletDot, walletName } from "@/components/watchlist/WalletChip";
 import ConnectButton from "@/components/wallet/ConnectButton";
@@ -48,6 +50,8 @@ import { Alert, Check, Copy, External, Swap } from "@/components/ui/icons";
 import Odometer from "@/components/ui/Odometer";
 
 const EMPTY = {};
+const SOL_ONLY: MarketSymbol[] = ["SOL"];
+const NO_MARKETS: MarketSymbol[] = [];
 
 export default function Cockpit({ initial = null, manager = false, waitlistEnabled = false }: { initial?: string | null; /** /wallets: show the full wallet manager above the board. */ manager?: boolean; /** Pro-alerts waitlist storage is configured (read on the server). */ waitlistEnabled?: boolean }) {
   const watchlist = useWatchlist();
@@ -77,8 +81,7 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
   const multi = useMultiWallet(addresses, watchlist.loaded);
 
   // Live marks: one shared 5 s source for the tab (header ticker, cockpit, maps); held during view transitions.
-  const live = useLiveMarks();
-  const marks = useMemo(() => ({ data: live.updatedAt ? live.data : undefined, error: live.error }), [live]);
+  // (subscribed further down, once the markets with open positions are known)
   const index = usePolling(`index`, (signal) => fetchMapIndex(signal), 300_000);
 
   const tags = useMemo(() => {
@@ -95,6 +98,13 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
     for (const a of addresses) for (const p of multi.state[a]?.jup.data?.positions ?? []) s.add(p.market);
     return [...s].sort();
   }, [addresses, multi.state]);
+  // Live marks: the shared source (lib/hooks/useLiveMarks.ts). Markets with open Jupiter positions tick every 5 s;
+  // SOL is read slowly for the market cards; nothing is read while the watchlist is empty. Held during re-deals.
+  const liveMarkets = useMemo(() => jupMarkets.filter((m): m is MarketSymbol => (MARKETS as string[]).includes(m)), [jupMarkets]);
+  useLiveMarks(addresses.length ? SOL_ONLY : NO_MARKETS, SLOW_MARKS_MS);
+  const live = useLiveMarks(liveMarkets, LIVE_MARKS_MS);
+  const marks = useMemo(() => ({ data: live.updatedAt ? live.data : undefined, // "unavailable" only when every market with open positions was tried and none answered
+      error: liveMarkets.length && liveMarkets.every((m) => live.triedAt[m] !== undefined && live.data[m] === undefined) ? "Jupiter mark prices unavailable" : undefined }), [live, liveMarkets]);
   // SOL is always read: the map and 5% / 10% cards show it for every wallet. One failed market does not drop the others.
   const mapMarkets = useMemo(() => [...new Set(["SOL", ...jupMarkets])], [jupMarkets]);
   const maps = usePolling(
@@ -165,18 +175,21 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
   const knownLevel = t.closest ? riskLevel(t.closest.state, t.closest.distance) : undefined;
   const closestLevel = t.unknown > 0 && (!knownLevel || knownLevel === "safe") ? "unknown" : knownLevel;
 
-  // Alerts: one setting for every watched wallet + one per wallet (inline in its block).
-  const alertItems = useCallback(
-    (rs: CockpitRow[], withWallet: boolean) =>
-      rs.map((r) => ({
+  // In-tab alerts are checked here, headless (AlertRunner), for the all-wallets scope and every wallet's own scope
+  // at once: they do not depend on the selected wallet or on any card being on the board.
+  const alertRows = useMemo<AlertRow[]>(
+    () =>
+      all.rows.map((r) => ({
         id: r.id,
-        label: `${r.venue === "jupiter" ? "Jupiter" : "Phoenix"} ${r.market} ${r.side}${withWallet && r.wallet ? ` · ${walletName(r.wallet)}` : ""}`,
+        owner: r.owner,
+        walletName: r.wallet ? walletName(r.wallet) : undefined,
+        label: `${r.venue === "jupiter" ? "Jupiter" : "Phoenix"} ${r.market} ${r.side}`,
         distance: r.state === "unknown" ? null : r.distance, // unknown keeps the alert state, never "recovered"
         liquidated: r.state === "liquidated",
       })),
-    [],
+    [all.rows],
   );
-  const allAlertItems = useMemo(() => alertItems(all.rows, true), [all.rows, alertItems]);
+
   // Switching the extension to a "mine" wallet. The prompt continues on its own when the adapter reports the account.
   const [switching, setSwitching] = useState<string | null>(null);
   const [switched, setSwitched] = useState<string | null>(null);
@@ -247,22 +260,43 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
   ) : null;
 
   // ---- board ------------------------------------------------------------------------------------------------------
-  const { preset, layout, ref: boardRef, change: changePreset, focusCard, said } = useBoardLayout();
+  const { preset, layout, hydrated, ref: boardRef, change: changePreset, focusCard, said } = useBoardLayout();
   const customRpc = useCustomRpc() !== null;
   const sel = only ? tags[only] : null;
   const [copied, copy] = useCopy();
-  const now = Date.now();
+  // A clock for ages ("stale · 7 h", "read 40 s ago") and for a failed venue turning stale after 60 s: the loader
+  // state does not change while reads keep failing, so the venue state is recomputed every 15 s as well.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 15_000);
+    return () => clearInterval(id);
+  }, []);
   const shownKey = shown.join(",");
   const venues = useMemo(
-    () => ({ jupiter: venueCard(shown.map((a) => multi.state[a]?.jup ?? {}), now), phoenix: venueCard(shown.map((a) => multi.state[a]?.phx ?? {}), now) }),
-    // `now` moves with every render; the venue state only changes with the loader state.
+    () => ({ jupiter: venueCard(shown.map((a) => multi.state[a]?.jup ?? {}), Math.max(now, Date.now())), phoenix: venueCard(shown.map((a) => multi.state[a]?.phx ?? {}), Math.max(now, Date.now())) }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [shownKey, multi.state],
+    [shownKey, multi.state, now],
   );
-  const scopedAlertItems = useMemo(() => (only ? alertItems(rows, false) : allAlertItems), [only, rows, allAlertItems, alertItems]);
+  const incomplete = useMemo(() => incompleteNote(venues), [venues]);
+  // Fail closed: when some wallet's venue could not be read, the headline is never Safe.
+  const headlineLevel = incomplete && (!closestLevel || closestLevel === "safe") ? (rows.length ? "unknown" : undefined) : closestLevel;
+  const [alertsFor, setAlertsFor] = useState<string | null>(null);
+  const openAlerts = useCallback(
+    (a: string | null) => {
+      setAlertsFor(a);
+      if (!a) return;
+      // The wallet's alert settings open inside the Wallet groups card; on a board without it, in the Alerts card.
+      if (layout.order.includes("wallets")) requestAnimationFrame(() => focusCard("wallets"));
+      else {
+        setFilter(a);
+        requestAnimationFrame(() => focusCard("alerts"));
+      }
+    },
+    [layout.order, focusCard],
+  );
   const retryAll = useCallback(() => shown.forEach((a) => multi.retry(a)), [shownKey, multi.retry]); // eslint-disable-line react-hooks/exhaustive-deps
   const select = useCallback((a: string | "all") => setFilter(a), []);
-  const onRowAlert = useCallback(() => focusCard("alerts"), [focusCard]);
+  const onRowAlert = useCallback((id: string) => openAlerts(ownerOf(id)), [openAlerts]);
   const walletControls = (a: string) => {
     const tag = tags[a];
     if (!tag) return {};
@@ -293,7 +327,7 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
     summaries,
     rows,
     totals: t,
-    closestLevel,
+    closestLevel: headlineLevel,
     loadingFirst,
     venues,
     whatIf,
@@ -302,8 +336,10 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
     mapsError: maps.error,
     marks: marks.data ?? EMPTY,
     marksError: marks.error,
-    alertItems: scopedAlertItems,
-    alertScope: only ? `any position of ${walletName(tags[only])}` : `any position in any of the ${addresses.length} watched wallets`,
+    incomplete,
+    connected,
+    alertsFor,
+    openAlerts,
     waitlistEnabled,
     select,
     addCollateral: setAddId,
@@ -396,8 +432,10 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
         </p>
       )}
 
+      {/* Headless: alerts run for every scope whatever the board shows (even a layout without the Alerts card). */}
+      <AlertRunner rows={alertRows} wallets={addresses} />
       <BoardProvider value={board}>
-        <Board ref={boardRef} layout={layout} />
+        <Board ref={boardRef} layout={layout} hydrated={hydrated} />
       </BoardProvider>
       <p className="sr-only" aria-live="polite">
         {said}

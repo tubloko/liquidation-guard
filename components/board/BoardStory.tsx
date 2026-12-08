@@ -9,7 +9,8 @@ import PresetSwitch from "./PresetSwitch";
 import TrustBar from "./TrustBar";
 import { BoardProvider, type BoardData } from "./context";
 import { useBoardLayout } from "./useBoardLayout";
-import { useLiveMarks } from "@/lib/hooks/useLiveMarks";
+import { LIVE_MARKS_MS, useLiveMarks } from "@/lib/hooks/useLiveMarks";
+import type { MarketSymbol } from "@/lib/jupiter/constants";
 import { usePolling } from "@/lib/hooks/usePolling";
 import { fetchMarketMap } from "@/lib/data/fetchMap";
 import { usableMaps } from "@/lib/data/freshness";
@@ -20,6 +21,7 @@ import type { WhatIfPosition } from "@/lib/risk-core/whatIf";
 import type { WalletSummary, WalletTag } from "@/lib/watchlist/types";
 import type { RedealTechnique } from "@/lib/ui/redeal";
 import { riskLevel } from "@/components/ui/risk";
+import AlertRunner, { type AlertRow } from "@/components/alerts/AlertRunner";
 
 const ALPHA = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 /** Not a real address: a fixed pattern of base58 characters. */
@@ -30,6 +32,7 @@ const WALLETS: WalletTag[] = [
   { address: fakeAddress(3), color: "#e46fc4", access: "watch" },
 ];
 const MARKETS = ["SOL", "SOL", "BTC", "SOL", "ETH"] as const;
+const STORY_MARKETS: MarketSymbol[] = ["SOL", "BTC", "ETH"];
 const FALLBACK: Record<string, number> = { SOL: 60, BTC: 60_000, ETH: 2_000 };
 // Distances the synthetic book starts at (fractions of the mark): one in danger, a few on watch, the rest safe.
 const DIST = [0.034, 0.058, 0.082, 0.117, 0.142, 0.166, 0.19, 0.214, 0.238, 0.262, 0.286, 0.31, 0.334, 0.358, 0.382, 0.41, 0.44, 0.47, 0.5, 0.53];
@@ -49,8 +52,8 @@ function specs(n: number, base: Record<string, number>): Spec[] {
 }
 
 export default function BoardStory({ rows: n, technique }: { rows: number; technique?: RedealTechnique }) {
-  const { preset, layout, ref, change, focusCard, said } = useBoardLayout(technique);
-  const live = useLiveMarks();
+  const { preset, layout, hydrated, ref, change, focusCard, said } = useBoardLayout(technique);
+  const live = useLiveMarks(STORY_MARKETS, LIVE_MARKS_MS);
   const maps = usePolling("story-maps", async (signal) => {
     const res = await Promise.allSettled(["SOL", "BTC", "ETH"].map((m) => fetchMarketMap(m, signal)));
     return Object.fromEntries(res.flatMap((r, i) => (r.status === "fulfilled" ? [[["SOL", "BTC", "ETH"][i], r.value] as const] : [])));
@@ -62,6 +65,7 @@ export default function BoardStory({ rows: n, technique }: { rows: number; techn
   const book = useMemo(() => (base.current ? specs(n, base.current) : []), [n, base.current]); // eslint-disable-line react-hooks/exhaustive-deps
   const [only, setOnly] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  const [alertsFor, setAlertsFor] = useState<string | null>(null);
 
   const data = useMemo(() => {
     const all: CockpitRow[] = [], whatIf: WhatIfPosition[] = [], tags: Record<string, WalletTag> = {};
@@ -97,6 +101,7 @@ export default function BoardStory({ rows: n, technique }: { rows: number; techn
     return out;
   }, [data.all]);
   const say = useCallback((m: string) => setNote(m), []);
+  const alertRows = useMemo<AlertRow[]>(() => data.all.map((r) => ({ id: r.id, owner: r.owner, walletName: r.wallet?.label, label: `${r.market} ${r.side}`, distance: r.distance, liquidated: r.state === "liquidated" })), [data.all]);
 
   const board: BoardData = {
     only,
@@ -114,13 +119,21 @@ export default function BoardStory({ rows: n, technique }: { rows: number; techn
     mapsError: maps.error,
     marks: live.data,
     marksError: live.error,
-    alertItems: rows.map((r) => ({ id: r.id, label: `${r.market} ${r.side}`, distance: r.distance, liquidated: r.state === "liquidated" })),
-    alertScope: "any synthetic position",
+    incomplete: null,
+    connected: false,
+    alertsFor,
+    openAlerts: (a) => {
+      setAlertsFor(a);
+      if (a) requestAnimationFrame(() => focusCard("wallets"));
+    },
     waitlistEnabled: false,
     select: (a) => setOnly(a === "all" ? null : a),
     addCollateral: () => say("Design preview: the add-collateral sheet needs a real position."),
     canAdd: (r) => r.id.includes("|story:") && data.all.find((x) => x.id === r.id)?.venue === "jupiter",
-    onRowAlert: () => focusCard("alerts"),
+    onRowAlert: (id) => {
+      setAlertsFor(id.slice(0, id.indexOf("|")));
+      requestAnimationFrame(() => focusCard("wallets"));
+    },
     retry: () => {},
     retryAll: () => {},
     focusCard,
@@ -140,8 +153,9 @@ export default function BoardStory({ rows: n, technique }: { rows: number; techn
         </div>
       </section>
       <TrustBar mapGeneratedAt={liveMaps.SOL?.generatedAt} />
+      <AlertRunner rows={alertRows} wallets={WALLETS.map((w) => w.address)} />
       <BoardProvider value={board}>
-        <Board ref={ref} layout={layout} />
+        <Board ref={ref} layout={layout} hydrated={hydrated} />
       </BoardProvider>
       <p className="sr-only" aria-live="polite">
         {said} {note}

@@ -5,6 +5,10 @@ import { frame, type CardSlot } from "@/components/card/meta";
 import { useBoard } from "@/components/board/context";
 import ProAlertsWaitlist from "@/components/waitlist/ProAlertsWaitlist";
 import { Check, Code, External, Eye, Layers, Lock, Plus } from "@/components/ui/icons";
+import { riskLevel } from "@/components/ui/risk";
+import { walletName } from "@/components/watchlist/WalletChip";
+import { fmtPct } from "@/lib/format";
+import { addLabel } from "./ClosestCard";
 
 export function ProAlertsCard(slot: CardSlot) {
   const b = useBoard();
@@ -21,16 +25,37 @@ export function ProAlertsCard(slot: CardSlot) {
 
 export function CollateralCard(slot: CardSlot) {
   const b = useBoard();
-  // The riskiest Jupiter position that can take collateral (rows are sorted closest first).
-  const target = b.rows.find((r) => r.venue === "jupiter" && b.canAdd(r));
-  const watch = !target?.wallet || target.wallet.access === "watch";
+  // Every Jupiter position that can take collateral, riskiest first (rows are sorted closest first): the way to the
+  // add-collateral action from boards that have no positions table (Borrower).
+  const targets = b.rows.filter((r) => r.venue === "jupiter" && b.canAdd(r));
+  const jupiter = b.rows.filter((r) => r.venue === "jupiter").length;
   return (
-    <Card {...frame("collateral", slot)} state="idle">
+    <Card {...frame("collateral", slot)} state={b.loadingFirst ? "loading" : "idle"}>
       <p className="text-[13px] text-muted">Push the liquidation price away. Checked instruction by instruction, simulated and shown in plain words before your wallet opens.</p>
-      <button className="btn btn-sm self-start" disabled={!target} onClick={() => target && b.addCollateral(target.id)} title={target ? `${target.market} ${target.side}` : "Needs an open Jupiter Perps position with on-chain data and SOL / USDC / USDT collateral"}>
-        {watch ? <Eye size={13} /> : <Plus size={13} />}
-        {target ? `${watch ? "Preview" : "Add"} · ${target.market} ${target.side}` : "No position to add to"}
-      </button>
+      {targets.length === 0 ? (
+        <p className="text-[12.5px] text-muted" data-testid="collateral-none">
+          {jupiter ? "None of the open Jupiter Perps positions can take collateral here now (needs on-chain data, a mark price and SOL / USDC / USDT collateral)." : "No open Jupiter Perps position to add to."}
+        </p>
+      ) : (
+        <ul className="flex max-h-[260px] flex-col gap-1.5 overflow-y-auto" aria-label="Positions that can take collateral">
+          {targets.map((r) => {
+            const l = addLabel(r.wallet?.access, b.connected);
+            return (
+              <li key={r.id} className="wl" data-level={riskLevel(r.state, r.distance)}>
+                <span className="min-w-0 truncate text-[13px] font-medium">
+                  {r.market} {r.side}
+                  {!b.only && r.wallet ? <span className="font-normal text-muted"> · {walletName(r.wallet)}</span> : null}
+                </span>
+                <span className="num lvl-text ml-auto text-[13px] font-semibold">{fmtPct(r.distance)}</span>
+                <button className={`btn btn-sm ${l.preview ? "" : "btn-primary"}`} onClick={() => b.addCollateral(r.id)} title={l.text} aria-label={`${l.text}: ${r.market} ${r.side}`}>
+                  {l.preview ? <Eye size={13} /> : <Plus size={13} />}
+                  {l.preview ? "Preview" : "Add"}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </Card>
   );
 }

@@ -5,15 +5,28 @@ export interface TickGate {
   /** Mark a transition as running until `done` settles (resolves or rejects). */
   hold: (done: Promise<unknown>) => void;
   busy: () => boolean;
-  /** Run `apply` now, or once the running transition finished. A newer deferred tick replaces an older one. */
+  /** Run `apply` now, or once no transition is running (held ones and the browser's own). A newer deferred tick replaces an older one. */
   run: (apply: () => void) => void;
 }
 
-export function createTickGate(externalBusy: () => boolean = () => false): TickGate {
+export function createTickGate(externalBusy: () => boolean = () => false, later: (fn: () => void) => void = (fn) => setTimeout(fn, 50)): TickGate {
   let active = 0;
   let pending: (() => void) | null = null;
+  let waiting = false;
+  const busy = () => active > 0 || externalBusy();
   const flush = () => {
-    if (active > 0 || !pending) return;
+    if (!pending) return;
+    if (busy()) {
+      // Held by a transition this gate did not start (the browser's own): it gives no promise, so look again shortly.
+      if (active === 0 && !waiting) {
+        waiting = true;
+        later(() => {
+          waiting = false;
+          flush();
+        });
+      }
+      return;
+    }
     const p = pending;
     pending = null;
     p();
@@ -27,10 +40,11 @@ export function createTickGate(externalBusy: () => boolean = () => false): TickG
       };
       done.then(end, end);
     },
-    busy: () => active > 0 || externalBusy(),
+    busy,
     run(apply) {
-      if (active > 0) pending = apply;
-      else apply();
+      if (!busy() && !pending) return apply();
+      pending = apply;
+      flush();
     },
   };
 }

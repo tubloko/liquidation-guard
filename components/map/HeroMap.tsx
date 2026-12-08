@@ -16,7 +16,7 @@ const SYMBOLS: MarketSymbol[] = ["SOL", "BTC", "ETH"];
 export default function HeroMap() {
   const [symbol, setSymbol] = useState<MarketSymbol>("SOL");
   const map = usePolling(`map:${symbol}`, (s) => fetchMarketMap(symbol, s), 120_000);
-  const live = useLiveMark(symbol);
+  const live = useLiveMark(symbol, 10_000);
   const m = map.data;
   const mark = live.data ?? m?.mark ?? null;
   const w = m && mark !== null ? liquidatedWithin(m, mark, 0.1) : null;

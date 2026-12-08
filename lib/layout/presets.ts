@@ -44,7 +44,9 @@ export const PRESETS: Record<PresetId, { label: string; hint: string } & BoardLa
   borrower: {
     label: "Borrower",
     hint: "Lending levels and the debt that unwinds before yours.",
-    order: ["closest", "lendlvl", "borrow", "move5", "move10", "alerts", "map", "wallets", "pro", "trust"],
+    // "collateral" is not in the spec's Borrower list: it is the only way from this board to every perps
+    // position's Add collateral action (no positions tables here), so no position becomes unreachable.
+    order: ["closest", "lendlvl", "borrow", "move5", "move10", "alerts", "map", "wallets", "collateral", "pro", "trust"],
     sizes: { borrow: "l", pro: "s" },
   },
   all: {

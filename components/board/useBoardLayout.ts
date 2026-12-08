@@ -9,7 +9,7 @@ import { redeal, REDEAL_TECHNIQUE, type RedealTechnique } from "@/lib/ui/redeal"
 import { isReducedMotion } from "@/lib/ui/motion";
 
 export function useBoardLayout(technique: RedealTechnique = REDEAL_TECHNIQUE) {
-  const { preset, layout, setPreset } = useLayout();
+  const { preset, layout, hydrated, setPreset } = useLayout();
   const ref = useRef<HTMLDivElement | null>(null);
   const [said, setSaid] = useState("");
   const change = useCallback(
@@ -22,5 +22,5 @@ export function useBoardLayout(technique: RedealTechnique = REDEAL_TECHNIQUE) {
   const focusCard = useCallback((id: CardId) => {
     ref.current?.querySelector(`[data-card="${id}"]`)?.scrollIntoView({ behavior: isReducedMotion() ? "auto" : "smooth", block: "center" });
   }, []);
-  return { preset, layout, ref, change, focusCard, said };
+  return { preset, layout, hydrated, ref, change, focusCard, said };
 }

@@ -35,6 +35,8 @@ export interface CardProps {
   onRetry?: () => void;
   /** Footer trust line: how this number is made. Always present. */
   provenance: ReactNode;
+  /** Amber strip above the body while it is shown (live / idle / stale): a partial failure the numbers below do not cover. */
+  notice?: ReactNode;
   /** Header slot for card tools (customise mode). */
   tools?: ReactNode;
   children?: ReactNode;
@@ -51,7 +53,7 @@ const spotlight = (e: PointerEvent<HTMLElement>) => {
   el.style.setProperty("--my", `${e.clientY - r.top}px`);
 };
 
-export default function Card({ id, title, icon, venue, size, level, state = "idle", age, staleFor, message, onRetry, provenance, tools, children, className = "", style, index }: CardProps) {
+export default function Card({ id, title, icon, venue, size, level, state = "idle", age, staleFor, message, onRetry, provenance, notice, tools, children, className = "", style, index }: CardProps) {
   const hid = useId();
   return (
     <article
@@ -124,7 +126,15 @@ export default function Card({ id, title, icon, venue, size, level, state = "idl
             {message?.action}
           </div>
         ) : (
-          children
+          <>
+            {notice && (
+              <div role="status" data-level="watch" className="wcard-notice">
+                <Alert size={14} className="lvl-text mt-0.5 shrink-0" />
+                <div className="min-w-0 flex-1">{notice}</div>
+              </div>
+            )}
+            {children}
+          </>
         )}
       </div>
       <footer className="wcard-f">

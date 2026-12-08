@@ -1,6 +1,6 @@
 "use client";
 // React binding of the board layout store: one value per tab, synced across tabs (createLocalStore).
-import { useCallback } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { createLocalStore, useLocalStore } from "./localStore";
 import { EMPTY_LAYOUT, LAYOUT_KEY, parseLayout, resolveLayout, serializeLayout, withPreset, type LayoutState } from "@/lib/layout/store";
 import type { BoardLayout, PresetId } from "@/lib/layout/presets";
@@ -20,7 +20,11 @@ export const layoutStore = {
   },
 };
 
-export function useLayout(): { preset: PresetId; layout: BoardLayout; chosen: boolean; setPreset: (p: PresetId) => void } {
+export function useLayout(): { preset: PresetId; layout: BoardLayout; chosen: boolean; /** False on the server and until the stored layout was read: the default board must not be dealt first. */ hydrated: boolean; setPreset: (p: PresetId) => void } {
   const s = useLocalStore(layoutStore, EMPTY_LAYOUT);
-  return { preset: s.preset, layout: resolveLayout(s), chosen: s.chosen, setPreset: useCallback((p: PresetId) => layoutStore.set((v) => withPreset(v, p)), []) };
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const layout = useMemo(() => resolveLayout(s), [s]);
+  return { preset: s.preset, layout, chosen: s.chosen, hydrated, setPreset: useCallback((p: PresetId) => layoutStore.set((v) => withPreset(v, p)), []) };
 }

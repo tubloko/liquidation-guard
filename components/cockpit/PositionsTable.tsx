@@ -8,6 +8,7 @@
 //   active   -> "Add collateral" (can sign now)
 //   mine     -> "Add collateral" (the sheet asks to switch the extension to that account, then continues)
 //   watch    -> "Preview add" (simulation only; signing needs the owner to connect)
+import { memo } from "react";
 import type { UnifiedPosition } from "@/lib/risk-core/types";
 import type { SideSum } from "@/lib/data/queries";
 import type { WalletAccess, WalletTag } from "@/lib/watchlist/types";
@@ -86,86 +87,103 @@ function Actions({ r, onAdd, canAdd, access, onAlert, full = false }: { r: Row; 
   );
 }
 
+const YES: CanAdd = () => true;
+const NO: CanAdd = () => false;
+
+interface RowProps { r: Row; addable: boolean; access: WalletAccess; showWallet: boolean; onAddCollateral?: (id: string) => void; onAlert?: (id: string) => void }
+
+/** What a row shows. Rows are rebuilt from the loader on every tick; a row whose shown values did not change is not re-rendered. */
+const rowSig = (r: Row) =>
+  [r.id, r.state, r.distance, r.markPrice, r.pnlUsd, r.liquidationPrice, r.sizeUsd, r.collateralUsd, r.entryPrice, r.burnPerHourUsd, r.burnMethod, r.ahead?.usd, r.ahead?.n, r.aheadAt, r.wallet?.access, r.wallet?.label, r.wallet?.color, r.notes.length].join("|");
+
+const PositionRow = memo(
+  function PositionRow({ r, addable, access, showWallet, onAddCollateral, onAlert }: RowProps) {
+    const level = riskLevel(r.state, r.distance);
+    return (
+    <tr role="row" data-position={r.id} data-state={r.state} data-level={level} title={r.notes.join("\n")}>
+      <td role="cell">
+        <div className="flex items-center gap-2">
+          <span className="text-[15px] font-semibold tracking-tight">{r.market}</span>
+          <SidePill side={r.side} />
+          <span className="pos-badge ml-auto">
+            <RiskBadge level={level} />
+          </span>
+        </div>
+        <div className="mt-1 flex flex-wrap items-center gap-1.5 whitespace-nowrap text-xs text-muted">
+          {VENUE[r.venue]} · {r.account}
+          {showWallet && r.wallet && <WalletChip wallet={r.wallet} />}
+        </div>
+      </td>
+      <td role="cell" className="num" data-l="Size · Coll.">
+        {fmtUsd(r.sizeUsd, { compact: true })}
+        <span className="sub">{r.collateralUsd === null ? "account margin" : fmtUsd(r.collateralUsd, { compact: true })}</span>
+      </td>
+      <td role="cell" className="num" data-l="Entry · Mark">
+        {fmtPrice(r.entryPrice)}
+        <span className="sub">{fmtPrice(r.markPrice)}</span>
+      </td>
+      <td role="cell" className={`num ${pnlClass(r.pnlUsd)}`} data-l="PnL">
+        {fmtUsd(r.pnlUsd, { sign: true, compact: Math.abs(r.pnlUsd ?? 0) >= 1e5 })}
+      </td>
+      <td role="cell" className="num text-[15px] font-semibold" data-l="Liq. price">
+        {r.liquidationPrice === null ? "none" : fmtPrice(r.liquidationPrice)}
+      </td>
+      <td role="cell" className="wide" data-l="Distance to liq.">
+        <div className="dist">
+          <span className="num lvl-text text-[15px] font-semibold">{fmtPct(r.distance)}</span>
+          <span className="pos-badge-col">
+            <RiskBadge level={level} />
+          </span>
+          <DistanceBar distance={r.distance} level={level} className="col-span-full" />
+        </div>
+      </td>
+      <td role="cell" className="num" data-l="Burn / h">
+        {r.burnPerHourUsd === null ? "—" : fmtUsd(r.burnPerHourUsd, { sign: true })}
+        {r.burnMethod !== "none" && <span className="sub">{BURN_LABEL[r.burnMethod]}</span>}
+      </td>
+      <td role="cell" className="num" data-l="Liq. first">
+        {r.ahead ? (
+          <>
+            {fmtUsd(r.ahead.usd, { compact: true })}
+            <span className="sub">{r.ahead.n.toLocaleString("en-US")} positions</span>
+            <SnapshotAge at={r.aheadAt} />
+          </>
+        ) : (
+          <span className="text-muted">{r.venue === "jupiter" ? "—" : "n/a"}</span>
+        )}
+      </td>
+      <td role="cell" className="wide act">
+        <Actions r={r} onAdd={onAddCollateral} canAdd={addable ? YES : NO} access={access} onAlert={onAlert} />
+      </td>
+    </tr>
+    );
+  },
+  (a, b) => a.addable === b.addable && a.access === b.access && a.showWallet === b.showWallet && a.onAddCollateral === b.onAddCollateral && a.onAlert === b.onAlert && rowSig(a.r) === rowSig(b.r),
+);
+
 export default function PositionsTable({ rows, onAddCollateral, canAdd, access = "watch", onAlert, showWallet = false }: Props) {
   return (
     <section aria-label="Positions" className="pos-wrap">
-      <table className="pos">
-        <thead>
-          <tr>
-            <th>Position</th>
-            <th>Size · Coll.</th>
-            <th>Entry · Mark</th>
-            <th>PnL</th>
-            <th>Liq. price</th>
-            <th className="!text-left">Distance to liq.</th>
-            <th>Burn / h</th>
-            <th title="Same-side Jupiter positions that liquidate before this one (market snapshot)">Liq. first</th>
-            <th>
+      <table className="pos" role="table">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th role="columnheader">Position</th>
+            <th role="columnheader">Size · Coll.</th>
+            <th role="columnheader">Entry · Mark</th>
+            <th role="columnheader">PnL</th>
+            <th role="columnheader">Liq. price</th>
+            <th role="columnheader" className="!text-left">Distance to liq.</th>
+            <th role="columnheader">Burn / h</th>
+            <th role="columnheader" title="Same-side Jupiter positions that liquidate before this one (market snapshot)">Liq. first</th>
+            <th role="columnheader">
               <span className="sr-only">Actions</span>
             </th>
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           {rows.map((r) => {
-            const level = riskLevel(r.state, r.distance);
-            return (
-              <tr key={r.id} data-state={r.state} data-level={level} title={r.notes.join("\n")}>
-                <td>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[15px] font-semibold tracking-tight">{r.market}</span>
-                    <SidePill side={r.side} />
-                    <span className="pos-badge ml-auto">
-                      <RiskBadge level={level} />
-                    </span>
-                  </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5 whitespace-nowrap text-xs text-muted">
-                    {VENUE[r.venue]} · {r.account}
-                    {showWallet && r.wallet && <WalletChip wallet={r.wallet} />}
-                  </div>
-                </td>
-                <td className="num" data-l="Size · Coll.">
-                  {fmtUsd(r.sizeUsd, { compact: true })}
-                  <span className="sub">{r.collateralUsd === null ? "account margin" : fmtUsd(r.collateralUsd, { compact: true })}</span>
-                </td>
-                <td className="num" data-l="Entry · Mark">
-                  {fmtPrice(r.entryPrice)}
-                  <span className="sub">{fmtPrice(r.markPrice)}</span>
-                </td>
-                <td className={`num ${pnlClass(r.pnlUsd)}`} data-l="PnL">
-                  {fmtUsd(r.pnlUsd, { sign: true, compact: Math.abs(r.pnlUsd ?? 0) >= 1e5 })}
-                </td>
-                <td className="num text-[15px] font-semibold" data-l="Liq. price">
-                  {r.liquidationPrice === null ? "none" : fmtPrice(r.liquidationPrice)}
-                </td>
-                <td className="wide" data-l="Distance to liq.">
-                  <div className="dist">
-                    <span className="num lvl-text text-[15px] font-semibold">{fmtPct(r.distance)}</span>
-                    <span className="pos-badge-col">
-                      <RiskBadge level={level} />
-                    </span>
-                    <DistanceBar distance={r.distance} level={level} className="col-span-full" />
-                  </div>
-                </td>
-                <td className="num" data-l="Burn / h">
-                  {r.burnPerHourUsd === null ? "—" : fmtUsd(r.burnPerHourUsd, { sign: true })}
-                  {r.burnMethod !== "none" && <span className="sub">{BURN_LABEL[r.burnMethod]}</span>}
-                </td>
-                <td className="num" data-l="Liq. first">
-                  {r.ahead ? (
-                    <>
-                      {fmtUsd(r.ahead.usd, { compact: true })}
-                      <span className="sub">{r.ahead.n.toLocaleString("en-US")} positions</span>
-                      <SnapshotAge at={r.aheadAt} />
-                    </>
-                  ) : (
-                    <span className="text-muted">{r.venue === "jupiter" ? "—" : "n/a"}</span>
-                  )}
-                </td>
-                <td className="wide act">
-                  <Actions r={r} onAdd={onAddCollateral} canAdd={canAdd} access={access} onAlert={onAlert} />
-                </td>
-              </tr>
-            );
+            // Explicit ARIA roles: the stacked layout changes `display`, which would otherwise drop table semantics.
+            return <PositionRow key={r.id} r={r} addable={canAdd ? canAdd(r) : true} access={access} showWallet={showWallet} onAddCollateral={onAddCollateral} onAlert={onAlert} />;
           })}
         </tbody>
       </table>

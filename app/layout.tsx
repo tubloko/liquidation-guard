@@ -66,7 +66,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               </Link>
               <WalletsLink />
               <div className="ml-auto flex items-center gap-1">
-                <MarkTicker className="mr-1 hidden xl:inline-flex" />
+                <MarkTicker className="mr-1" />
                 <MotionToggle className="hidden lg:inline-flex" />
                 <MotionToggle compact className="!border-0 !px-1 lg:hidden" />
                 <RpcSettingsButton header />

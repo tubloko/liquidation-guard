@@ -13,6 +13,13 @@ import { fmtPct, fmtPrice } from "@/lib/format";
 const VENUE = { jupiter: "Jupiter", phoenix: "Phoenix" } as const;
 const MAX_DOTS = 60;
 
+/** What the add-collateral shortcut can do for this wallet right now (the sheet itself decides who can sign). */
+export function addLabel(access: "active" | "mine" | "watch" | undefined, connected: boolean): { text: string; preview: boolean } {
+  if (access === "active") return { text: "Add collateral", preview: false };
+  if (access === "mine") return { text: "Add collateral (switch wallet)", preview: false };
+  return connected ? { text: "Preview add collateral (not your wallet)", preview: true } : { text: "Preview · connect to add collateral", preview: true };
+}
+
 export default function ClosestCard(slot: CardSlot) {
   const b = useBoard();
   const c = b.totals.closest;
@@ -24,8 +31,14 @@ export default function ClosestCard(slot: CardSlot) {
     <Card
       {...frame("closest", slot)}
       level={b.loadingFirst || !b.rows.length ? undefined : level}
-      state={b.loadingFirst ? "loading" : b.rows.length === 0 ? "empty" : "live"}
-      message={{ title: "No open positions", text: `No open Jupiter Perps or Phoenix positions${b.only ? " for this wallet" : " in the watched wallets"}.` }}
+      state={b.loadingFirst ? "loading" : b.rows.length === 0 ? (b.incomplete ? "error" : "empty") : "live"}
+      message={
+        b.incomplete
+          ? { title: "Not every wallet could be read", text: `${b.incomplete} Nothing was guessed; it retries on its own.` }
+          : { title: "No open positions", text: `No open Jupiter Perps or Phoenix positions${b.only ? " for this wallet" : " in the watched wallets"}.` }
+      }
+      onRetry={b.retryAll}
+      notice={b.incomplete ? <span><b className="font-semibold">The closest position may not be the one shown.</b> {b.incomplete}</span> : undefined}
     >
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2" data-level={level} data-state={c?.state}>
         <div className="flex min-w-0 flex-col gap-0.5">
@@ -67,8 +80,8 @@ export default function ClosestCard(slot: CardSlot) {
       <div className="flex flex-wrap items-center gap-2">
         {addable && (
           <button className="btn btn-sm" onClick={() => b.addCollateral(c.id)}>
-            {c.wallet?.access === "watch" || !c.wallet ? <Eye size={13} /> : <Plus size={13} />}
-            {c.wallet?.access === "watch" || !c.wallet ? "Preview add collateral" : "Add collateral"}
+            {addLabel(c.wallet?.access, b.connected).preview ? <Eye size={13} /> : <Plus size={13} />}
+            {addLabel(c.wallet?.access, b.connected).text}
           </button>
         )}
         {onBoard && (

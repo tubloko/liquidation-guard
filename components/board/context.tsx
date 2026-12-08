@@ -12,8 +12,6 @@ import type { WalletSummary, WalletTag } from "@/lib/watchlist/types";
 import type { RiskLevel } from "@/components/ui/risk";
 import type { CardId } from "@/lib/layout/presets";
 
-export interface AlertItem { id: string; label: string; distance: number | null; liquidated: boolean }
-
 export interface BoardData {
   /** Selected wallet, or null for all watched wallets. */
   only: string | null;
@@ -35,13 +33,19 @@ export interface BoardData {
   mapsError?: string;
   marks: Marks;
   marksError?: string;
-  alertItems: AlertItem[];
-  alertScope: string;
+  /** What the rows may be missing because a venue could not be read for some wallet (fail closed), or null. */
+  incomplete: string | null;
+  /** A wallet adapter account is connected (signing is possible for wallets it owns). */
+  connected: boolean;
+  /** Wallet whose alert settings are open in the Wallet groups card. */
+  alertsFor: string | null;
+  /** Open (or close, with null) a wallet's alert settings; scrolls to them. */
+  openAlerts: (address: string | null) => void;
   waitlistEnabled: boolean;
   select: (address: string | "all") => void;
   addCollateral: (id: string) => void;
   canAdd: (r: { id: string }) => boolean;
-  /** Bell on a position row. */
+  /** Bell on a position row: opens the alert settings of that position's wallet. */
   onRowAlert?: (id: string) => void;
   retry: (address: string) => void;
   retryAll: () => void;

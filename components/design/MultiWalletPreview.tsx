@@ -187,7 +187,7 @@ export default function MultiWalletPreview() {
         </div>
       </section>
 
-      <InTabAlerts address="design-preview" items={[]} scope="any position in any watched wallet" />
+      <InTabAlerts address="design-preview" scope="any position in any watched wallet" />
     </div>
   );
 }

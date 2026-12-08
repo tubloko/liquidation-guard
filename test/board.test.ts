@@ -5,12 +5,14 @@ import fs from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CARD_IDS, CARD_SIZES, DEFAULT_PRESET, defaultSize, isCardId, presetLayout, PRESET_IDS, PRESETS, sizeOf, type BoardLayout } from "@/lib/layout/presets";
 import { EMPTY_LAYOUT, hiddenCards, LAYOUT_KEY, parseLayout, resetLayout, resolveLayout, serializeLayout, withLayout, withPreset } from "@/lib/layout/store";
-import { venueCard } from "@/lib/multi/venueState";
+import { incompleteNote, venueCard, venueProblem } from "@/lib/multi/venueState";
 import { totals, type CockpitRow } from "@/lib/multi/merge";
 import { REGISTRY } from "@/components/card/registry";
 import { CARD_META } from "@/components/card/meta";
 import Board from "@/components/board/Board";
 import PresetSwitch from "@/components/board/PresetSwitch";
+import { failedVenue } from "@/components/cards/WalletsCard";
+import { addLabel } from "@/components/cards/ClosestCard";
 import { BoardProvider, type BoardData } from "@/components/board/context";
 import { REDEAL_TECHNIQUE } from "@/lib/ui/redeal";
 import { syntheticKey } from "./synthetic";
@@ -22,7 +24,8 @@ describe("presets", () => {
     expect(PRESETS.borrower.label).toBe("Borrower");
     expect(PRESETS.all.label).toBe("Everything");
     expect(PRESETS.perps.order).toEqual(["closest", "summary", "whatif", "jup", "phx", "map", "move5", "move10", "alerts", "collateral", "trust", "wallets"]);
-    expect(PRESETS.borrower.order).toEqual(["closest", "lendlvl", "borrow", "move5", "move10", "alerts", "map", "wallets", "pro", "trust"]);
+    // the spec's list plus "collateral": the only way to Add collateral from a board without positions tables
+    expect(PRESETS.borrower.order).toEqual(["closest", "lendlvl", "borrow", "move5", "move10", "alerts", "map", "wallets", "collateral", "pro", "trust"]);
     expect(PRESETS.borrower.sizes).toEqual({ borrow: "l", pro: "s" });
     expect(DEFAULT_PRESET).toBe("perps");
   });
@@ -40,7 +43,7 @@ describe("presets", () => {
   it("presetLayout returns a copy; sizes fall back to the card's default", () => {
     const l = presetLayout("borrower");
     l.order.pop();
-    expect(PRESETS.borrower.order).toHaveLength(10);
+    expect(PRESETS.borrower.order).toHaveLength(11);
     expect(sizeOf(presetLayout("borrower"), "borrow")).toBe("l");
     expect(sizeOf(presetLayout("perps"), "closest")).toBe(defaultSize("closest"));
     expect(defaultSize("whatif")).toBe("l");
@@ -137,7 +140,18 @@ describe("venue card state", () => {
     expect(venueCard([{ data: {}, at: now - 5_000 }], now)).toEqual({ state: "ready" });
     // a fresh failure is not stale yet (loader.venueStale: older than 60 s)
     expect(venueCard([{ data: {}, at: now - 30_000, error: "HTTP 429" }], now)).toEqual({ state: "ready" });
-    expect(venueCard([{ data: {}, at: now - 5_000 }, { data: {}, at: now - 7 * 3_600_000, error: "HTTP 429" }], now)).toEqual({ state: "stale", ageMs: 7 * 3_600_000, error: "HTTP 429" });
+    expect(venueCard([{ data: {}, at: now - 5_000 }, { data: {}, at: now - 7 * 3_600_000, error: "HTTP 429" }], now)).toEqual({ state: "degraded", failed: 1, total: 2, missing: 0, stale: 1, ageMs: 7 * 3_600_000, error: "HTTP 429" });
+  });
+  it("a wallet whose read failed and never loaded is NOT hidden behind another wallet that loaded", () => {
+    const v = venueCard([{ error: "HTTP 500" }, { data: {}, at: now - 5_000 }], now);
+    expect(v).toEqual({ state: "degraded", failed: 1, total: 2, missing: 1, stale: 0, ageMs: null, error: "HTTP 500" });
+    expect(venueProblem("Jupiter Perps", v)).toBe("Jupiter Perps: 1 of 2 wallets failed");
+    // while the failed wallet is being retried it is loading, not failed
+    expect(venueCard([{ error: "HTTP 500", inflight: true }, { data: {}, at: now - 5_000 }], now)).toEqual({ state: "ready" });
+    expect(incompleteNote({ jupiter: v, phoenix: { state: "ready" } })).toBe("May be missing positions. Jupiter Perps: 1 of 2 wallets failed.");
+    expect(incompleteNote({ jupiter: { state: "ready" }, phoenix: { state: "error", error: "x" } })).toBe("May be missing positions. Phoenix could not be read.");
+    expect(incompleteNote({ jupiter: { state: "ready" }, phoenix: { state: "ready" } })).toBeNull();
+    expect(incompleteNote({ jupiter: { state: "loading" }, phoenix: { state: "ready" } })).toBeNull();
   });
 });
 
@@ -155,7 +169,7 @@ function data(rows: CockpitRow[], over: Partial<BoardData> = {}): BoardData {
     summaries: { [OWNER]: { load: "ready", positions: rows.length, closest: t.closest?.distance ?? null } },
     rows, totals: t, closestLevel: t.closest ? (t.closest.distance! < 0.05 ? "danger" : t.closest.distance! < 0.1 ? "watch" : "safe") : undefined,
     loadingFirst: false, venues: { jupiter: { state: "ready" }, phoenix: { state: "ready" } }, whatIf: [], whatIfTags: {}, maps: {}, marks: { SOL: 60 },
-    alertItems: [], alertScope: "any position", waitlistEnabled: false, select: () => {}, addCollateral: () => {}, canAdd: () => false, retry: () => {}, retryAll: () => {}, focusCard: () => {},
+    incomplete: null, connected: false, alertsFor: null, openAlerts: () => {}, waitlistEnabled: false, select: () => {}, addCollateral: () => {}, canAdd: () => false, retry: () => {}, retryAll: () => {}, focusCard: () => {},
     ...over,
   };
 }
@@ -179,8 +193,8 @@ describe("board", () => {
     expect(card(html, "closest")).toContain('<span class="sr-only">5.8%</span>');
     expect(card(html, "closest")).toContain("liquidates at");
     expect(card(html, "summary")).toMatch(/data-testid="total-positions" data-value="3"/);
-    expect(card(html, "jup").match(/<tr data-state=/g)).toHaveLength(2);
-    expect(card(html, "phx").match(/<tr data-state=/g)).toHaveLength(1);
+    expect(card(html, "jup").match(/<tr role="row" data-position=/g)).toHaveLength(2);
+    expect(card(html, "phx").match(/<tr role="row" data-position=/g)).toHaveLength(1);
     expect(card(html, "jup")).toContain("Jupiter Perps");
   });
   it("per-wallet lending positions are shown as planned, with no rows and no numbers", () => {
@@ -195,14 +209,85 @@ describe("board", () => {
     expect(card(loading, "closest")).not.toMatch(/liquidates at|data-odo|class="big/);
     const failed = render(presetLayout("perps"), data(rows.slice(0, 2), { venues: { jupiter: { state: "ready" }, phoenix: { state: "error", error: "HTTP 503" } } }));
     expect(card(failed, "phx")).toMatch(/data-state="error"/);
-    expect(card(failed, "phx")).toContain("Could not read Phoenix");
+    expect(card(failed, "phx")).toContain("Phoenix could not be read");
+    expect(card(failed, "phx")).toContain("HTTP 503");
     expect(card(failed, "phx")).not.toContain("No open positions");
     const empty = render(presetLayout("perps"), data(rows.slice(0, 2)));
     expect(card(empty, "phx")).toMatch(/data-state="empty"/);
     expect(card(empty, "phx")).toContain("No open positions on Phoenix for this wallet.");
-    const stale = render(presetLayout("perps"), data(rows, { venues: { jupiter: { state: "stale", ageMs: 7 * 3_600_000, error: "x" }, phoenix: { state: "ready" } } }));
+    const stale = render(presetLayout("perps"), data(rows, { venues: { jupiter: { state: "degraded", failed: 1, total: 2, missing: 0, stale: 1, ageMs: 7 * 3_600_000, error: "x" }, phoenix: { state: "ready" } } }));
     expect(card(stale, "jup")).toMatch(/data-state="stale"/);
     expect(card(stale, "jup")).toContain("stale · 7.0 h");
+    expect(card(stale, "jup")).toContain("Jupiter Perps: 1 of 2 wallets failed");
+  });
+  it("partial venue failure is visible: never 'No open positions', a notice with retry, Closest and Summary say what may be missing", () => {
+    const deg = { state: "degraded", failed: 1, total: 2, missing: 1, stale: 0, ageMs: null, error: "HTTP 500" } as const;
+    const note = "May be missing positions. Jupiter Perps: 1 of 2 wallets failed.";
+    // the failing venue has no rows to show -> error, not empty
+    const none = render(presetLayout("perps"), data([row(2, "phoenix", 0.33)], { venues: { jupiter: deg, phoenix: { state: "ready" } }, incomplete: note, closestLevel: "unknown" }));
+    expect(card(none, "jup")).toMatch(/data-state="error"/);
+    expect(card(none, "jup")).toContain("Jupiter Perps: 1 of 2 wallets failed");
+    expect(card(none, "jup")).not.toContain("No open positions");
+    expect(card(none, "jup")).toContain("Retry");
+    // it has rows from the wallet that loaded -> rows + a visible notice with retry
+    const some = render(presetLayout("perps"), data(rows, { venues: { jupiter: deg, phoenix: { state: "ready" } }, incomplete: note, closestLevel: "unknown" }));
+    expect(card(some, "jup")).toMatch(/data-state="live"/);
+    expect(card(some, "jup")).toMatch(/role="status"[^>]*class="wcard-notice".*1 of 2 wallets failed.*Retry.*<table/s);
+    expect(card(some, "closest")).toContain("The closest position may not be the one shown.");
+    expect(card(some, "closest")).toContain(note);
+    expect(card(some, "closest")).toMatch(/data-level="unknown"/);
+    expect(card(some, "summary")).toContain("Totals cover only the wallets that were read.");
+    // nothing readable at all and a failure: Closest is an error, not "No open positions"
+    const blind = render(presetLayout("perps"), data([], { venues: { jupiter: deg, phoenix: { state: "ready" } }, incomplete: note }));
+    expect(card(blind, "closest")).toMatch(/data-state="error"/);
+    expect(card(blind, "closest")).not.toContain("No open Jupiter Perps or Phoenix positions");
+  });
+  it("Wallet groups shows what the per-wallet blocks showed, and a failed venue in words", () => {
+    const d = data(rows, {
+      only: null,
+      summaries: { [OWNER]: { load: "stale", error: "Phoenix: HTTP 503", positions: 2, sizeUsd: 3000, closest: 0.058, burnPerHourUsd: 0.02, updatedAt: Date.now() - 40_000 } },
+      tags: { [OWNER]: { address: OWNER, label: "Main", color: "#8fb0ff", access: "watch" } },
+    });
+    const c = card(render(presetLayout("perps"), d), "wallets");
+    for (const t of ["Positions", "Size", "$3,000.00", "Closest", "5.8%", "Burn / h", "+$0.0200", "Read", "40 s ago", "Main", `${OWNER.slice(0, 4)}…${OWNER.slice(-4)}`]) expect(c).toContain(t);
+    expect(c).toContain("Phoenix failed: its positions may be missing or old");
+    expect(c).toContain("Retry");
+    expect(failedVenue({ load: "error", error: "Jupiter: a · Phoenix: b" })).toBe("both venues failed");
+    expect(failedVenue({ load: "stale", error: "Jupiter: HTTP 500" })).toBe("Jupiter failed");
+    expect(failedVenue({ load: "ready" })).toBeNull();
+    const pending = card(render(presetLayout("perps"), data(rows, { summaries: { [OWNER]: { load: "ready", positions: 1, pending: "Phoenix" } } })), "wallets");
+    expect(pending).toContain("Phoenix still loading");
+    // the bell opens that wallet's own alert + Telegram inside the card, without selecting the wallet
+    const closed = card(render(presetLayout("perps"), d), "wallets");
+    expect(closed).toMatch(/aria-expanded="false"[^>]*aria-label="Alerts for Main"/);
+    expect(closed).not.toContain("Alert for Main");
+    const open = card(render(presetLayout("perps"), { ...d, alertsFor: OWNER }), "wallets");
+    expect(open).toMatch(/aria-expanded="true"[^>]*aria-label="Alerts for Main"/);
+    expect(open).toContain("Alert for Main");
+    expect(open).toContain(`id="alerts-${OWNER}"`);
+  });
+  it("every perps position's Add collateral stays reachable from the Borrower board", () => {
+    const d = data(rows, { canAdd: (r) => r.id.endsWith("t:0") || r.id.endsWith("t:1") });
+    const c = card(render(presetLayout("borrower"), d), "collateral");
+    expect(c.match(/aria-label="Preview · connect to add collateral: SOL long"/g)).toHaveLength(2);
+    expect(card(render(presetLayout("borrower"), data(rows)), "collateral")).toContain("None of the open Jupiter Perps positions can take collateral here now");
+    expect(addLabel("active", true).text).toBe("Add collateral");
+    expect(addLabel("mine", true).text).toBe("Add collateral (switch wallet)");
+    expect(addLabel("watch", false)).toEqual({ text: "Preview · connect to add collateral", preview: true });
+    expect(addLabel("watch", true).text).toBe("Preview add collateral (not your wallet)");
+  });
+  it("the stacked table keeps table semantics, and rows are keyed by position", () => {
+    const c = card(render(presetLayout("perps"), data(rows)), "jup");
+    expect(c).toMatch(/<table class="pos" role="table">/);
+    expect(c.match(/role="columnheader"/g)).toHaveLength(9);
+    expect(c.match(/<tr role="row" data-position=/g)).toHaveLength(2);
+    expect(c.match(/<td role="cell"/g)).toHaveLength(18);
+  });
+  it("does not deal the default board before the stored layout was read", () => {
+    const html = renderToStaticMarkup(h(BoardProvider, { value: data(rows) }, h(Board, { layout: presetLayout("perps"), hydrated: false })));
+    expect(html).toMatch(/data-testid="board-skeleton"/);
+    expect(html).toMatch(/aria-busy="true"/);
+    expect(html).not.toContain("data-card=");
   });
   it("fail closed: with an unknown row the headline is never Safe", () => {
     const unknown = { ...row(3, "phoenix", 0.3), state: "unknown" as const };
@@ -236,7 +321,8 @@ describe("re-deal", () => {
     expect(css).toMatch(/::view-transition-group\(\*\) \{\s*animation-duration: 460ms;/);
   });
   it("the positions table stacks on the card's width (container query), not the viewport", () => {
-    expect(css).toMatch(/@container \(max-width: 640px\) \{\s*\.pos thead \{ display: none; \}/);
+    expect(css).toMatch(/@container \(max-width: 640px\) \{[^}]*\.pos thead \{\s*position: absolute;/s);
+    expect(css).not.toMatch(/\.pos thead \{ display: none/);
     const table = fs.readFileSync(new URL("../components/cockpit/PositionsTable.tsx", import.meta.url), "utf8");
     expect(table).not.toMatch(/lg:hidden|lg:block/);
   });
