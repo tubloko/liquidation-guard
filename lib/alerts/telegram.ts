@@ -70,7 +70,7 @@ export async function handleUpdate(
       const sub: Sub = { chatId: chat, wallet: p.wallet, threshold: p.threshold, createdAt: deps.now ?? Date.now() };
       await deps.store.set(subKey(chat, p.wallet), JSON.stringify(sub));
       await deps.store.sadd(SUBS, `${chat}:${p.wallet}`);
-      reply = `Subscribed: ${short(p.wallet)} — I will message when a Jupiter Perps or Phoenix position is closer than ${(p.threshold * 100).toFixed(1)}% to liquidation. Checked every 5–15 min: an early warning, not a guarantee. /stop to unsubscribe, /status for current distances.`;
+      reply = `Subscribed: ${short(p.wallet)} — I will message when a Jupiter Perps or Phoenix position, or a Kamino / marginfi / Jupiter Lend borrow position (by the SOL move to its liquidation threshold), is closer than ${(p.threshold * 100).toFixed(1)}% to liquidation. Checked every 5–15 min: an early warning, not a guarantee. /stop to unsubscribe, /status for current distances.`;
     }
   } else if (cmd === "/stop") {
     for (const s of subs) {

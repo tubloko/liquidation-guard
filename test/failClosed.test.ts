@@ -6,6 +6,9 @@ import { evaluate, whatIfFromPhoenix } from "../lib/risk-core/whatIf";
 import { totals, walletRows, STALE_NOTE, type CockpitRow } from "../lib/multi/merge";
 import { venueStale } from "../lib/multi/loader";
 import { readWatched, statusText } from "../lib/alerts/readWallet";
+import { alertLink, highlightCard, isPositionId, parseAlertParams, venueOfPosition } from "../lib/alerts/deeplink";
+import type { LendingPosition } from "../lib/lending/wallet";
+import { syntheticKey } from "./synthetic";
 
 const amt = (v: number, decimals = 6) => ({ value: String(v), decimals, ui: "" });
 function trader(margin: Record<string, unknown> | undefined, extra: Record<string, unknown> = {}) {
@@ -106,5 +109,52 @@ describe("Telegram path: read errors are errors", () => {
   });
   it("PhoenixHttpError is exported for the 404 = no account rule", () => {
     expect(new PhoenixHttpError(404, null, "u").status).toBe(404);
+  });
+});
+
+describe("Telegram path: borrow positions (lib/lending)", () => {
+  const OBL = syntheticKey("lending/telegram-obligation");
+  const ok = { jupiter: async () => ({ positions: [] }) as any, marks: async () => ({}), phoenix: async () => null };
+  const pos = (over: Partial<LendingPosition>): LendingPosition => ({
+    id: `kamino:${OBL}`, protocol: "kamino", account: OBL, market: "Main market",
+    collateral: [{ mint: "m", symbol: "JitoSOL", amount: 10, usd: 1500, sol: true }], debt: [{ mint: "u", symbol: "USDC", amount: 1000, usd: 1000, sol: false }],
+    collateralUsd: 1500, debtUsd: 1000, health: 1.05, buffer: 1 - 1 / 1.05, ltv: 0.7, liqLtv: 0.75, trigger: "sol-down", solPrice: 60, liqPrice: 57, distance: 0.05,
+    state: "risk", priceAgeS: 10, exposure: null, notes: [], ...over,
+  });
+  it("a borrow position is watched by its SOL distance, labelled by protocol and pair, with where SOL liquidates it", async () => {
+    const lending = async () => ({ positions: [pos({})], depositOnly: 0, failed: {} });
+    const r = await readWatched("W", { ...ok, lending });
+    expect(r.errors).toEqual([]);
+    expect(r.items).toEqual([expect.objectContaining({ id: `kamino:${OBL}`, label: "Kamino JitoSOL / USDC", distance: 0.05, liquidated: false })]);
+    expect(await statusText("WalletAAAA1111", { ...ok, lending })).toContain("• Kamino JitoSOL / USDC: 5.0% to liquidation (liquidated if SOL falls to $57.00)");
+  });
+  it("past the threshold alerts as liquidated; no SOL trigger has no distance (keeps state, never 'recovered')", async () => {
+    const lending = async () => ({ positions: [pos({ trigger: "past", distance: 0, state: "liquidated", liqPrice: null }), pos({ id: `marginfi:${OBL}`, protocol: "marginfi", trigger: "hedged", distance: null, liqPrice: null, state: "risk" })], depositOnly: 0, failed: {} });
+    const r = await readWatched("W", { ...ok, lending });
+    expect(r.items[0]).toMatchObject({ liquidated: true });
+    expect(r.items[1]).toMatchObject({ distance: null, liquidated: false });
+    const t = await statusText("WalletAAAA1111", { ...ok, lending });
+    expect(t).toContain("past its liquidation threshold");
+    expect(t).toContain("no SOL trigger, health buffer 4.8%");
+  });
+  it("a protocol that could not be read is an error, never 'no borrow positions'", async () => {
+    const lending = async () => ({ positions: [], depositOnly: 0, failed: { marginfi: "HTTP 503" } });
+    const r = await readWatched("W", { ...ok, lending });
+    expect(r.errors).toEqual(["marginfi: HTTP 503"]);
+    const t = await statusText("WalletAAAA1111", { ...ok, lending });
+    expect(t).toMatch(/could not read marginfi: HTTP 503/);
+    expect(t).not.toMatch(/no borrow positions/);
+    const thrown = await readWatched("W", { ...ok, lending: async () => { throw new Error("rpc 429"); } });
+    expect(thrown.errors[0]).toMatch(/Lending .*rpc 429/);
+    expect(await statusText("WalletAAAA1111", { ...ok, lending: async () => ({ positions: [], depositOnly: 0, failed: {} }) })).toMatch(/no open Jupiter Perps or Phoenix positions and no borrow positions/);
+  });
+  it("the alert link of a borrow position opens its wallet with the position (no add-collateral hint)", () => {
+    const W = "11111111111111111111111111111112";
+    expect(alertLink("https://example.org", W, `kamino:${OBL}`)).toBe(`https://example.org/w/${W}?pos=kamino%3A${OBL}`);
+    expect(parseAlertParams(`?pos=jlend:${OBL}&act=add`)).toEqual({ pos: `jlend:${OBL}`, add: false });
+    expect(venueOfPosition(`marginfi:${OBL}`)).toBe("lending");
+    expect(highlightCard(["closest", "borrow"], "lending")).toBe("borrow");
+    expect(highlightCard(["closest", "jup"], "lending")).toBeNull();
+    expect(isPositionId(`aave:${OBL}`)).toBe(false);
   });
 });

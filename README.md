@@ -10,7 +10,12 @@ SOL, BTC and ETH gets liquidated, rebuilt from chain by GitHub Actions about eve
   liquidates between the slider and your liquidation price.
 - **Add collateral on Jupiter**: amount → new liquidation price preview → build → guard → simulate → "what you sign"
   review → sign in your own wallet → keeper fill tracked. The only transaction the app can build.
-- **Alerts**: in-tab browser notifications when a position gets closer than your chosen %; optional Telegram alerts.
+- **Borrow positions**: every watched wallet's own Kamino, marginfi and Jupiter Lend positions, decoded from chain:
+  collateral and debt legs, health / LTV against the liquidation threshold, the SOL price that liquidates it and the
+  distance; they count in "Closest to liquidation", the summary and the alerts. Method, RPC budget, reuse decision and
+  parity against each protocol: [`docs/lending-positions.md`](docs/lending-positions.md).
+- **Alerts**: in-tab browser notifications when a position (perps, or a borrow position by its SOL distance) gets
+  closer than your chosen %; optional Telegram alerts.
 - **Many wallets, one cockpit**: watch any number of wallets (labels, colours, groups; the list is stored only in this browser, while reading positions sends the addresses to the RPC and the Jupiter / Phoenix APIs). Every
   position is tagged by wallet; filter by wallet; totals, the what-if slider and alerts cover all of them.
 - **Phones**: phone browsers have no wallet extensions, so on a phone the connect menu offers "Open in Phantom" /
@@ -155,7 +160,9 @@ and the RPC button says "fallback".
 - **Telegram** (optional, off unless configured): the site shows "Subscribe in Telegram" →
   `t.me/<bot>?start=<wallet>_<bps>`; `/api/telegram` stores the subscription in Upstash Redis (3 wallets per chat, 300
   total); `.github/workflows/alerts.yml` calls `/api/alerts/run` every 5 min (GitHub runs it every 5–15 min), which
-  messages once per crossing (60 min dedupe) and once on recovery. `/status` and `/stop` in the chat.
+  messages once per crossing (60 min dedupe) and once on recovery. `/status` and `/stop` in the chat. Borrow positions
+  (Kamino, marginfi, Jupiter Lend) are read on the server's RPC by the same reader as the cockpit and alert by their
+  SOL distance, or as "at or past its liquidation price" once past the protocol's threshold.
   A "below" alert ends with a link back to the site (`/w/<wallet>?pos=<position>&act=add`): the cockpit scrolls to that
   position, highlights it and, for a Jupiter position that can take collateral, shows a button for the add-collateral
   preview. The link itself never opens, builds or signs anything; query strings are not sent to analytics.
@@ -282,7 +289,8 @@ lib/rpc/        proxy logic (tested) and client (own RPC first, /api/rpc fallbac
 lib/multi/      multi-wallet: batched Jupiter reads, Phoenix rate queue, loader, merged model
 lib/watchlist/  watchlist storage, access levels (active / mine / watch); lib/settings/ own-RPC setting
 lib/data/       map + lending schemas, aggregation, queries, fetch, freshness
-lib/lending/    Kamino / marginfi / Jupiter Lend decoders, SOL-move exposure math, lending aggregation
+lib/lending/    Kamino / marginfi / Jupiter Lend decoders, SOL-move exposure math, lending aggregation; per-wallet
+                positions (wallet: discovery + batched read, loader, rows)
 lib/og/         link-card model + snapshot read; lib/waitlist/ Pro alerts waitlist (validation, rate limit, Upstash)
 scripts/        snapshot collector, parity check, fixture recorder
 test/           vitest + recorded fixtures

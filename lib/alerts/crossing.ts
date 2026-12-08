@@ -3,7 +3,15 @@
 // threshold + hysteresis, so a distance hovering around the line does not notify on every refresh.
 export const HYSTERESIS = 0.005; // 0.5 percentage points
 
-export interface Watched { id: string; label: string; distance: number | null; liquidated?: boolean; unknown?: boolean }
+export interface Watched {
+  id: string;
+  label: string;
+  distance: number | null;
+  liquidated?: boolean;
+  unknown?: boolean;
+  /** Status text detail (borrow positions: where SOL liquidates it, or why it has no SOL distance). */
+  detail?: string;
+}
 /** A wallet read: positions that could be read, plus venues that could not (errors are never "no positions"). */
 export interface ReadResult { items: Watched[]; errors: string[] }
 export const asReadResult = (r: Watched[] | ReadResult): ReadResult => (Array.isArray(r) ? { items: r, errors: [] } : r);
