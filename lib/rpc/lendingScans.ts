@@ -1,10 +1,12 @@
 // The only getProgramAccounts / getTokenAccountsByOwner requests /api/rpc forwards: the per-wallet lending discovery of
-// lib/lending/wallet.ts (and the Kamino reserve list it prices Jupiter Lend with). Each shape is exact: one program,
+// lib/lending/wallet.ts (and the Kamino reserve list it prices Jupiter Lend with) and the per-wallet GMTrade position
+// listing of lib/gmtrade/wallet.ts (Position size + discriminator + owner, a 16-byte slice). Each shape is exact: one program,
 // fixed filters with one address where a wallet / mint goes, base64, and a data slice of at most 72 bytes, so the
 // endpoint cannot be used to download program state in bulk or to scan any other program. Pure; unit-tested.
 import { KLEND_PROGRAM, KAMINO_MAIN_MARKET, OBLIGATION_SIZE, RESERVE_SIZE } from "../lending/kamino";
 import { ACCOUNT_SIZE, MARGINFI_GROUP, MARGINFI_PROGRAM } from "../lending/marginfi";
 import { DISC, JLEND_VAULTS_PROGRAM } from "../lending/jlend";
+import { GMTRADE_PROGRAM, POSITION_DISC_B58, POSITION_OWNER_AT, POSITION_SIZE } from "../gmtrade/constants";
 
 export const HAS_LENDING_SCAN = new Set(["getProgramAccounts", "getTokenAccountsByOwner"]);
 export const TOKEN_PROGRAM_ID = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
@@ -22,6 +24,8 @@ const SHAPES: Record<string, Want[][]> = {
   ],
   [MARGINFI_PROGRAM]: [[{ dataSize: ACCOUNT_SIZE }, { memcmp: { offset: 8, bytes: MARGINFI_GROUP } }, { memcmp: { offset: 40, bytes: ANY } }]],
   [JLEND_VAULTS_PROGRAM]: [[{ memcmp: { offset: 0, bytes: DISC.position } }, { memcmp: { offset: 14, bytes: ANY } }]], // position by its mint
+  // a wallet's GMTrade Position accounts
+  [GMTRADE_PROGRAM]: [[{ dataSize: POSITION_SIZE }, { memcmp: { offset: 0, bytes: POSITION_DISC_B58 } }, { memcmp: { offset: POSITION_OWNER_AT, bytes: ANY } }]],
 };
 const GPA_KEYS = new Set(["encoding", "commitment", "filters", "dataSlice"]);
 const TOK_KEYS = new Set(["encoding", "commitment", "dataSlice"]);

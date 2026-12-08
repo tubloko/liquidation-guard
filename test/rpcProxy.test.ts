@@ -4,6 +4,8 @@ import { checkLendingScan, TOKEN_PROGRAM_ID } from "../lib/rpc/lendingScans";
 import * as K from "../lib/lending/kamino";
 import * as M from "../lib/lending/marginfi";
 import * as J from "../lib/lending/jlend";
+import { discoveryFilters as gmtFilters } from "../lib/gmtrade/wallet";
+import { GMTRADE_PROGRAM, POSITION_DISC_B58 as GMT_DISC, POSITION_SIZE_SLICE as GMT_SLICE } from "../lib/gmtrade/constants";
 
 const body = (method: string, params: unknown[] = []) => JSON.stringify({ jsonrpc: "2.0", id: 7, method, params });
 const SECRET = "https://example-rpc.invalid/?api-key=SECRET123";
@@ -247,6 +249,19 @@ describe("/api/rpc: per-wallet lending discovery scans (exact shapes only)", () 
     expect(status(validate(body("getTokenAccountsByOwner", [W, { mint: W }, { encoding: "base64", dataSlice: { offset: 0, length: 72 } }])))).toBe(403);
     expect(status(validate(body("getTokenAccountsByOwner", [W, { programId: TOKEN_PROGRAM_ID }, { encoding: "base64" }])))).toBe(403); // no slice
     expect(checkLendingScan("getProgramAccounts", [K.KLEND_PROGRAM])).toMatch(/expected/);
+  });
+
+  it("forwards the GMTrade position listing of lib/gmtrade/wallet.ts and nothing wider", () => {
+    expect(ok(gpa(GMTRADE_PROGRAM, gmtFilters(W), GMT_SLICE))).toBe(true);
+    const [size, disc, owner] = gmtFilters(W);
+    expect(status(gpa(GMTRADE_PROGRAM, [size, disc], GMT_SLICE))).toBe(403); // every position of the program
+    expect(status(gpa(GMTRADE_PROGRAM, [size, owner], GMT_SLICE))).toBe(403); // no discriminator
+    expect(status(gpa(GMTRADE_PROGRAM, [{ dataSize: 9176 }, disc, owner], GMT_SLICE))).toBe(403); // markets
+    expect(status(gpa(GMTRADE_PROGRAM, [size, { memcmp: { offset: 0, bytes: W } }, owner], GMT_SLICE))).toBe(403); // other discriminator
+    expect(status(gpa(GMTRADE_PROGRAM, [size, disc, { memcmp: { offset: 88, bytes: W } }], GMT_SLICE))).toBe(403); // by market, not owner
+    expect(status(gpa(GMTRADE_PROGRAM, gmtFilters(W), null))).toBe(403); // full accounts
+    expect(status(gpa(GMTRADE_PROGRAM, gmtFilters(W), { offset: 0, length: 680 }))).toBe(403);
+    expect(GMT_DISC).toBe((disc as { memcmp: { bytes: string } }).memcmp.bytes);
   });
 
   it("a discovery scan costs 3 tokens (between a read and a transaction)", () => {

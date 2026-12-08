@@ -1,0 +1,411 @@
+{
+ "_about": "14 GMTrade liquidations (2026-12-06..08), numbers only: the TradeEvent of each liquidate transaction as GMTrade's public indexer (gmx-solana-sqd.squids.live, gmx-solana-base:prod) serves it (3 checked byte-for-byte against the TradeEvent in the transaction's inner instructions), plus the market config read from chain on 2026-12-08. No account addresses. USD values and prices x 1e20 (prices per raw token unit); amounts in raw collateral units.",
+ "liquidations": [
+  {
+   "market": "BTC/USD[USDC-USDC]",
+   "side": "short",
+   "collateral": "long token",
+   "ts": "2026-12-08T19:16:21.000000Z",
+   "before": {
+    "sizeInUsd": "39215743523925796200000",
+    "sizeInTokens": "826503",
+    "collateralAmount": "3543115"
+   },
+   "prices": {
+    "indexMin": "47732230000000000",
+    "indexMax": "47732690000000000",
+    "collateralMin": "99980000000000"
+   },
+   "pnl": "-235467959144203800000",
+   "fees": {
+    "borrowingAmount": "1705",
+    "fundingAmount": "0",
+    "orderAmount": "235341",
+    "liquidationAmount": "196118"
+   },
+   "config": {
+    "minCollateralValue": "100000000000000000000",
+    "minCollateralFactorForLiquidation": "90000000000000000",
+    "orderFeeFactorForPositiveImpact": "40000000000000000",
+    "orderFeeFactorForNegativeImpact": "60000000000000000"
+   }
+  },
+  {
+   "market": "NEAR/USD[WGMX-USDC]",
+   "side": "long",
+   "collateral": "short token",
+   "ts": "2026-12-08T19:00:50.000000Z",
+   "before": {
+    "sizeInUsd": "832115816946540702859264",
+    "sizeInTokens": "2776752819454",
+    "collateralAmount": "94866063"
+   },
+   "prices": {
+    "indexMin": "297870840000",
+    "indexMax": "298009900000",
+    "collateralMin": "99989600000000"
+   },
+   "pnl": "-5002122143409381499264",
+   "fees": {
+    "borrowingAmount": "96413",
+    "fundingAmount": "630992",
+    "orderAmount": "2995928",
+    "liquidationAmount": "4161012"
+   },
+   "config": {
+    "minCollateralValue": "100000000000000000000",
+    "minCollateralFactorForLiquidation": "500000000000000000",
+    "orderFeeFactorForPositiveImpact": "40000000000000000",
+    "orderFeeFactorForNegativeImpact": "60000000000000000"
+   }
+  },
+  {
+   "market": "FARTCOIN/USD[WSOL-USDC]",
+   "side": "long",
+   "collateral": "short token",
+   "ts": "2026-12-08T19:00:50.000000Z",
+   "before": {
+    "sizeInUsd": "1402206005811545469091840",
+    "sizeInTokens": "233285130708",
+    "collateralAmount": "185745411"
+   },
+   "prices": {
+    "indexMin": "5962170000000",
+    "indexMax": "5974170000000",
+    "collateralMin": "99989600000000"
+   },
+   "pnl": "-11320398058229109091840",
+   "fees": {
+    "borrowingAmount": "301228",
+    "fundingAmount": "12878",
+    "orderAmount": "5048466",
+    "liquidationAmount": "7011760"
+   },
+   "config": {
+    "minCollateralValue": "100000000000000000000",
+    "minCollateralFactorForLiquidation": "500000000000000000",
+    "orderFeeFactorForPositiveImpact": "40000000000000000",
+    "orderFeeFactorForNegativeImpact": "60000000000000000"
+   }
+  },
+  {
+   "market": "GMX/USD[WGMX-USDC]",
+   "side": "long",
+   "collateral": "short token",
+   "ts": "2026-12-08T18:58:12.000000Z",
+   "before": {
+    "sizeInUsd": "451592140784767957204992",
+    "sizeInTokens": "641111534904",
+    "collateralAmount": "88990692"
+   },
+   "prices": {
+    "indexMin": "694063000000",
+    "indexMax": "695486000000",
+    "collateralMin": "99988800000000"
+   },
+   "pnl": "-6620345534693005204992",
+   "fees": {
+    "borrowingAmount": "39698",
+    "fundingAmount": "0",
+    "orderAmount": "2438870",
+    "liquidationAmount": "2258214"
+   },
+   "config": {
+    "minCollateralValue": "100000000000000000000",
+    "minCollateralFactorForLiquidation": "500000000000000000",
+    "orderFeeFactorForPositiveImpact": "40000000000000000",
+    "orderFeeFactorForNegativeImpact": "60000000000000000"
+   }
+  },
+  {
+   "market": "SOL/USD[USDC-USDC]",
+   "side": "short",
+   "collateral": "long token",
+   "ts": "2026-12-08T18:44:56.000000Z",
+   "before": {
+    "sizeInUsd": "4102127989824353730560000",
+    "sizeInTokens": "681217790956",
+    "collateralAmount": "682225680"
+   },
+   "prices": {
+    "indexMin": "6107578000000",
+    "indexMax": "6107638000000",
+    "collateralMin": "99984700000000"
+   },
+   "pnl": "-58503676494568197440000",
+   "fees": {
+    "borrowingAmount": "15114406",
+    "fundingAmount": "0",
+    "orderAmount": "21711783",
+    "liquidationAmount": "20513779"
+   },
+   "config": {
+    "minCollateralValue": "100000000000000000000",
+    "minCollateralFactorForLiquidation": "200000000000000000",
+    "orderFeeFactorForPositiveImpact": "40000000000000000",
+    "orderFeeFactorForNegativeImpact": "60000000000000000"
+   }
+  },
+  {
+   "market": "GMX/USD[WSOL-USDC]",
+   "side": "long",
+   "collateral": "short token",
+   "ts": "2026-12-08T18:30:03.000000Z",
+   "before": {
+    "sizeInUsd": "1240020873018790385811456",
+    "sizeInTokens": "1762520061644",
+    "collateralAmount": "185495985"
+   },
+   "prices": {
+    "indexMin": "696780000000",
+    "indexMax": "698690000000",
+    "collateralMin": "99985700000000"
+   },
+   "pnl": "-11932144466484065811456",
+   "fees": {
+    "borrowingAmount": "182282",
+    "fundingAmount": "0",
+    "orderAmount": "4464713",
+    "liquidationAmount": "6200992"
+   },
+   "config": {
+    "minCollateralValue": "100000000000000000000",
+    "minCollateralFactorForLiquidation": "500000000000000000",
+    "orderFeeFactorForPositiveImpact": "40000000000000000",
+    "orderFeeFactorForNegativeImpact": "60000000000000000"
+   }
+  },
+  {
+   "market": "BNB/USD[WSOL-USDC]",
+   "side": "short",
+   "collateral": "short token",
+   "ts": "2026-12-08T18:11:49.000000Z",
+   "before": {
+    "sizeInUsd": "961628452000000076939264",
+    "sizeInTokens": "2190195737",
+    "collateralAmount": "239896902"
+   },
+   "prices": {
+    "indexMin": "448923500000000",
+    "indexMax": "449025600000000",
+    "collateralMin": "99991300000000"
+   },
+   "pnl": "-21825502923867123060736",
+   "fees": {
+    "borrowingAmount": "71280",
+    "fundingAmount": "500924",
+    "orderAmount": "5193245",
+    "liquidationAmount": "4808561"
+   },
+   "config": {
+    "minCollateralValue": "100000000000000000000",
+    "minCollateralFactorForLiquidation": "200000000000000000",
+    "orderFeeFactorForPositiveImpact": "40000000000000000",
+    "orderFeeFactorForNegativeImpact": "60000000000000000"
+   }
+  },
+  {
+   "market": "UNI/USD[WSOL-USDC]",
+   "side": "short",
+   "collateral": "short token",
+   "ts": "2026-12-08T18:08:33.000000Z",
+   "before": {
+    "sizeInUsd": "912506996304271841951744",
+    "sizeInTokens": "233984517747",
+    "collateralAmount": "94436072"
+   },
+   "prices": {
+    "indexMin": "3927525600000",
+    "indexMax": "3929860200000",
+    "collateralMin": "99987100000000"
+   },
+   "pnl": "-7019447405857127448256",
+   "fees": {
+    "borrowingAmount": "102402",
+    "fundingAmount": "0",
+    "orderAmount": "3285449",
+    "liquidationAmount": "4563124"
+   },
+   "config": {
+    "minCollateralValue": "100000000000000000000",
+    "minCollateralFactorForLiquidation": "250000000000000000",
+    "orderFeeFactorForPositiveImpact": "40000000000000000",
+    "orderFeeFactorForNegativeImpact": "60000000000000000"
+   }
+  },
+  {
+   "market": "LINK/USD[WSOL-USDC]",
+   "side": "short",
+   "collateral": "short token",
+   "ts": "2026-12-08T18:08:31.000000Z",
+   "before": {
+    "sizeInUsd": "951737805517490535530496",
+    "sizeInTokens": "128746055243",
+    "collateralAmount": "96073315"
+   },
+   "prices": {
+    "indexMin": "7425927000000",
+    "indexMax": "7429314000000",
+    "collateralMin": "99984200000000"
+   },
+   "pnl": "-4757065144102766469504",
+   "fees": {
+    "borrowingAmount": "44053",
+    "fundingAmount": "0",
+    "orderAmount": "3426797",
+    "liquidationAmount": "4759442"
+   },
+   "config": {
+    "minCollateralValue": "100000000000000000000",
+    "minCollateralFactorForLiquidation": "500000000000000000",
+    "orderFeeFactorForPositiveImpact": "40000000000000000",
+    "orderFeeFactorForNegativeImpact": "60000000000000000"
+   }
+  },
+  {
+   "market": "MSTR/USD[USDC-USDC]",
+   "side": "short",
+   "collateral": "long token",
+   "ts": "2026-12-08T18:08:09.000000Z",
+   "before": {
+    "sizeInUsd": "450438702399959288774656",
+    "sizeInTokens": "7056492370",
+    "collateralAmount": "91865951"
+   },
+   "prices": {
+    "indexMin": "64520000000000",
+    "indexMax": "64520000000000",
+    "collateralMin": "99987300000000"
+   },
+   "pnl": "-4846185312440711225344",
+   "fees": {
+    "borrowingAmount": "56372",
+    "fundingAmount": "35455",
+    "orderAmount": "973071",
+    "liquidationAmount": "1351488"
+   },
+   "config": {
+    "minCollateralValue": "100000000000000000000",
+    "minCollateralFactorForLiquidation": "1000000000000000000",
+    "orderFeeFactorForPositiveImpact": "20000000000000000",
+    "orderFeeFactorForNegativeImpact": "24000000000000000"
+   }
+  },
+  {
+   "market": "BNB/USD[USDC-USDC]",
+   "side": "short",
+   "collateral": "long token",
+   "ts": "2026-12-08T18:06:03.000000Z",
+   "before": {
+    "sizeInUsd": "1064434642701228332548096",
+    "sizeInTokens": "2400015432",
+    "collateralAmount": "93619585"
+   },
+   "prices": {
+    "indexMin": "446109990000000",
+    "indexMax": "446272450000000",
+    "collateralMin": "99993900000000"
+   },
+   "pnl": "-6626124175220067451904",
+   "fees": {
+    "borrowingAmount": "144672",
+    "fundingAmount": "717638",
+    "orderAmount": "5748297",
+    "liquidationAmount": "5322498"
+   },
+   "config": {
+    "minCollateralValue": "100000000000000000000",
+    "minCollateralFactorForLiquidation": "200000000000000000",
+    "orderFeeFactorForPositiveImpact": "40000000000000000",
+    "orderFeeFactorForNegativeImpact": "60000000000000000"
+   }
+  },
+  {
+   "market": "ETH/USD[USDC-USDC]",
+   "side": "short",
+   "collateral": "long token",
+   "ts": "2026-12-08T18:04:09.000000Z",
+   "before": {
+    "sizeInUsd": "499999999999999991611392",
+    "sizeInTokens": "353810194",
+    "collateralAmount": "87697728"
+   },
+   "prices": {
+    "indexMin": "1434980300000000",
+    "indexMax": "1434994500000000",
+    "collateralMin": "99988500000000"
+   },
+   "pnl": "-7715682433933008388608",
+   "fees": {
+    "borrowingAmount": "182959",
+    "fundingAmount": "145915",
+    "orderAmount": "2619301",
+    "liquidationAmount": "2500288"
+   },
+   "config": {
+    "minCollateralValue": "100000000000000000000",
+    "minCollateralFactorForLiquidation": "170000000000000000",
+    "orderFeeFactorForPositiveImpact": "40000000000000000",
+    "orderFeeFactorForNegativeImpact": "60000000000000000"
+   }
+  },
+  {
+   "market": "TRUMP/USD[WSOL-USDC]",
+   "side": "short",
+   "collateral": "short token",
+   "ts": "2026-12-08T18:03:30.000000Z",
+   "before": {
+    "sizeInUsd": "330432021845866448945152",
+    "sizeInTokens": "4372643051",
+    "collateralAmount": "93736373"
+   },
+   "prices": {
+    "indexMin": "77144700000000",
+    "indexMax": "77298600000000",
+    "collateralMin": "99989200000000"
+   },
+   "pnl": "-7567164296162151054848",
+   "fees": {
+    "borrowingAmount": "157248",
+    "fundingAmount": "1045863",
+    "orderAmount": "1189683",
+    "liquidationAmount": "1652339"
+   },
+   "config": {
+    "minCollateralValue": "100000000000000000000",
+    "minCollateralFactorForLiquidation": "500000000000000000",
+    "orderFeeFactorForPositiveImpact": "40000000000000000",
+    "orderFeeFactorForNegativeImpact": "60000000000000000"
+   }
+  },
+  {
+   "market": "NEAR/USD[WGMX-USDC]",
+   "side": "short",
+   "collateral": "short token",
+   "ts": "2026-12-08T17:59:12.000000Z",
+   "before": {
+    "sizeInUsd": "928201085795880384069632",
+    "sizeInTokens": "3151859650119",
+    "collateralAmount": "95476708"
+   },
+   "prices": {
+    "indexMin": "295831280000",
+    "indexMax": "295953820000",
+    "collateralMin": "99991800000000"
+   },
+   "pnl": "-4603817760701120510368",
+   "fees": {
+    "borrowingAmount": "247072",
+    "fundingAmount": "0",
+    "orderAmount": "5012696",
+    "liquidationAmount": "4641387"
+   },
+   "config": {
+    "minCollateralValue": "100000000000000000000",
+    "minCollateralFactorForLiquidation": "500000000000000000",
+    "orderFeeFactorForPositiveImpact": "40000000000000000",
+    "orderFeeFactorForNegativeImpact": "60000000000000000"
+   }
+  }
+ ]
+}

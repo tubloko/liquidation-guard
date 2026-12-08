@@ -19,6 +19,7 @@ import { PERPS_PROGRAM_ID, USDC_MINT, USDT_MINT, WSOL_MINT } from "../lib/tx/con
 import { decodeCreateIncreasePositionMarketRequest } from "../lib/tx/encode";
 import { parseMessage, parseTransaction, type Loaded } from "../lib/tx/wire";
 import { syntheticKey } from "./synthetic";
+import { decodeMarket as decodeGmMarket, decodePosition as decodeGmPosition } from "../lib/gmtrade/layout";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ALLOWLIST = "test/known-accounts.json";
@@ -130,6 +131,19 @@ describe("no real wallet address in fixtures, tests, scripts or docs", () => {
         if (DISC.Position.every((x, i) => b[i] === x)) expect(decodePosition(b).owner, f).toBe(fx.owner);
       }
     }
+  });
+
+  it("GMTrade fixtures: Position.owner bytes are synthetic keys, the Market holds protocol accounts only, no address in the liquidations", () => {
+    const fx = JSON.parse(fs.readFileSync(path.join(ROOT, "test/fixtures/gmtrade/sol-usdc.json"), "utf8")) as { market: { pubkey: string; data: string }; positions: { label: string; pubkey: string; owner: string; data: string }[] };
+    for (const p of fx.positions) {
+      const d = decodeGmPosition(p.pubkey, b64ToBytes(p.data));
+      expect(d.owner).toBe(syntheticKey(`gmtrade/owner-${p.label}`));
+      expect(p.pubkey).toBe(syntheticKey(`gmtrade/position-${p.label}`));
+      for (const k of [d.store, d.marketToken, d.collateralToken]) expect(allowed.has(k), short(k)).toBe(true);
+    }
+    const m = decodeGmMarket(fx.market.pubkey, b64ToBytes(fx.market.data));
+    for (const k of [m.pubkey, m.store, m.marketToken, m.indexToken, m.longToken, m.shortToken]) expect(allowed.has(k), short(k)).toBe(true);
+    expect(fs.readFileSync(path.join(ROOT, "test/fixtures/gmtrade/liquidations.json"), "utf8")).not.toMatch(IN_TEXT);
   });
 
   it("sp2: every key inside the transaction / message bytes is allowed; landed txs are signed by synthetic signers, no slot", () => {

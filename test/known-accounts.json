@@ -46,7 +46,12 @@
   "22DcjMZrMwC5Bpa5AGBsmjc5V9VuQrXG6N9ZtdUNyYGE": "marginfi bank mSOL",
   "8szGkuLTAux9XMgZ2vtY39jVSowEcpBfFfD8hXSEqdGC": "marginfi oracle input 1 of bank mSOL (PythMSOL)",
   "HmpMfL8942u22htC4EMiWgLX931g3sacXFR6KjuLgKLV": "marginfi bank USDT",
-  "3XBYLaF9wisQLaCxTgchH6xeNJGchwDauGpot1GcRMZV": "marginfi oracle input 0 of bank USDT (PythPushOracle)"
+  "3XBYLaF9wisQLaCxTgchH6xeNJGchwDauGpot1GcRMZV": "marginfi oracle input 0 of bank USDT (PythPushOracle)",
+  "Gmso1uvJnLbawvw7yezdfCDcPydwW2s2iqG3w6MDucLo": "GMTrade store program",
+  "CTDLvGGXnoxvqLyTpGzdGLg9pD6JexKxKXSV8tqqo8bN": "GMTrade Store account",
+  "CJg17Dn4xgUyEW3gKSSyteNw7LhP1o9pzm9eLtvuNjkQ": "GMTrade market SOL/USD[USDC-USDC]",
+  "6UU9sF5fryafHDYPcmVcV7ucfnYs6iMVcvb8p7SBQgTc": "GMTrade market token SOL/USD[USDC-USDC]",
+  "So1Zu7vPQQxrguzUehKAyVLpjcc769zxgBuDAsxTUMH": "GMTrade index token SOL (synthetic id)"
  },
  "placeholders": {
   "11111111111111111111111111111112": "empty-wallet fixture owner (bytes 0..0 1, no private key)",
@@ -79,6 +84,12 @@
   "sp2/wallet-14": "EKtpUxSgVeLgffxAg2LT3vgJvmMJUA9KP2moGeoYkqtC",
   "sp2/wallet-15": "7T8dUf8bzY5fEk6LJYakeZvKAfoZArrXaRVpp2B7YhrV",
   "sp2/lookup-table-01": "ArRAmLxNxr1EZD1AyD41CKiSFBWNa1bbRXsESPfhcFa8",
-  "test/attacker": "9wt9vgRr7enE9Hxz7TvWARaVVjSXSF4Q3PhrvrpZN2NP"
+  "test/attacker": "9wt9vgRr7enE9Hxz7TvWARaVVjSXSF4Q3PhrvrpZN2NP",
+  "gmtrade/owner-long": "3FK4uKd6fzFpWcmg727nrQ62WH5xZ594VT3wzogHPtGa",
+  "gmtrade/owner-short": "7t3qg4wYA8w3p33NGnVTXRRWUZhQz347ZpE2QXGKiWvm",
+  "gmtrade/position-long": "EuydG7TM1Z9UyHcfwQJhzKgkzmXZJbf7BqaDFcE4KgvV",
+  "gmtrade/position-short": "5J86B1PQvG8k3UPMQ8LEnLj6gVvueUeLYBbEFhxKKtE4",
+  "gmtrade/wallet-a": "8m88UeRMvdZEdWJHsB9ukL5ehQCsoqTtARJHoKAW6kV2",
+  "gmtrade/wallet-b": "CRMri6oLqRVCSbQERCT5mjfoRrPAVMJe9mx1WY1GoFeL"
  }
 }

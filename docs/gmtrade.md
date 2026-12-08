@@ -1,0 +1,71 @@
+# GMTrade positions (clean-room implementation)
+
+The cockpit reads every watched wallet's open **GMTrade** (GMX-Solana) perps positions from chain and shows them in the
+**GMTrade** card, in **Closest to liquidation**, the summary, the what-if slider, the in-tab alerts and the Telegram
+alerts. Code: `lib/gmtrade/*` (constants, layout, math, prices, wallet, loader, io), the allow-listed listing in
+`lib/rpc/lendingScans.ts`, rows in `lib/gmtrade/rows.ts`.
+
+**Status: unverified.** The numbers have been checked against real liquidations (below), not against GMTrade's own
+liquidation price display (it needs a connected wallet). Until that parity exists every GMTrade row is marked
+*Unverified* and is **never shown as Safe**: a position that would be Safe shows *Unverified* (risk level Unknown, so
+the board's headline cannot read Safe); Watch, Danger and Liquidated are shown and alerted, labelled unverified.
+
+## Clean-room rules
+
+GMTrade's Rust SDK / program source (`gmsol-*` crates, `gmsol-labs/gmx-solana`) and GMX v2's contracts are BUSL-1.1.
+None of it was opened, downloaded or searched. Sources used, and nothing else:
+
+1. Public documentation: GMX v2 docs (docs.gmx.io) and GMTrade docs (docs.gmtrade.xyz).
+2. The program's Anchor IDL, read from its on-chain IDL account (an interface description).
+3. Raw account data and transactions from mainnet RPC.
+4. GMTrade's public keeper API (prices, the `kind` of a position) and GMTrade's public indexer (TradeEvents of
+   liquidations, each the decoded event of a transaction; three checked byte-for-byte against the transaction).
+5. GMTrade's website, only to find those two public API origins (no wallet connected, no computation code read).
+
+Where the docs are silent, the rule was derived from on-chain observations, and the observation is recorded below.
+
+## Provenance log
+
+| Item | Value / rule | Source |
+|---|---|---|
+| Program | `Gmso1uvJnLbawvw7yezdfCDcPydwW2s2iqG3w6MDucLo` | Bitquery's public GMTrade docs name it; confirmed on chain (executable, upgradeable loader) and by its IDL account (`anchor:idl` seed): IDL `gmsol_store` 0.11.0, `address` = this program. |
+| Store | `CTDLvGGXnoxvqLyTpGzdGLg9pD6JexKxKXSV8tqqo8bN` | On chain: the one Store account (discriminator from the IDL); `store` of all 59,024 Position and 103 Market accounts. |
+| Position layout | 680 bytes; owner @56, market_token @88, collateral_token @120, kind @42, size_in_tokens @184, collateral_amount @200, size_in_usd @216, borrowing_factor @232, funding_fee_amount_per_size @248 | IDL type `Position` / `PositionState` (bytemuck, repr C; explicit padding fields), offsets computed from the IDL; every Position account on chain is 680 bytes. |
+| Market layout | 9,176 bytes; name @24, meta @88 (market/index/long/short mints), config @248, pools @1960, clocks @4008, funding factor @4136 | IDL types `Market`, `MarketConfig`, `Pools`, `PoolStorage`, `Pool`, `Clocks`, `OtherState`; all 103 markets are 9,176 bytes. |
+| Market address | PDA `["market", store, market_token_mint]` | IDL instruction `initialize_market` (account `market`, `pda.seeds`); matches 103 / 103 market accounts. |
+| Owner = wallet | Position.owner is the user's wallet | On chain: the owner of a sampled position is a system account; GMTrade's keeper API `user(owner)` returns that position. |
+| Side | kind 1 = long, 2 = short | Keeper API `user.positions.kind` = "short" for a kind-2 account; open positions split 3,459 / 3,647. TradeEvent `flags` bit 0 = long (the PnL formula matches with it on 400 / 400 liquidations). |
+| Empty accounts | A position account with size 0 is kept after a close (52k of 59k) | On chain; the listing slices `size_in_usd` and skips zeros. |
+| Units | USD and factors x 1e20; prices = USD x 1e20 per raw token unit | IDL constant `MARKET_USD_UNIT` = 1e20; keeper API prices (e.g. USDC 0.99989 = 99988700000000 x 1e6 / 1e20) equal the TradeEvent prices of the same tokens. |
+| Prices | keeper API `tokens(store, pubkeys)`: min, max, ts, isOpen; decimals and name from `meta` | GMTrade web app bundle names `keeper-prod-api.gmtrade.xyz/graphql`; schema by GraphQL introspection. On-chain `PriceFeed` accounts are written only at keeper execution: 17 of 4,695 younger than 10 min on 2026-12-08, so they are not used. |
+| Mark | (min + max) / 2 | GMX docs, Trading → Positions and order types → "Mark price". |
+| PnL | long: size_in_tokens x index.min − size_in_usd; short: size_in_usd − size_in_tokens x index.max | GMX docs ("PnL uses minPrice for longs and maxPrice for shorts"); equals the program's `pnl` in 400 / 400 liquidation TradeEvents (exact). |
+| Collateral value | collateral_amount x collateral.min | GMX docs, Liquidations ("collateralTokenPrice.min regardless of side"). |
+| Borrow fee | size_in_usd x (cumulative factor of the side − position's factor) / 1e20, in USD; `borrowing_factor` pool: long_token_amount = longs, short_token_amount = shorts | GMX docs, Fees → Borrow fees (formula). Side mapping and units from TradeEvents: before/after borrowing factor x size = `total_borrowing_fee_amount` x collateral price on 501 / 517 closes and 329 / 330 liquidations (the rest: capped by insolvency); 1,000 / 1,000 events consistent with the side mapping. |
+| Borrow rate | kink: base x usage (+ above-optimal slope beyond optimal), power model when optimal = 0; usage = max(reserved / (pool x reserve_factor), OI / (pool x open_interest_reserve_factor)) ≤ 1; reserved = OI in tokens x index.max (longs) / OI USD (shorts); pool = the side token's amount x min price (pure pools: half); only the side with the larger OI pays | Rate models and "only the larger side pays": GMX docs, Fees → Rate models. The usage definition is **not** in the docs: it was fitted on chain by polling all 103 markets every 30 s and dividing the growth of each cumulative factor by the growth of the borrowing clock: 43 / 48 measured intervals within 2% of this model (the rest 3–18% off, attributed to prices moving inside the interval). The cockpit therefore prefers a **measured** rate (two market updates ≥ 60 s apart seen in the session) and labels the model value "≈". |
+| Funding fee | amount = ceil(size_in_usd x Δ(funding amount per size) / 1e30) in collateral units; per-size entry of the side's pool for the collateral (long token / short token) | IDL constant `FUNDING_AMOUNT_PER_SIZE_ADJUSTMENT` = 1e10 (x `MARKET_USD_UNIT`); TradeEvents: size x Δ / `funding_fee_amount` = 1.000e30 (median of 259 closes and 255 liquidations). |
+| Pure pools | In a pool with `is_pure` = 1 both collateral halves accumulate in `long_token_amount`; the per-collateral value is half | IDL doc of `Pool.is_pure`. Observed: fresh positions in SOL/USD[USDC-USDC] store exactly half of the market's entry; the entry grows at 2 x the funding factor while positions accrue 1 x (8 markets polled). |
+| Funding rate | `funding_factor_per_second` (signed, x 1e20): > 0 longs pay; payer cost = size x \|f\| x seconds; receiver income scaled by paying OI / receiving OI | GMX docs, Fees → Adaptive funding / Accrual and settlement. Observed: per-position accrual over ≥ 1 h is ~1.0 x f (mode of 5,435 paying positions). |
+| Projection | borrow and funding projected from the market's clocks to now at the current rates | GMX docs ("accrues continuously … settled when you modify or close"). |
+| Close fee | size x order fee factor: positive-impact factor when closing reduces the long/short OI imbalance, else negative-impact factor; no user discount | GMX docs, Fees → Open / close fees (0.04% / 0.06% rule); factors from `MarketConfig`. Observed fees on liquidations: 0.9–6.0 bps of size (discounts lower it), so ours is the upper end. |
+| Liquidation rule | collateral value + PnL − borrow − funding − close fee < max(min_collateral_value, size x min_collateral_factor_for_liquidation) | GMTrade docs, About → Trading ("collateral − losses − fees" below a % of size); GMX docs, Liquidations (threshold, `MIN_COLLATERAL_USD` floor, liquidation fee excluded). That the **close fee is included** is not stated in the docs: with it, 396 / 400 liquidation TradeEvents were below the threshold at execution (median 1.6 bps of size below); without it, 289 / 400 would have been above it, which a liquidation cannot be. |
+| Price impact | not modelled | GMX docs: capped negative impact counts, capped by `MAX_POSITION_IMPACT_FACTOR_FOR_LIQUIDATIONS`. That cap (`max_position_impact_factor_for_liquidations`) is 0 in all 103 GMTrade markets (2026-12-08). A market with a non-zero cap gets a row note. |
+| Market closed | while the index token's keeper price says `isOpen: false`, `market_closed_min_collateral_factor_for_liquidation` (when > 0) replaces the liquidation factor | GMX docs, Liquidations (TradFi off-hours factor); field in the IDL `MarketConfig`. **Not checked** against an off-hours liquidation yet. |
+| Linked collateral | collateral named `X` or `WX` on an `X` index (WSOL on SOL) moves with the price in the liquidation price; other volatile collateral is held at its current price | Keeper API `meta.name`; modelling choice, stated on the row. |
+| Distance | (mark − liq) / mark for longs, (liq − mark) / mark for shorts | Same as the other venues. Liquidated = liquidatable at the keeper's current min / max prices. |
+| Price age | older than 5 min → Unknown | Keeper API `heartbeatDuration` = 120 s. |
+
+## Read path and RPC budget
+
+| Step | Calls |
+|---|---|
+| Listing (per wallet, every 5 min, or Retry) | 1 `getProgramAccounts`: GMTrade program, `dataSize` 680, discriminator @0, owner @56, a 16-byte slice of `size_in_usd`. `/api/rpc` forwards exactly this shape (`lib/rpc/lendingScans.ts`), costs it as a scan (3 tokens + the per-IP scan budget) and caps the answer at 2 MB like every other call. |
+| Refresh (every 20 s, visible tab only) | 1 `getMultipleAccounts` for all wallets: open positions + their Market accounts (known from the previous read; a second call only for a market not seen before; split per 100 keys). |
+| Prices (same refresh) | 1 POST to `keeper-prod-api.gmtrade.xyz/graphql` with the Store and the index / long / short / collateral **mints** only. Its origin is in the CSP `connect-src` (`lib/security/csp.mjs`). |
+
+So a wallet costs 1 account read share + 1 price request share per refresh and 1 scan per 5 min. The Telegram worker
+does the same per wallet on the server's RPC.
+
+## Self-check
+
+See the report section at the end of this file (filled by the self-check run).

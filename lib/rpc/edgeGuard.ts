@@ -21,13 +21,13 @@ const LOCAL_RE = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/;
 export const BURST = 60;
 export const REFILL_PER_S = 2;
 export const TX_COST = 5;
-/** Per-wallet lending discovery scans (lib/rpc/lendingScans.ts): heavier for the upstream than an account read. */
+/** Per-wallet discovery scans (lending and GMTrade, lib/rpc/lendingScans.ts): heavier for the upstream than an account read. */
 export const SCAN_COST = 3;
 /**
  * Scans also have a budget of their own per IP (per Edge instance), on top of the general one: SCAN_BURST at once,
- * then SCAN_REFILL_PER_S (15 per minute). A cold start of ~5 wallets (3-5 scans each) fits the burst; 20 wallets
- * re-discovered every 5 min need ~12 scans per minute. More wallets are discovered over the next refreshes: the
- * client queues them (lib/lending/loader.ts) instead of reporting a failure.
+ * then SCAN_REFILL_PER_S (15 per minute). A cold start of ~5 wallets (3-5 lending scans + 1 GMTrade scan each) fits
+ * the burst; 20 wallets re-discovered every 5 min need ~16 scans per minute. More wallets are discovered over the
+ * next refreshes: the clients queue them (lib/lending/loader.ts, lib/gmtrade/loader.ts) instead of reporting a failure.
  */
 export const SCAN_BURST = 30;
 export const SCAN_REFILL_PER_S = 0.25;
