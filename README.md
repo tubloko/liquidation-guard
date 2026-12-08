@@ -30,6 +30,9 @@ SOL, BTC and ETH gets liquidated, rebuilt from chain by GitHub Actions about eve
 No keys, no accounts, no custody. The only signature ever requested is the add-collateral transaction you review
 (never `signMessage`).
 
+Page views are counted with Vercel Web Analytics (no cookies). Before a view is counted, `/w/<address>` becomes
+`/w/[address]` and query strings are dropped, so wallet addresses never reach analytics (`components/SiteAnalytics.tsx`).
+
 > Status: work in progress for the Solana perps hackathon (December 2026). The add-collateral path is **not yet proven
 > on mainnet by our build**: it is byte-identical to real mainnet transactions of the same instruction and passes
 > simulation for real positions, but no transaction from this app has landed yet.

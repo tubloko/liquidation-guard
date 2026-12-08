@@ -8,6 +8,7 @@ import ThemeToggle, { THEME_SCRIPT } from "@/components/ui/ThemeToggle";
 import WalletsLink from "@/components/watchlist/WalletsLink";
 import { RpcSettingsButton } from "@/components/settings/RpcSettings";
 import { Github, Layers, Logo } from "@/components/ui/icons";
+import SiteAnalytics from "@/components/SiteAnalytics";
 
 const sans = Geist({ subsets: ["latin"], variable: "--font-sans-loaded", display: "swap" });
 const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-mono-loaded", display: "swap" });
@@ -75,7 +76,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <span className="flex items-center gap-2">
                 <Logo size={18} /> Liquidation Guard
               </span>
-              <span>No keys, no accounts, no custody. Reads only, except one action you sign in your own wallet (add collateral on Jupiter Perps). The watchlist and RPC setting are stored only in this browser; the wallet addresses you view are sent to the services that read them (Solana RPC, Jupiter and Phoenix APIs) and a /w/&lt;address&gt; link reaches this site&apos;s request logs.</span>
+              <span>No keys, no accounts, no custody. Reads only, except one action you sign in your own wallet (add collateral on Jupiter Perps). The watchlist and RPC setting are stored only in this browser; the wallet addresses you view are sent to the services that read them (Solana RPC, Jupiter and Phoenix APIs) and a /w/&lt;address&gt; link reaches this site&apos;s request logs. Page views are counted with Vercel Web Analytics: no cookies, and wallet addresses are removed from the page address before it is counted.</span>
               <span className="flex items-center gap-1 sm:ml-auto">
                 <a className="btn btn-ghost btn-sm" href="https://github.com/tubloko/liquidation-guard" target="_blank" rel="noreferrer">
                   <Github size={15} /> Open source (MIT)
@@ -89,6 +90,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </p>
           </footer>
         </WalletProvider>
+        <SiteAnalytics />
       </body>
     </html>
   );
