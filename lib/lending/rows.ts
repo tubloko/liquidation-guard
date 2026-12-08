@@ -6,7 +6,8 @@ import { venueStale, type VenueState } from "../multi/loader";
 import type { WalletTag } from "../watchlist/types";
 import type { Watched } from "../alerts/crossing";
 import { fmtAge } from "../format";
-import { positionPair, PROTOCOL_NAME, type LendingPosition, type LendingWallet } from "./wallet";
+import { positionPair, PROTOCOL_NAME } from "./labels";
+import type { LendingPosition, LendingWallet } from "./wallet";
 
 export type LendingRow = LendingPosition & {
   /** `${owner}|${position id}`: unique across wallets (the same id scheme as the perps rows). */

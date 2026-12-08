@@ -16,7 +16,7 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { useMultiWallet, POSITIONS_MS } from "@/lib/hooks/useMultiWallet";
 import { useLending } from "@/lib/hooks/useLending";
 import { byLendingRisk, closestLending, lendingCardState, lendingRisk, lendingRows, lendingWatched, type LendingRow } from "@/lib/lending/rows";
-import { PROTOCOL_NAME, positionPair } from "@/lib/lending/wallet";
+import { PROTOCOL_NAME, positionPair } from "@/lib/lending/labels";
 import type { LendingProtocol } from "@/lib/data/lendingSchema";
 import { usePolling } from "@/lib/hooks/usePolling";
 import { useWatchlist } from "@/lib/hooks/useWatchlist";

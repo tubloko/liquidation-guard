@@ -19,7 +19,8 @@ import { useBoard } from "@/components/board/context";
 import { DistanceBar, RiskBadge, riskLevel } from "@/components/ui/risk";
 import { WalletChip } from "@/components/watchlist/WalletChip";
 import type { LendingRow } from "@/lib/lending/rows";
-import { positionPair, PROTOCOL_NAME, RULE, type LendingLeg, type Trigger } from "@/lib/lending/wallet";
+import { positionPair, PROTOCOL_NAME, RULE } from "@/lib/lending/labels";
+import type { LendingLeg, Trigger } from "@/lib/lending/wallet";
 
 export function LendingLevelsCard(slot: CardSlot) {
   const poll = usePolling("lending:SOL", (s) => fetchLendingMap("SOL", s), 300_000);

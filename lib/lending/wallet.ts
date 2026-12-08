@@ -31,6 +31,8 @@ import * as J from "./jlend";
 import * as K from "./kamino";
 import * as M from "./marginfi";
 import { tokenSymbol } from "./tokens";
+// Labels live in ./labels.ts (no decoder code: the board imports them in its first load); re-exported here.
+export { positionPair, PROTOCOL_NAME, RULE } from "./labels";
 
 export const TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
 /** Kamino main market's SOL reserve and marginfi's plain Pyth SOL bank: the SOL reference price of each protocol
@@ -165,11 +167,6 @@ export interface LendingWallet {
   pending?: Partial<Record<LendingProtocol, true>>;
 }
 
-export const RULE: Record<LendingProtocol, string> = {
-  kamino: "Liquidatable when borrow-factor-adjusted debt ≥ Σ deposits × liquidation threshold (in an elevation group: the group's threshold, borrow factor 1), at each reserve's last refreshed price.",
-  marginfi: "Liquidatable when Σ liabilities × (price + conf) × maintenance liability weight ≥ Σ assets × (price − conf) × maintenance asset weight (e-mode boosts applied; isolated assets count 0), at each bank's own oracle.",
-  jlend: "Liquidatable when the position's tick ratio > debt per collateral × the vault's liquidation threshold; priced here with on-chain Kamino reserve prices, not Jupiter Lend's own oracle (±0.3%).",
-};
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 160);
 const enc = new TextEncoder();
@@ -669,10 +666,3 @@ function jlNonSolExposure(p: J.JPosition, v: J.JVault, px: (m: string) => number
 
 const sum = (legs: LendingLeg[]) => legs.reduce((s, l) => s + l.usd, 0);
 
-/** One-line label of a position: "JitoSOL / USDC" (collateral symbols / debt symbols). */
-export function positionPair(p: Pick<LendingPosition, "collateral" | "debt">): string {
-  const s = (ls: LendingLeg[]) => (ls.length ? ls.map((l) => l.symbol).join("+") : "—");
-  return `${s(p.collateral)} / ${s(p.debt)}`;
-}
-
-export const PROTOCOL_NAME: Record<LendingProtocol, string> = { kamino: "Kamino", marginfi: "marginfi", jlend: "Jupiter Lend" };
