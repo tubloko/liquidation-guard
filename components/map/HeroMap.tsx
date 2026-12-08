@@ -2,7 +2,8 @@
 // Home hero: the live market liquidation map (real snapshot + live mark), with a market switch.
 import Link from "next/link";
 import { useState } from "react";
-import { usePolling } from "@/lib/hooks/usePolling";
+import { usePolling, type PollState } from "@/lib/hooks/usePolling";
+import type { MarketMap } from "@/lib/data/mapSchema";
 import { fetchMarketMap } from "@/lib/data/fetchMap";
 import { liquidatedWithin } from "@/lib/data/queries";
 import { useLiveMark } from "@/lib/hooks/useLiveMarks";
@@ -13,9 +14,11 @@ import LiquidationHistogram from "./LiquidationHistogram";
 
 const SYMBOLS: MarketSymbol[] = ["SOL", "BTC", "ETH"];
 
-export default function HeroMap() {
+/** `sol`: the SOL snapshot the landing already polls (shared with the scroll story), so SOL is not fetched twice. */
+export default function HeroMap({ sol }: { sol?: PollState<MarketMap> }) {
   const [symbol, setSymbol] = useState<MarketSymbol>("SOL");
-  const map = usePolling(`map:${symbol}`, (s) => fetchMarketMap(symbol, s), 120_000);
+  const own = usePolling(sol && symbol === "SOL" ? null : `map:${symbol}`, (s) => fetchMarketMap(symbol, s), 120_000);
+  const map = sol && symbol === "SOL" ? sol : own;
   const live = useLiveMark(symbol, 10_000);
   const m = map.data;
   const mark = live.data ?? m?.mark ?? null;
@@ -29,15 +32,11 @@ export default function HeroMap() {
           <p className="eyebrow flex items-center gap-2">
             <span className="live-dot" data-live={!!m} /> Live liquidation map
           </p>
+          {/* Same line and width before and after the snapshot arrives (the count sits in a fixed-width slot): a line
+              that grew on load was measured as the page's largest contentful paint, seconds after first paint. */}
           <p className="mt-1 text-sm text-muted">
-            {m ? (
-              <>
-                <span className="num font-medium text-ink">{(m.totals.long.n + m.totals.short.n).toLocaleString("en-US")}</span> open {symbol} positions
-                on Jupiter Perps
-              </>
-            ) : (
-              "Every open position, decoded from chain"
-            )}
+            <span className="num inline-block min-w-[3.2em] font-medium text-ink">{m ? (m.totals.long.n + m.totals.short.n).toLocaleString("en-US") : "…"}</span> open {symbol} positions on
+            Jupiter Perps
           </p>
         </div>
         <div className="seg" role="tablist" aria-label="Market">

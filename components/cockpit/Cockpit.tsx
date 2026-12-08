@@ -47,7 +47,6 @@ import { RpcSettingsButton, useCustomRpc } from "@/components/settings/RpcSettin
 import { useCopy } from "@/components/ui/hooks";
 import { riskLevel } from "@/components/ui/risk";
 import { Alert, Check, Copy, External, Swap } from "@/components/ui/icons";
-import Odometer from "@/components/ui/Odometer";
 
 const EMPTY = {};
 const SOL_ONLY: MarketSymbol[] = ["SOL"];
@@ -260,7 +259,7 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
   ) : null;
 
   // ---- board ------------------------------------------------------------------------------------------------------
-  const { preset, layout, hydrated, ref: boardRef, change: changePreset, focusCard, said } = useBoardLayout();
+  const { preset, layout, visible, more, reveal, hydrated, ref: boardRef, change: changePreset, focusCard, said } = useBoardLayout();
   const customRpc = useCustomRpc() !== null;
   const sel = only ? tags[only] : null;
   const [copied, copy] = useCopy();
@@ -435,7 +434,7 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
       {/* Headless: alerts run for every scope whatever the board shows (even a layout without the Alerts card). */}
       <AlertRunner rows={alertRows} wallets={addresses} />
       <BoardProvider value={board}>
-        <Board ref={boardRef} layout={layout} hydrated={hydrated} />
+        <Board ref={boardRef} layout={visible} more={more} onReveal={reveal} hydrated={hydrated} />
       </BoardProvider>
       <p className="sr-only" aria-live="polite">
         {said}
@@ -466,23 +465,5 @@ function EmptyWatchlist() {
       </p>
       <AddressInput />
     </section>
-  );
-}
-
-export function Stat({ label, value, sub, state, level, badge, icon, testId, raw, tint }: { label: string; value: string | null; sub?: string; state?: string; level?: string; badge?: React.ReactNode; icon?: React.ReactNode; testId?: string; raw?: number; /** Number behind `value` when it is not `raw`: direction of the odometer tint. */ tint?: number }) {
-  return (
-    <div className="tile min-w-0 p-3 sm:p-4" data-state={state} data-level={level} data-testid={testId} data-value={raw}>
-      <div className="flex items-center justify-between gap-2">
-        <span className="flex items-center gap-1.5 truncate text-xs text-muted">
-          {icon}
-          {label}
-        </span>
-        <span className="hidden sm:inline-flex">{badge}</span>
-      </div>
-      <div className="num lvl-text mt-1.5 truncate text-xl font-semibold tracking-tight sm:text-[1.7rem] sm:leading-8">
-        {value === null ? <span className="skeleton">00000</span> : value === "—" ? value : <Odometer text={value} value={tint ?? raw} />}
-      </div>
-      {sub && <div className="mt-0.5 truncate text-[11px] text-faint">{sub}</div>}
-    </div>
   );
 }

@@ -86,6 +86,11 @@ for (const vp of VIEWPORTS)
       // 1. Landing
       await page.goto(BASE, { waitUntil: "networkidle" });
       if (!(await page.getByPlaceholder(/wallet address/i).count())) note(`${tag}/home: no address input`);
+      // the story: counters filled from the snapshot; static (all four captions) under reduced motion
+      await page.locator('[data-testid="story-usd"]').waitFor({ timeout: 20_000 }).catch(() => note(`${tag}/home: no story`));
+      await page.waitForFunction(() => /\$/.test(document.querySelector('[data-testid="story-price"]')?.textContent ?? ""), null, { timeout: 20_000 }).catch(() => note(`${tag}/home: the story has no numbers`));
+      const caps = await page.locator(".story .cap.on").count();
+      if (caps !== (motion === "reduced" ? 4 : 1)) note(`${tag}/home: ${caps} story captions shown`);
       await page.waitForTimeout(800);
       await snap("home");
 
@@ -93,7 +98,12 @@ for (const vp of VIEWPORTS)
       await page.goto(`${BASE}/w/${WALLET}`, { waitUntil: "domcontentloaded" });
       await preset("perps");
       await page.reload({ waitUntil: "domcontentloaded" });
-      await board("wallet", ["closest", "summary", "whatif", "jup", "phx", "map", "move5", "move10", "alerts", "collateral", "trust", "wallets"]);
+      // phones start with fewer cards; the rest are in the "More cards" list under the board
+      await board("wallet", vp.isMobile ? ["closest", "summary", "whatif", "jup", "phx", "alerts", "wallets"] : ["closest", "summary", "whatif", "jup", "phx", "map", "move5", "move10", "alerts", "collateral", "trust", "wallets"]);
+      if (vp.isMobile) {
+        const more = await page.$$eval('[data-testid="more-cards"] [data-more]', (els) => els.map((e) => e.dataset.more));
+        if (more.join() !== "map,move5,move10,collateral,trust") note(`${tag}/wallet: More cards lists ${more.join()}`);
+      } else if (await page.locator('[data-testid="more-cards"]').count()) note(`${tag}/wallet: More cards shown on a wide screen`);
       if (await page.locator('[data-testid="mark-ticker"]').count() !== (vp.width >= 1280 ? 1 : 0)) note(`${tag}/wallet: the header ticker is ${vp.width >= 1280 ? "missing" : "mounted on a narrow screen"}`);
       await page.goto(`${BASE}/wallets`, { waitUntil: "domcontentloaded" });
       if (!(await page.locator('section[aria-label="Watchlist"]').count())) note(`${tag}/wallets: no wallet manager`);
@@ -136,7 +146,8 @@ for (const vp of VIEWPORTS)
           };
           look();
         }));
-        if (firstBoard !== 15) note(`${tag}/story: the first board after a reload had ${firstBoard} cards (the stored preset has 15)`);
+        const want = vp.isMobile ? 8 : 15;
+        if (firstBoard !== want) note(`${tag}/story: the first board after a reload had ${firstBoard} cards (expected ${want})`);
         await page.locator('[data-testid="preset-switch"] [data-preset="all"][aria-pressed="true"]').waitFor({ timeout: 10_000 }).catch(() => note(`${tag}/story: the preset did not survive a reload`));
       }
       await ctx.close();

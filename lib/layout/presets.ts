@@ -57,6 +57,23 @@ export const PRESETS: Record<PresetId, { label: string; hint: string } & BoardLa
   },
 };
 
+/**
+ * Phones (board width up to 640 px) start with fewer cards: a full board is many screens tall there (SPEC R8).
+ * The rest are one tap away in the "More cards" list under the board. Applies to the preset defaults only; a layout
+ * the user arranged is shown as arranged.
+ */
+export const PHONE_CARDS: Record<PresetId, readonly CardId[]> = {
+  perps: ["closest", "summary", "whatif", "jup", "phx", "alerts", "wallets"],
+  borrower: ["closest", "lendlvl", "borrow", "alerts", "wallets", "collateral"],
+  all: ["closest", "summary", "whatif", "jup", "phx", "lendlvl", "alerts", "wallets"],
+};
+
+/** Split a layout for a phone: `visible` keeps the board order; `more` are the cards left for the list. */
+export function phoneSplit(layout: BoardLayout, preset: PresetId, revealed: ReadonlySet<CardId> = new Set()): { visible: BoardLayout; more: CardId[] } {
+  const keep = (id: CardId) => PHONE_CARDS[preset].includes(id) || revealed.has(id);
+  return { visible: { order: layout.order.filter(keep), sizes: layout.sizes }, more: layout.order.filter((id) => !keep(id)) };
+}
+
 export const isCardId = (x: unknown): x is CardId => typeof x === "string" && (CARD_IDS as readonly string[]).includes(x);
 export const isPresetId = (x: unknown): x is PresetId => typeof x === "string" && (PRESET_IDS as readonly string[]).includes(x);
 export const defaultSize = (id: CardId): CardSize => CARD_SIZES[id][0];

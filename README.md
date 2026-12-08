@@ -171,7 +171,14 @@ The cockpit (`/w/<address>`, `/wallets`) is a board of cards ("Waterline" redesi
 Borrower / Everything) deal a ready set of cards, and the chosen role is kept in this browser
 (`localStorage["lg:layout:v1"]`). Every card has the same shell: header, risk rail, a provenance line saying how its
 number is made, and loading / empty / error / stale states. "Borrow positions" (per-wallet lending positions) is shown
-as planned: nothing reads them yet, so it shows no numbers. Reordering, resizing and hiding cards is not built yet.
+as planned: nothing reads them yet, so it shows no numbers. Reordering, resizing and hiding cards is not built yet. On phones a preset starts with fewer cards; the rest are in a
+"More cards" list under the board.
+
+Navigation between the home page, the cockpit and the map runs as a view transition where the browser supports it (the
+map card is one shared element across the three); elsewhere, and with reduced motion, it is a plain page change. The
+home page tells the product in one scroll: the scroll position is a SOL price, and the counters show what the real
+snapshot says that move liquidates (`lib/story/sweep.ts`, checked against the snapshot in `test/sweep.test.ts`). Its
+headlines use Instrument Serif, self-hosted by `next/font` and loaded on that page only.
 In-tab alerts are checked by the cockpit itself for all wallets and for each wallet at once, so they do not depend on
 the selected wallet or on which cards are on the board. Frame, request-rate and contrast measurements: [`MEASUREMENTS.md`](docs/design/2026-12-08-redesign/MEASUREMENTS.md).
 
@@ -184,10 +191,9 @@ npm run build && npm run start -- --port 3200
 npm run screenshots -- --label after            # add --theme light for the light theme; --multi a,b,... adds wallets
 ```
 
-`/design` is the sample-data reference the multi-wallet cockpit was built from (watchlist, wallet groups, switch prompt,
-own-RPC setting) and `/design/board` is the card board with synthetic positions (used for the `waterline-step2-*`
-screenshots, `scripts/waterline-screenshots.mjs`, and for the re-deal frame measurement, `scripts/measure-redeal.mjs`).
-Both answer 404 unless the server runs with `DESIGN_PREVIEW=1`.
+`/design/board` is the card board with synthetic positions (used for the `waterline-step2-*` screenshots,
+`scripts/waterline-screenshots.mjs`, and for the re-deal frame measurement, `scripts/measure-redeal.mjs`). It answers
+404 unless the server runs with `DESIGN_PREVIEW=1`.
 
 ## Run locally
 

@@ -52,7 +52,7 @@ function specs(n: number, base: Record<string, number>): Spec[] {
 }
 
 export default function BoardStory({ rows: n, technique }: { rows: number; technique?: RedealTechnique }) {
-  const { preset, layout, hydrated, ref, change, focusCard, said } = useBoardLayout(technique);
+  const { preset, visible, more, reveal, hydrated, ref, change, focusCard, said } = useBoardLayout(technique);
   const live = useLiveMarks(STORY_MARKETS, LIVE_MARKS_MS);
   const maps = usePolling("story-maps", async (signal) => {
     const res = await Promise.allSettled(["SOL", "BTC", "ETH"].map((m) => fetchMarketMap(m, signal)));
@@ -155,7 +155,7 @@ export default function BoardStory({ rows: n, technique }: { rows: number; techn
       <TrustBar mapGeneratedAt={liveMaps.SOL?.generatedAt} />
       <AlertRunner rows={alertRows} wallets={WALLETS.map((w) => w.address)} />
       <BoardProvider value={board}>
-        <Board ref={ref} layout={layout} hydrated={hydrated} />
+        <Board ref={ref} layout={visible} more={more} onReveal={reveal} hydrated={hydrated} />
       </BoardProvider>
       <p className="sr-only" aria-live="polite">
         {said} {note}

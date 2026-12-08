@@ -153,3 +153,22 @@ Findings:
 - Not a new pair, found while measuring: the existing light-theme **Safe badge** (`--safe` on its 13% tint) is 4.23:1,
   under AA for 11 px bold text. Existing `--long` / `--short` text on `--surface-2` in the light theme is 3.57 / 4.10.
   Left unchanged in these steps (the spec keeps existing token values); worth a separate fix.
+
+## 4. Lighthouse, landing page, mobile (step 4)
+
+Lighthouse 13.7.0 (`npx lighthouse <url> --only-categories=performance --form-factor=mobile`, default simulated
+throttling), headless system Chrome, production build served locally (`next start`), three runs each.
+
+| | Performance score | FCP | LCP | TBT | CLS | Speed index |
+|---|---|---|---|---|---|---|
+| Home page before step 4 (commit `7e65a1d`) | 100 / 85 / 85 | 0.76 s | 0.76 / 4.32 / 4.31 s | 3–12 ms | 0 | 0.75–1.54 s |
+| New landing, first build | 83 / 84 / 84 | 0.90 s | 4.59–4.83 s | 16–62 ms | 0 | 1.20–1.23 s |
+| New landing, as committed | **100 / 100 / 100** | 0.91 s | 0.91 s | 5–11 ms | 0 | 1.22–1.24 s |
+
+What moved it: on both the old and the first new page, every hero element faded in from opacity 0, so nothing counted
+as painted with the first frame and the largest paint was attributed to a line in the hero map a moment later, after
+the scripts (simulated LCP 4.3–4.8 s). The headline now rises with a transform only, so it is the largest paint and
+lands with the first frame. First paint is about 0.15 s later than before (more CSS and the serif).
+
+Limits: a local server (no real network latency or CDN), simulated throttling, three runs. Not measured: the deployed
+site, a real phone, scrolling performance of the story (only checked that it renders and that its numbers are right).

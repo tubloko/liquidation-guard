@@ -484,6 +484,13 @@ body {
 .rise-2 { animation-delay: 70ms; }
 .rise-3 { animation-delay: 140ms; }
 .rise-4 { animation-delay: 210ms; }
+/* The headline is the page's largest paint: it rises (transform) but is never transparent, so it is painted with the
+   first frame instead of a few hundred ms later, after the scripts (measured with Lighthouse, MEASUREMENTS.md). Unlayered, like .rise itself. */
+.hero h1.rise { animation-name: rise-y; }
+@keyframes rise-y {
+  from { transform: translateY(8px); }
+  to { transform: none; }
+}
 .thud { animation: thud 320ms cubic-bezier(0.3, 0.7, 0.3, 1); }
 .flash { animation: flash 520ms ease-out both; }
 .sheet-in { animation: sheet-up 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
@@ -819,6 +826,15 @@ body {
 @keyframes card-in {
   from { opacity: 0; transform: translateY(26px) scale(0.97); }
 }
+.more-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-card);
+}
 .pagehead {
   display: flex;
   flex-wrap: wrap;
@@ -1063,6 +1079,315 @@ table.pos {
 ::view-transition-group(topbar) { z-index: 10; }
 ::view-transition-old(topbar),
 ::view-transition-new(topbar) { animation: none; }
+
+/* ---- Waterline: landing (components/home) ----------------------------------------------------------------------
+   Display serif only here and only for headlines; italic --muted is the second voice inside a headline. */
+.landing .display {
+  font-family: var(--font-display-loaded), "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.landing .display em { font-style: italic; color: var(--muted); }
+.landing .lede {
+  max-width: 34rem;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 40px;
+  align-items: center;
+  padding: 32px 0 64px;
+}
+.hero h1 {
+  font-size: clamp(2.6rem, 6.2vw, 4.9rem);
+  line-height: 0.98;
+}
+.stage3d { perspective: 1400px; }
+.herocard {
+  position: relative;
+  transform: rotateX(calc(var(--ry, 0) * -5deg + 4deg)) rotateY(calc(var(--rx, 0) * 7deg - 9deg));
+  transform-style: preserve-3d;
+  transition: transform 500ms var(--ease-out);
+}
+.herocard .float {
+  position: absolute;
+  right: -14px;
+  bottom: -22px;
+  width: min(250px, 62%);
+  transform: translateZ(60px);
+  box-shadow: var(--shadow-lift);
+}
+/* M4 reading progress: 2 px under the header, pure scroll-driven CSS where supported, hidden otherwise */
+.progress {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 56px;
+  z-index: 29;
+  height: 2px;
+  background: var(--accent);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  pointer-events: none;
+}
+@supports (animation-timeline: scroll()) {
+  [data-motion="full"] .progress {
+    animation: grow-x linear both;
+    animation-timeline: scroll(root);
+  }
+}
+@keyframes grow-x { to { transform: scaleX(1); } }
+
+/* M3 the Sweep: a tall section with a sticky stage; the scroll position is the price */
+.story {
+  position: relative;
+  height: 380vh;
+}
+.story .stage {
+  position: sticky;
+  top: 56px;
+  height: calc(100vh - 56px);
+  height: calc(100svh - 56px);
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.6fr);
+  gap: 36px;
+  align-items: center;
+  padding: 20px 0;
+}
+.caps {
+  position: relative;
+  min-height: 270px;
+}
+.cap {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  justify-content: center;
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity var(--t-slow) var(--ease-out), transform var(--t-slow) var(--ease-out);
+  pointer-events: none;
+}
+.cap.on {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+.cap h2 {
+  font-size: clamp(1.9rem, 3.4vw, 3rem);
+  line-height: 1.02;
+}
+.cap p:not(.eyebrow) {
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.6;
+  max-width: 28rem;
+}
+.scene {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.counter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 22px;
+}
+.counter .n {
+  font-size: clamp(2.2rem, 5.4vw, 4.2rem);
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  line-height: 1;
+}
+.story-chart {
+  height: min(48vh, 420px);
+  padding: 0;
+}
+.story-chart canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.scrollhint {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.scrollhint i {
+  width: 1px;
+  height: 26px;
+  background: linear-gradient(var(--accent), transparent);
+  animation: hint 1.8s var(--ease-io) infinite;
+  transform-origin: top;
+}
+@keyframes hint {
+  0% { transform: scaleY(0); }
+  60% { transform: scaleY(1); opacity: 1; }
+  100% { transform: scaleY(1); opacity: 0; }
+}
+/* reduced motion: the story is a normal stacked section (all captions listed, chart drawn once at -10%) */
+.story[data-static] { height: auto; }
+.story[data-static] .stage {
+  position: static;
+  height: auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+.story[data-static] .caps {
+  min-height: 0;
+  display: grid;
+  gap: 22px;
+}
+.story[data-static] .cap {
+  position: static;
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+.lsection { padding: 96px 0; }
+.lsection > h2 {
+  font-size: clamp(2rem, 4.4vw, 3.4rem);
+  line-height: 1.02;
+  max-width: 18ch;
+  margin-top: 6px;
+}
+.lsection > .lede { margin-top: 14px; }
+/* M6 section reveal */
+.rv {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity var(--t-scene) var(--ease-out), transform var(--t-scene) var(--ease-out);
+  transition-delay: calc(var(--d, 0) * 70ms);
+}
+.rv.in {
+  opacity: 1;
+  transform: none;
+}
+html:not([data-motion="full"]) .rv {
+  opacity: 1;
+  transform: none;
+}
+/* M5 deck: mini cards un-fan from a pile into their grid cells, driven by the section's own scroll position */
+.deck {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 44px;
+  view-timeline-name: --deck;
+}
+.mini {
+  grid-column: span 4;
+  padding: 14px 16px;
+  min-height: 120px;
+  gap: 8px;
+}
+.mini.w { grid-column: span 8; }
+.landing .mid {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+@supports (animation-timeline: view()) {
+  [data-motion="full"] .deck .mini {
+    animation: unfan linear both;
+    animation-timeline: --deck;
+    animation-range: entry 0% cover 42%;
+  }
+}
+@keyframes unfan {
+  from { transform: translate(var(--fx, 0), var(--fy, 0)) rotate(var(--fr, 0deg)) scale(0.86); opacity: 0.25; }
+}
+.roles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 28px;
+}
+.role {
+  text-align: left;
+  padding: 20px;
+  cursor: pointer;
+  gap: 10px;
+  font: inherit;
+  color: inherit;
+  transition: transform var(--t-base) var(--ease-out), border-color var(--t-base), opacity var(--t-scene) var(--ease-out);
+}
+.role.in:hover {
+  transform: translateY(-4px);
+  border-color: var(--border-strong);
+}
+.role-name {
+  font-family: var(--font-display-loaded), "Iowan Old Style", Palatino, Georgia, serif;
+  font-size: 28px;
+  line-height: 1.05;
+}
+.proof {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 36px;
+}
+.proof .wcard {
+  padding: 18px;
+  gap: 8px;
+}
+.proof h3 { font-size: 15px; font-weight: 600; }
+.proof p { font-size: 13px; color: var(--muted); line-height: 1.55; }
+@media (max-width: 900px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px 0 48px;
+    gap: 44px;
+  }
+  .story .stage {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    align-content: center;
+  }
+  .caps { min-height: 215px; }
+  .story-chart { height: 34vh; }
+  .roles { grid-template-columns: minmax(0, 1fr); }
+  .proof { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mini,
+  .mini.w { grid-column: span 6; }
+  .lsection { padding: 64px 0; }
+}
+@media (max-width: 640px) {
+  .herocard { transform: none; }
+  /* phones: the example card sits under the map instead of floating over its footer */
+  .herocard .float {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    width: 100%;
+    margin-top: 10px;
+    transform: none;
+  }
+  .mini,
+  .mini.w {
+    grid-column: span 12;
+    min-height: 0;
+  }
+  .proof { grid-template-columns: minmax(0, 1fr); }
+  .caps { min-height: 250px; }
+  .cap h2 { font-size: 1.8rem; }
+  .cap p:not(.eyebrow) { font-size: 14px; }
+  .counter .n { font-size: 2rem; }
+}
 }
 
 /* ---- reduced motion: every effect has a calm fallback ------------------------------------------------------------
@@ -1083,6 +1408,8 @@ table.pos {
 [data-motion="reduce"]::view-transition-old(*),
 [data-motion="reduce"]::view-transition-new(*) { animation: none !important; }
 [data-motion="reduce"] .live-dot::after { display: none; }
+[data-motion="reduce"] .herocard { transform: none; }
+[data-motion="reduce"] .scrollhint { display: none; }
 [data-motion="reduce"] .tick-ring .fg { animation: none; stroke-dashoffset: 0; }
 [data-motion="reduce"] .wcard[data-level]::after { animation: none; opacity: 1; }
 [data-motion="reduce"] .wcard::before { display: none; }
