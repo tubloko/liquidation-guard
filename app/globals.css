@@ -625,10 +625,10 @@ body {
   min-height: 36px;
   padding: 0 8px;
   border-radius: 9px;
-  border: 1px dashed var(--border-strong);
+  border: 0;
   background: none;
   cursor: pointer;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
   white-space: nowrap;
   -webkit-tap-highlight-color: transparent;
@@ -636,7 +636,7 @@ body {
 .motion-toggle:hover { color: var(--text); }
 
 /* ---- Waterline: card shell (components/card/Card.tsx) ----------------------------------------------------------
-   header (icon chip, title, venue tag, age/status) · risk rail (only with data-level) · body · provenance footer.
+   header (icon chip, title, venue tag, age/status, info button) · risk rail (only with data-level) · body.
    container-type: internals respond to the card's own width, not the viewport. */
 .wcard {
   position: relative;
@@ -739,35 +739,26 @@ body {
   gap: 12px;
   padding: 10px 16px 14px;
 }
-.wcard-f {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 9px 16px;
-  border-top: 1px solid var(--border);
-  border-radius: 0 0 var(--radius-card) var(--radius-card);
-  font-size: 11px;
-  line-height: 1.35;
-  color: var(--muted);
-}
-.wcard-f > svg { flex: none; }
 /* states: loading / empty / error / planned replace the body; stale keeps it, desaturated (applied once) */
 .wcard-state {
   flex: 1;
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
   gap: 8px;
-  min-height: 96px;
-  text-align: center;
+  text-align: left;
   font-size: 13px;
   color: var(--muted);
 }
+.wcard-state > svg { flex: none; }
+.wcard-state > span { flex: 1 1 12rem; min-width: 0; }
 .wcard-state b { color: var(--text); font-weight: 600; }
 .wcard[data-state="loading"] .wcard-state {
+  flex-direction: column;
+  flex-wrap: nowrap;
   align-items: stretch;
   justify-content: flex-start;
+  min-height: 96px;
 }
 .wcard[data-state="stale"] .wcard-b {
   filter: saturate(0.35);
@@ -854,6 +845,8 @@ body {
   color: var(--text);
 }
 .warnline-ic { flex: none; margin-top: 2px; color: var(--risk); }
+.alert-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.switch-btn { display: inline-grid; place-items: center; min-height: 36px; padding: 0 2px; border: 0; background: none; cursor: pointer; border-radius: 999px; }
 /* long-form pages (/method, /privacy) */
 .prose-page { max-width: 46rem; display: flex; flex-direction: column; gap: 14px; font-size: 15px; line-height: 1.6; }
 .prose-page h1 { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; }

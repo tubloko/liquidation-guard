@@ -4,12 +4,12 @@
 // Layout (Waterline, SPEC §8.2): this component keeps the data loading and provides it as BoardData; the page is a
 // <Board> of cards dealt by the role preset (components/board, components/cards). Positions are one card per venue
 // (sorted by risk, each row carrying its wallet chip in the combined view); per-wallet controls are in the Wallet
-// groups card; the full wallet manager is on /wallets.
+// card; the full wallet manager is on /wallets. Method text lives on /method (the cards link there).
 // Data: lib/multi/loader.ts (batched Jupiter reads, queued Phoenix reads, per-wallet load/error), refreshed every
 // 20 s while the tab is visible; Jupiter marks every 5 s (shared live source), maps every 5 min.
 // Acting: signing is offered only for positions owned by the adapter's current account (AddCollateralSheet keeps
 // its own owner check, guard and simulation gate). "Mine" wallets get "Switch to <label> in <extension>" and the
-// flow continues when the adapter reports that account. Watch-only wallets get "Connect to act".
+// flow continues when the adapter reports that account. Watch-only wallets connect from the header.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useWallet } from "@solana/wallet-adapter-react";
@@ -405,9 +405,7 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
     if (!tag) return {};
     return {
       action:
-        tag.access === "watch" ? (
-          <ConnectButton navigate={false} variant="default" small label="Connect to act" shortLabel="Connect" />
-        ) : tag.access === "mine" ? (
+        tag.access === "mine" ? (
           <button className="btn btn-sm" onClick={() => startSwitch(a)} title={`Ask ${tag.via ?? "the wallet"} to switch to this account`}>
             <Swap size={13} /> Switch to sign
           </button>
@@ -463,10 +461,9 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
     <div className="flex flex-col gap-4">
       <section className="pagehead">
         <div className="min-w-0">
-          <p className="eyebrow">{sel ? "Wallet cockpit" : "Combined cockpit"}</p>
           {sel ? (
             <>
-              <h1 className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-2xl font-semibold tracking-tight sm:text-3xl">
+              <h1 className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-2xl font-semibold tracking-tight sm:text-3xl">
                 <WalletDot color={sel.color} size={12} />
                 <span className={sel.label ? "" : "num"}>{sel.label || shortAddr(sel.address)}</span>
                 <AccessBadge access={sel.access} via={sel.via} />
@@ -482,27 +479,27 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
               </div>
             </>
           ) : (
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
+            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
               All wallets <span className="num ml-1 text-base font-normal text-muted">{addresses.length}</span>
             </h1>
           )}
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {viewingUnwatched && (
-            <button className="btn" onClick={() => watchlist.add([initial!])} data-testid="add-to-watchlist" title="Keep this wallet in your watchlist (stored only in this browser)">
-              <Plus size={14} /> Add to watchlist
+            <button className="btn" onClick={() => watchlist.add([initial!])} data-testid="add-to-watchlist" title="Keep this wallet in Wallets (stored only in this browser)" aria-label="Watch this wallet">
+              <Plus size={14} /> Watch
             </button>
           )}
           {viewingUnwatched
             ? wallets.length > 0 && (
                 <TLink className="btn" href="/wallets">
-                  Your {wallets.length} watched wallet{wallets.length === 1 ? "" : "s"}
+                  Wallets ({wallets.length})
                 </TLink>
               )
             : sel &&
               addresses.length > 1 && (
                 <button className="btn" onClick={() => setFilter("all")}>
-                  Show all {addresses.length} wallets
+                  All wallets ({addresses.length})
                 </button>
               )}
           <PresetSwitch preset={preset} onChange={changePreset} />
@@ -552,17 +549,16 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
               <span>
                 <b className="font-semibold">From your alert:</b> {alertFocus.row.venue === "jupiter" ? "Jupiter" : "Phoenix"} {alertFocus.row.market} {alertFocus.row.side} is{" "}
                 <span className="num lvl-text font-semibold">{alertFocus.row.state === "liquidated" ? "at or past its liquidation price" : alertFocus.row.distance === null ? "at an unknown distance" : `${fmtPct(alertFocus.row.distance)} from liquidation`}</span>
-                {alertFocus.row.liquidationPrice !== null ? <> (liquidates at <span className="num">{fmtPrice(alertFocus.row.liquidationPrice)}</span>)</> : null}.{" "}
-                {focusCardId ? "It is highlighted in the positions table below." : `The ${PRESETS[preset].label} board has no positions table for it.`}
+                {alertFocus.row.liquidationPrice !== null ? <> (liquidates at <span className="num">{fmtPrice(alertFocus.row.liquidationPrice)}</span>)</> : null}.
+                {focusCardId ? "" : ` The ${PRESETS[preset].label} board has no positions table for it.`}
               </span>
             ) : alertFocus.missing === "unread" ? (
               <span>
-                <b className="font-semibold">From your alert:</b> {venueOfPosition(alertParams.pos!) === "jupiter" ? "Jupiter Perps" : "Phoenix"} could not be read for this wallet just now, so the position
-                cannot be shown. It may still be open.
+                <b className="font-semibold">From your alert:</b> {venueOfPosition(alertParams.pos!) === "jupiter" ? "Jupiter Perps" : "Phoenix"} could not be read. The position may still be open.
               </span>
             ) : (
               <span>
-                <b className="font-semibold">From your alert:</b> that position is not among this wallet&apos;s open positions now. It may have been closed or liquidated.
+                <b className="font-semibold">From your alert:</b> that position is no longer open (closed or liquidated).
               </span>
             )}
             <span className="flex items-center gap-1.5">
@@ -599,16 +595,16 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
                 <span className="num lvl-text font-semibold">
                   {lendFocus.row.trigger === "past" ? "past its liquidation threshold" : lendFocus.row.distance === null ? "not triggered by a SOL move" : `${fmtPct(lendFocus.row.distance)} from liquidation`}
                 </span>
-                {lendFocus.row.liqPrice !== null ? <> (if SOL {lendFocus.row.trigger === "sol-up" ? "rises" : "falls"} to <span className="num">{fmtPrice(lendFocus.row.liqPrice)}</span>)</> : null}.{" "}
-                {focusCardId ? "It is highlighted in Borrow positions below." : `The ${PRESETS[preset].label} board has no Borrow positions card.`}
+                {lendFocus.row.liqPrice !== null ? <> (if SOL {lendFocus.row.trigger === "sol-up" ? "rises" : "falls"} to <span className="num">{fmtPrice(lendFocus.row.liqPrice)}</span>)</> : null}.
+                {focusCardId ? "" : ` The ${PRESETS[preset].label} board has no Borrow positions card.`}
               </span>
             ) : lendFocus.missing === "unread" ? (
               <span>
-                <b className="font-semibold">From your alert:</b> the lending protocols could not be read for this wallet just now, so the position cannot be shown. It may still be open.
+                <b className="font-semibold">From your alert:</b> the lending protocols could not be read. The position may still be open.
               </span>
             ) : (
               <span>
-                <b className="font-semibold">From your alert:</b> that borrow position is not among this wallet&apos;s positions now. It may have been repaid, closed or liquidated.
+                <b className="font-semibold">From your alert:</b> that borrow position is no longer open (repaid, closed or liquidated).
               </span>
             )}
             <span className="flex items-center gap-1.5">
@@ -639,7 +635,7 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
       {/* Headless: alerts run for every scope whatever the board shows (even a layout without the Alerts card). */}
       <AlertRunner rows={alertRows} wallets={addresses} />
       <BoardProvider value={board}>
-        <Board ref={boardRef} layout={visible} more={more} onReveal={reveal} hydrated={hydrated} />
+        <Board ref={boardRef} layout={waitlistEnabled ? visible : { ...visible, order: visible.order.filter((id) => id !== "pro") }} more={waitlistEnabled ? more : more?.filter((id) => id !== "pro")} onReveal={reveal} hydrated={hydrated} />
       </BoardProvider>
       <p className="sr-only" aria-live="polite">
         {said}
@@ -648,14 +644,6 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
       {/* Portal to <body>: any ancestor with transform/filter/backdrop-filter would otherwise clip a fixed sheet. */}
       {addSheet && typeof document !== "undefined" ? createPortal(addSheet, document.body) : null}
 
-      <section className="max-w-3xl text-xs leading-relaxed text-muted">
-        <p>
-          Jupiter liquidation prices are computed from the position and custody accounts (borrow fee projected to now), read for up to 7 wallets per
-          request. Phoenix liquidation prices come from Phoenix&apos;s trader state, read one wallet per second. Distance = how far the mark must move
-          against the position. Rows refresh every {POSITIONS_MS / 1000} s while this tab is visible; marks every 5 s.
-        </p>
-        {!manager && <div className="mt-2"><RpcSettingsButton wallets={addresses.length} compact /></div>}
-      </section>
     </div>
   );
 }
@@ -663,12 +651,8 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
 function EmptyWatchlist() {
   return (
     <section className="mx-auto flex max-w-xl flex-col gap-4 py-10" data-state="empty">
-      <p className="eyebrow">Combined cockpit</p>
-      <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">No wallets watched yet</h1>
-      <p className="text-sm text-muted">
-        Paste a wallet to start, or connect your wallet: every account you connect is added here. Add as many wallets as you like; the list is stored
-        only in this browser (the addresses are still sent to the RPC and the Jupiter / Phoenix APIs to read positions).
-      </p>
+      <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">No wallets yet</h1>
+      <p className="text-[15px] text-muted">Paste an address or connect a wallet. The list stays in this browser.</p>
       <AddressInput />
     </section>
   );

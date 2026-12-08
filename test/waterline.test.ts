@@ -49,10 +49,11 @@ describe("reduced-motion attribute", () => {
     expect(typeof MOTION_SCRIPT).toBe("string");
     expect(() => new Function(`${THEME_SCRIPT};${MOTION_SCRIPT}`)).not.toThrow();
   });
-  it("the layout runs the script in <head> and shows the switch in the header", () => {
+  it("the layout runs the script in <head> and shows the switch in the footer, not the header (copy review 2026-12-08)", () => {
     const layout = fs.readFileSync(new URL("../app/layout.tsx", import.meta.url), "utf8");
     expect(layout).toMatch(/THEME_SCRIPT\};\$\{MOTION_SCRIPT\}/);
-    expect(layout.slice(layout.indexOf("<header"), layout.indexOf("</header>"))).toContain("<MotionToggle");
+    expect(layout.slice(layout.indexOf("<header"), layout.indexOf("</header>"))).not.toContain("<MotionToggle");
+    expect(layout.slice(layout.indexOf("<footer"), layout.indexOf("</footer>"))).toContain("<MotionToggle");
   });
   it("CSS falls back on the attribute, and on the system setting only when the attribute is missing", () => {
     expect(css).toMatch(/\[data-motion="reduce"\] \*,/);
@@ -157,19 +158,22 @@ describe("tick gate (SPEC R1)", () => {
 
 describe("card shell", () => {
   const card = (p: Record<string, unknown>, child = "BODY-NUMBER") => renderToStaticMarkup(h(Card, { title: "Positions", venue: "Phoenix", provenance: "Phoenix's own liquidation price", ...p } as never, child));
-  it("always has the header and the provenance footer; live shows the body and the pulsing dot", () => {
+  it("always has the header; no provenance footer: the method sits behind a keyboard-reachable info button; live shows the body", () => {
     const html = card({ state: "live", id: "phx", size: "m", level: "watch" });
     expect(html).toContain("BODY-NUMBER");
-    expect(html).toContain("Phoenix&#x27;s own liquidation price");
+    expect(html).not.toContain("wcard-f");
+    expect(html).not.toContain("Phoenix&#x27;s own liquidation price"); // closed until the button is pressed
+    expect(html).toMatch(/<button type="button" class="info-btn" aria-expanded="false" aria-controls="[^"]+" aria-label="How Positions is computed"/);
+    expect(card({ state: "live", provenance: undefined })).not.toContain("info-btn");
     expect(html).toMatch(/data-card="phx"[^>]*data-size="m"[^>]*data-level="watch"[^>]*data-state="live"/);
     expect(html).toContain("view-transition-name:c-phx");
-    expect(html).toContain('class="live-dot"');
+    expect(html).not.toContain('class="live-dot"'); // one live signal, in the page head
   });
   it("loading, empty, error and planned never render the body (no number without data)", () => {
     for (const state of ["loading", "empty", "error", "planned"]) {
       const html = card({ state, message: { text: "No open positions on Phoenix for this wallet." } });
       expect(html).not.toContain("BODY-NUMBER");
-      expect(html).toContain("Phoenix&#x27;s own liquidation price");
+      expect(html).toContain("info-btn");
       expect(html).toContain("<h2");
     }
     expect(card({ state: "loading" })).toMatch(/aria-busy="true"/);

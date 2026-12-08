@@ -19,9 +19,9 @@ const MAX_DOTS = 60;
 
 /** What the add-collateral shortcut can do for this wallet right now (the sheet itself decides who can sign). */
 export function addLabel(access: "active" | "mine" | "watch" | undefined, connected: boolean): { text: string; preview: boolean } {
-  if (access === "active") return { text: "Add collateral", preview: false };
-  if (access === "mine") return { text: "Add collateral (switch wallet)", preview: false };
-  return connected ? { text: "Preview add collateral (not your wallet)", preview: true } : { text: "Preview · connect to add collateral", preview: true };
+  // Two labels everywhere (copy review 2026-12-08): the owner adds, anyone else previews. `connected` is kept for callers.
+  void connected;
+  return access === "active" || access === "mine" ? { text: "Add collateral", preview: false } : { text: "Preview", preview: true };
 }
 
 export default function ClosestCard(slot: CardSlot) {
@@ -51,8 +51,8 @@ export default function ClosestCard(slot: CardSlot) {
       state={b.loadingFirst && !b.lending.rows.length ? "loading" : any === 0 ? (b.incomplete ? "error" : b.lending.loading ? "loading" : "empty") : "live"}
       message={
         b.incomplete
-          ? { title: "Not every wallet could be read", text: `${b.incomplete} Nothing was guessed; it retries on its own.` }
-          : { title: "No open positions", text: `No open Jupiter Perps or Phoenix positions and no borrow positions${b.only ? " for this wallet" : " in the watched wallets"}.` }
+          ? { title: "Not every wallet could be read", text: `${b.incomplete} Retrying.` }
+          : { title: "No open positions", text: "Checked perps and lending." }
       }
       onRetry={b.retryAll}
       notice={b.incomplete ? <span><b className="font-semibold">The closest position may not be the one shown.</b> {b.incomplete}</span> : undefined}
@@ -70,7 +70,7 @@ export default function ClosestCard(slot: CardSlot) {
                 {lend.trigger === "past" ? (
                   <b className="font-semibold text-ink">past the liquidation threshold now</b>
                 ) : lendK?.kind === "buffer" ? (
-                  <>health buffer (SOL does not trigger it: {lend.trigger === "jlp" ? "JLP leg" : lend.trigger === "no-sol-leg" ? "no SOL leg" : "SOL on both sides"})</>
+                  <>health buffer · no SOL trigger ({lend.trigger === "jlp" ? "JLP leg" : lend.trigger === "no-sol-leg" ? "no SOL leg" : "SOL on both sides"})</>
                 ) : (
                   <>
                     liquidated if SOL {lend.trigger === "sol-up" ? "rises" : "falls"} to <b className="num font-semibold text-ink">{fmtPrice(lend.liqPrice)}</b>
@@ -93,8 +93,9 @@ export default function ClosestCard(slot: CardSlot) {
         {level && <RiskBadge level={level} />}
       </div>
       <DistanceBar distance={distance} level={level ?? "unknown"} />
+      {dots.length > 1 && (
       <div>
-        <span className="eyebrow">All positions by distance to liquidation</span>
+        <span className="eyebrow">All positions</span>
         <div className="strip" aria-hidden>
           <span className="axis" />
           <div className="track">
@@ -108,6 +109,7 @@ export default function ClosestCard(slot: CardSlot) {
           <span className="lab" style={{ right: 0 }}>40%+</span>
         </div>
       </div>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         {addable && (
           <button className="btn btn-sm" onClick={() => b.addCollateral(c.id)}>
@@ -122,7 +124,7 @@ export default function ClosestCard(slot: CardSlot) {
         )}
         {onBoard && (
           <button className="btn btn-sm btn-ghost" onClick={() => b.focusCard("whatif")}>
-            <Sliders size={13} /> What if it moves?
+            <Sliders size={13} /> What-if
           </button>
         )}
       </div>

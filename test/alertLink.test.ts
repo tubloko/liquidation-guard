@@ -126,7 +126,7 @@ describe("the page handles ?pos=&act=", () => {
     expect(venueRead({ error: "x" })).toEqual(FAILED);
     const src = read("components/cockpit/Cockpit.tsx");
     expect(src).toContain('venueRead(st ? (venueOfPosition(alertParams.pos) === "jupiter" ? st.jup : st.phx) : undefined)');
-    expect(src).toMatch(/alertFocus\.missing === "unread" \? \(\s*<span>[^]*could not be read for this wallet just now/);
+    expect(src).toMatch(/alertFocus\.missing === "unread" \? \(\s*<span>[^]*could not be read\. The position may still be open\./);
   });
   it("never claims a highlight that is not on screen: the claim needs the positions card on the board", () => {
     expect(highlightCard(PRESETS.perps.order, "jupiter")).toBe("jup");
@@ -135,7 +135,8 @@ describe("the page handles ?pos=&act=", () => {
     expect(highlightCard(PRESETS.borrower.order, "jupiter")).toBeNull(); // no positions tables on the Borrower board
     expect(highlightCard(["closest", "phx"], "jupiter")).toBeNull();
     const src = read("components/cockpit/Cockpit.tsx");
-    expect(src).toContain('{focusCardId ? "It is highlighted in the positions table below." : `The ${PRESETS[preset].label} board has no positions table for it.`}');
+    expect(src).toContain('{focusCardId ? "" : ` The ${PRESETS[preset].label} board has no positions table for it.`}');
+    expect(src).not.toContain("It is highlighted");
     expect(src).toContain("highlight: focusCardId ? focusedId : null,");
     expect(src).toMatch(/focusCard\(focusCardId\);/); // the card is dealt first if it is still in the phone list
     expect(src).toMatch(/alertFocus\.row && !focusCardId && \(\s*<button className="btn btn-sm" onClick=\{\(\) => changePreset\("perps"\)\}>/);

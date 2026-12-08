@@ -60,16 +60,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               </TLink>
               <TLink href="/map/SOL" className="btn btn-ghost btn-sm">
                 <Layers size={15} className="hidden min-[400px]:block" />
-                <span>
-                  <span className="hidden sm:inline">Liquidation </span>
-                  <span className="sm:lowercase">Map</span>
-                </span>
+                <span>Map</span>
               </TLink>
               <WalletsLink />
               <div className="ml-auto flex items-center gap-1">
                 <MarkTicker className="mr-1" />
-                <MotionToggle className="hidden lg:inline-flex" />
-                <MotionToggle compact className="!border-0 !px-1 lg:hidden" />
                 <RpcSettingsButton header />
                 <ThemeToggle className="hidden sm:inline-flex" />
                 <ConnectButton />
@@ -79,23 +74,24 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <main id="main" className="mx-auto max-w-6xl px-4 py-6 sm:py-8">
             {children}
           </main>
-          <footer className="mx-auto mt-8 max-w-6xl border-t border-line px-4 py-6 text-xs text-muted">
+          <footer className="mx-auto mt-8 max-w-6xl border-t border-line px-4 py-6 text-[13px] text-muted">
             <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
               <span className="flex items-center gap-2">
                 <Logo size={18} /> Liquidation Guard
               </span>
-              <span>No keys, no accounts, no custody. Reads only, except one action you sign in your own wallet (add collateral on Jupiter Perps). The watchlist and RPC setting are stored only in this browser; the wallet addresses you view are sent to the services that read them (Solana RPC, Jupiter and Phoenix APIs) and a /w/&lt;address&gt; link reaches this site&apos;s request logs. Page views are counted with Vercel Web Analytics: no cookies, and wallet addresses are removed from the page address before it is counted.</span>
+              <span>
+                No keys, no account, no custody. One optional transaction (add collateral), signed in your wallet.{" "}
+                <TLink className="underline underline-offset-2" href="/privacy">Privacy</TLink> · <TLink className="underline underline-offset-2" href="/method">Method</TLink>
+              </span>
               <span className="flex items-center gap-1 sm:ml-auto">
+                <MotionToggle />
                 <a className="btn btn-ghost btn-sm" href="https://github.com/tubloko/liquidation-guard" target="_blank" rel="noreferrer">
                   <Github size={15} /> Open source (MIT)
                 </a>
                 <ThemeToggle />
               </span>
             </div>
-            <p className="mt-3 max-w-3xl text-faint">
-              Data: Solana mainnet accounts, perps-api.jup.ag and perp-api.phoenix.trade. Liquidation prices drift as fees accrue. Not financial
-              advice.
-            </p>
+            <p className="mt-3 max-w-3xl">Data: Solana mainnet · Powered by Jupiter · Phoenix. Not financial advice.</p>
           </footer>
         </WalletProvider>
         <SiteAnalytics />

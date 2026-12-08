@@ -24,9 +24,10 @@ describe("presets", () => {
     expect(PRESETS.perps.label).toBe("Perps trader");
     expect(PRESETS.borrower.label).toBe("Borrower");
     expect(PRESETS.all.label).toBe("Everything");
-    expect(PRESETS.perps.order).toEqual(["closest", "summary", "whatif", "jup", "phx", "map", "move5", "move10", "alerts", "collateral", "trust", "wallets"]);
+    // copy review 2026-12-08: one "SOL move" card; no Add collateral card on Perps trader (the action is on each row)
+    expect(PRESETS.perps.order).toEqual(["closest", "summary", "whatif", "jup", "phx", "map", "move", "alerts", "trust", "wallets"]);
     // the spec's list plus "collateral": the only way to Add collateral from a board without positions tables
-    expect(PRESETS.borrower.order).toEqual(["closest", "lendlvl", "borrow", "move5", "move10", "alerts", "map", "wallets", "collateral", "pro", "trust"]);
+    expect(PRESETS.borrower.order).toEqual(["closest", "lendlvl", "borrow", "move", "alerts", "map", "wallets", "collateral", "pro", "trust"]);
     expect(PRESETS.borrower.sizes).toEqual({ borrow: "l", pro: "s" });
     expect(DEFAULT_PRESET).toBe("perps");
   });
@@ -44,11 +45,11 @@ describe("presets", () => {
   it("presetLayout returns a copy; sizes fall back to the card's default", () => {
     const l = presetLayout("borrower");
     l.order.pop();
-    expect(PRESETS.borrower.order).toHaveLength(11);
+    expect(PRESETS.borrower.order).toHaveLength(10);
     expect(sizeOf(presetLayout("borrower"), "borrow")).toBe("l");
     expect(sizeOf(presetLayout("perps"), "closest")).toBe(defaultSize("closest"));
     expect(defaultSize("whatif")).toBe("l");
-    expect(defaultSize("move5")).toBe("s");
+    expect(defaultSize("move")).toBe("s");
   });
 });
 
@@ -114,19 +115,21 @@ describe("layout store", () => {
 });
 
 describe("card registry", () => {
-  it("has a component, a title, a venue tag, a provenance line and sizes for every card id", () => {
+  it("has a component, a title and sizes for every card id; a tag only for a real venue or market; method text for the info popover", () => {
     expect(Object.keys(REGISTRY).sort()).toEqual([...CARD_IDS].sort());
     for (const id of CARD_IDS) {
       const c = REGISTRY[id];
       expect(c.Component).toBeTypeOf("function");
       expect(c.title.length).toBeGreaterThan(2);
-      expect(c.venue.length).toBeGreaterThan(1);
-      expect(c.provenance.length).toBeGreaterThan(8);
+      if (c.venue !== undefined) expect(["Jupiter Perps", "SOL"]).toContain(c.venue);
+      if (c.provenance !== undefined) expect(c.anchor).toBeTruthy();
       expect(c.sizes).toBe(CARD_SIZES[id]);
       expect(c.sizes.length).toBeGreaterThan(0);
     }
-    expect(CARD_META.jup.venue).toBe("Jupiter Perps");
-    expect(CARD_META.phx.venue).toBe("Phoenix");
+    // the venue is the card's title (two cards titled "Positions" could not be told apart)
+    expect(CARD_META.jup.title).toBe("Jupiter Perps");
+    expect(CARD_META.phx.title).toBe("Phoenix");
+    for (const id of ["closest", "summary", "whatif", "jup", "phx", "map", "move", "alerts", "lendlvl", "borrow", "collateral"] as const) expect(CARD_META[id].provenance!.length).toBeGreaterThan(8);
   });
 });
 
@@ -193,9 +196,11 @@ describe("board", () => {
   const rows = [row(0, "jupiter", 0.058), row(1, "jupiter", 0.21), row(2, "phoenix", 0.33)];
   it("deals each preset: its cards, in order, at their sizes, each with a view-transition name", () => {
     for (const p of PRESET_IDS) {
-      const html = render(presetLayout(p), data(rows));
+      const html = render(presetLayout(p), data(rows, { waitlistEnabled: true }));
       expect(cardsIn(html)).toEqual(PRESETS[p].order.map((id) => `${id}:${sizeOf(presetLayout(p), id)}`));
       for (const id of PRESETS[p].order) expect(html).toContain(`view-transition-name:c-${id}`);
+      // sign-ups off: the Pro alerts card is not rendered at all (nothing to do there)
+      expect(cardsIn(render(presetLayout(p), data(rows)))).toEqual(PRESETS[p].order.filter((id) => id !== "pro").map((id) => `${id}:${sizeOf(presetLayout(p), id)}`));
     }
     expect(cardsIn(render(presetLayout("borrower"), data(rows)))).toContain("borrow:l");
   });
@@ -240,7 +245,7 @@ describe("board", () => {
     expect(some).toMatch(/class="wcard-notice".*marginfi could not be read.*Retry.*<table/s);
     const empty = card(render(presetLayout("borrower"), data(rows, { lending: lendingData([], { depositOnly: 2 }) })), "borrow");
     expect(empty).toMatch(/data-state="empty"/);
-    expect(empty).toContain("No debt on Kamino, marginfi (main group) or Jupiter Lend for this wallet. 2 deposit-only accounts (no debt) not shown.");
+    expect(empty).toContain("No borrow positions on Kamino, marginfi (main group) or Jupiter Lend. 2 deposit-only accounts not shown.");
     expect(card(render(presetLayout("borrower"), data(rows, { lending: lendingData([], { loading: true }) })), "borrow")).toMatch(/data-state="loading"/);
     // still listing (rate-limited scans) is loading / a notice, never empty or an error
     const listing = { card: { state: "ready" as const }, failed: {}, problem: null, total: 2, pending: 1, pendingNote: "Still listing positions for 1 of 2 wallets (paced to the RPC's limit; continues at each refresh)" };
@@ -248,32 +253,33 @@ describe("board", () => {
     const listingSome = card(render(presetLayout("borrower"), data(rows, { lending: lendingData([lrow(1, {})], { state: listing }) })), "borrow");
     expect(listingSome).toMatch(/data-state="live"/);
     expect(listingSome).toContain("Still listing positions for 1 of 2 wallets");
-    expect(listingSome).toContain("new positions appear within ~5 min (Retry lists them now)");
+    // method text is behind the info button now, and the debug counter is gone
+    expect(listingSome).toContain('aria-label="How Borrow positions is computed"');
+    expect(listingSome).not.toContain("last refresh");
   });
   it("Closest: a borrow position bound by its health buffer (no SOL trigger) heads the card when it is the worst; past the threshold says so", () => {
     const hedged = lrow(3, { trigger: "hedged", liqPrice: null, distance: null, health: 1.04, buffer: 1 - 1 / 1.04, state: "risk" });
     const html = render(presetLayout("borrower"), data(rows, { lending: lendingData([hedged]), closestLending: hedged, closestLevel: "danger" }));
     expect(card(html, "closest")).toContain('data-kind="lending-buffer"');
     expect(card(html, "closest")).toContain('<span class="sr-only">3.8%</span>');
-    expect(card(html, "closest")).toContain("health buffer (SOL does not trigger it: SOL on both sides)");
+    expect(card(html, "closest")).toContain("health buffer · no SOL trigger (SOL on both sides)");
     expect(card(html, "closest")).toMatch(/data-level="danger"/);
     const past = lrow(4, { trigger: "past", distance: 0, liqPrice: null, state: "liquidated", health: 0.98 });
     const p = card(render(presetLayout("borrower"), data(rows, { lending: lendingData([past]), closestLending: past, closestLevel: "liquidated" })), "closest");
     expect(p).toContain("past the liquidation threshold now");
     expect(p).not.toContain("liquidated if SOL");
   });
-  it("a Kamino row outside the main market is labelled 'not parity-checked' in visible text, with the reason", () => {
+  it("a Kamino row outside the main market carries a visible 'Unverified' badge; the reason is in its tooltip and on /method", () => {
     const other = lrow(6, { market: "Market Ab12…", notParityChecked: true });
     const c = card(render(presetLayout("borrower"), data(rows, { lending: lendingData([other, lrow(7, {})]) })), "borrow");
     expect(c.match(/data-not-parity-checked/g)).toHaveLength(1);
-    expect(c).toContain(">not parity-checked</span>");
-    expect(c).toContain("Not parity-checked: only Kamino&#x27;s main market was compared with Kamino&#x27;s own numbers.");
+    expect(c).toMatch(/data-not-parity-checked="true" title="Unverified: only Kamino&#x27;s main market was compared with Kamino&#x27;s own numbers\.">\s*Unverified\s*<\/span>/);
   });
   it("Borrow rows show a stale price and the Jupiter Lend pricing caveat as visible text (phones have no tooltips)", () => {
     const jl = lrow(5, { protocol: "jlend", id: "jlend:L5", rowId: `${OWNER}|jlend:L5`, market: "Vault 1", stalePrice: true, priceAgeS: 250 });
     const c = card(render(presetLayout("borrower"), data(rows, { lending: lendingData([jl]) })), "borrow");
     expect(c).toContain("stale price · 4 min old");
-    expect(c).toContain("Priced with Kamino oracle prices, not Jupiter Lend&#x27;s own (±0.3%).");
+    expect(c).toContain("Kamino oracle prices (±0.3%)");
   });
   it("Closest to liquidation takes a borrow position when it is closer (by SOL move), and Summary shows what is borrowed", () => {
     const l = lrow(1, { distance: 0.031, state: "risk", liqPrice: 58.14 });
@@ -285,7 +291,7 @@ describe("board", () => {
     expect(card(html, "closest")).toMatch(/data-level="danger"/);
     const all = render(presetLayout("all"), data(rows, { lending: lendingData([l]) }));
     expect(card(all, "summary")).toMatch(/data-testid="total-borrowed" data-value="1000"/);
-    expect(card(all, "summary")).toContain("1 borrow position · $1,500.00 collateral");
+    expect(card(all, "summary")).toContain("1 position · $1,500.00 collateral");
     // only borrow positions, no perps: Closest is live, not "No open positions"
     const only = render(presetLayout("borrower"), data([], { lending: lendingData([l]), closestLending: l, closestLevel: "danger" }));
     expect(card(only, "closest")).toMatch(/data-state="live"/);
@@ -301,7 +307,7 @@ describe("board", () => {
     expect(card(failed, "phx")).not.toContain("No open positions");
     const empty = render(presetLayout("perps"), data(rows.slice(0, 2)));
     expect(card(empty, "phx")).toMatch(/data-state="empty"/);
-    expect(card(empty, "phx")).toContain("No open positions on Phoenix for this wallet.");
+    expect(card(empty, "phx")).toContain("No Phoenix positions.");
     const stale = render(presetLayout("perps"), data(rows, { venues: { jupiter: { state: "degraded", failed: 1, total: 2, missing: 0, stale: 1, ageMs: 7 * 3_600_000, error: "x" }, phoenix: { state: "ready" } } }));
     expect(card(stale, "jup")).toMatch(/data-state="stale"/);
     expect(card(stale, "jup")).toContain("stale · 7.0 h");
@@ -329,14 +335,17 @@ describe("board", () => {
     expect(card(blind, "closest")).toMatch(/data-state="error"/);
     expect(card(blind, "closest")).not.toContain("No open Jupiter Perps or Phoenix positions");
   });
-  it("Wallet groups shows what the per-wallet blocks showed, and a failed venue in words", () => {
+  it("Wallets: one line per wallet (screen readers get every number), the read age and a failed venue in words only when something is wrong", () => {
     const d = data(rows, {
       only: null,
       summaries: { [OWNER]: { load: "stale", error: "Phoenix: HTTP 503", positions: 2, sizeUsd: 3000, closest: 0.058, burnPerHourUsd: 0.02, updatedAt: Date.now() - 40_000 } },
       tags: { [OWNER]: { address: OWNER, label: "Main", color: "#8fb0ff", access: "watch" } },
     });
     const c = card(render(presetLayout("perps"), d), "wallets");
-    for (const t of ["Positions", "Size", "$3,000.00", "Closest", "5.8%", "Burn / h", "+$0.0200", "Read", "40 s ago", "Main", `${OWNER.slice(0, 4)}…${OWNER.slice(-4)}`]) expect(c).toContain(t);
+    for (const t of ['<span class="sr-only">Positions </span>2', "$3,000.00", '<span class="sr-only">closest </span>', "5.8%", "burn per hour +$0.0200", "Read", "40 s ago", "Main", '<span class="sr-only">Watch-only</span>']) expect(c).toContain(t);
+    expect(c).not.toContain("Connect to act");
+    // a healthy, fresh read shows no age
+    expect(card(render(presetLayout("perps"), data(rows, { summaries: { [OWNER]: { load: "ready", positions: 1, updatedAt: Date.now() - 5_000 } } })), "wallets")).not.toContain("Read ");
     expect(c).toContain("Phoenix failed: its positions may be missing or old");
     expect(c).toContain("Retry");
     expect(failedVenue({ load: "error", error: "Jupiter: a · Phoenix: b" })).toBe("both venues failed");
@@ -347,21 +356,26 @@ describe("board", () => {
     // the bell opens that wallet's own alert + Telegram inside the card, without selecting the wallet
     const closed = card(render(presetLayout("perps"), d), "wallets");
     expect(closed).toMatch(/aria-expanded="false"[^>]*aria-label="Alerts for Main"/);
-    expect(closed).not.toContain("Alert for Main");
+    expect(closed).not.toContain("Tab alerts for Main");
     const open = card(render(presetLayout("perps"), { ...d, alertsFor: OWNER }), "wallets");
     expect(open).toMatch(/aria-expanded="true"[^>]*aria-label="Alerts for Main"/);
-    expect(open).toContain("Alert for Main");
+    expect(open).toContain('aria-label="Tab alerts for Main"');
+    expect(open).toContain("Tab alerts work only while this tab is open and in front.");
     expect(open).toContain(`id="alerts-${OWNER}"`);
   });
   it("every perps position's Add collateral stays reachable from the Borrower board", () => {
     const d = data(rows, { canAdd: (r) => r.id.endsWith("t:0") || r.id.endsWith("t:1") });
     const c = card(render(presetLayout("borrower"), d), "collateral");
-    expect(c.match(/aria-label="Preview · connect to add collateral: SOL long"/g)).toHaveLength(2);
-    expect(card(render(presetLayout("borrower"), data(rows)), "collateral")).toContain("None of the open Jupiter Perps positions can take collateral here now");
+    expect(c.match(/aria-label="Preview: SOL long"/g)).toHaveLength(2);
+    expect(card(render(presetLayout("borrower"), data(rows)), "collateral")).toContain("No position can take collateral now (SOL, USDC or USDT collateral only).");
     expect(addLabel("active", true).text).toBe("Add collateral");
-    expect(addLabel("mine", true).text).toBe("Add collateral (switch wallet)");
-    expect(addLabel("watch", false)).toEqual({ text: "Preview · connect to add collateral", preview: true });
-    expect(addLabel("watch", true).text).toBe("Preview add collateral (not your wallet)");
+    // two labels everywhere: the owner adds, anyone else previews
+    expect(addLabel("mine", true).text).toBe("Add collateral");
+    expect(addLabel("watch", false)).toEqual({ text: "Preview", preview: true });
+    expect(addLabel("watch", true).text).toBe("Preview");
+    // the Perps trader board has no Add collateral card: the action is on each Jupiter row
+    expect(PRESETS.perps.order).not.toContain("collateral");
+    expect(card(render(presetLayout("perps"), d), "jup")).toMatch(/Preview<\/button>/);
   });
   it("the stacked table keeps table semantics, and rows are keyed by position", () => {
     const c = card(render(presetLayout("perps"), data(rows)), "jup");

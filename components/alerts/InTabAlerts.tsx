@@ -1,6 +1,6 @@
 "use client";
 // M6 in-tab alerts, the UI: on / off and the threshold of one scope ("all" or a wallet address; localStorage
-// "lg:alerts:<scope>") and the banners raised for it. The check itself is headless and runs for every scope at once
+// "lg:alerts:<scope>") and the banners raised for it, as ONE row (scope · below [10] % · switch). The check itself is headless and runs for every scope at once
 // (components/alerts/AlertRunner.tsx, lib/alerts/engine.ts), so this panel can be closed, re-scoped or absent
 // without stopping or re-firing an alert. Works only while the tab is open AND visible (browsers pause hidden tabs;
 // the UI says so); a return to the tab re-checks at once (visibilitychange in useMultiWallet).
@@ -8,13 +8,18 @@ import { useEffect, useId, useState } from "react";
 import { clampThreshold } from "@/lib/alerts/crossing";
 import { dismissBanner, useAlertSetting, useBanners } from "@/lib/hooks/useAlerts";
 import { fmtPct } from "@/lib/format";
-import { Alert, Bell, CheckCircle, Close } from "@/components/ui/icons";
+import { Alert, CheckCircle, Close } from "@/components/ui/icons";
+import { WarnLine } from "@/components/ui/InfoPopover";
+
+/** The one line every tab-alert control needs (safety: must be read). */
+export const TAB_ALERT_LIMIT = "Tab alerts work only while this tab is open and in front.";
 
 /**
- * `address` is the scope: a wallet, or "all" for every watched wallet; `scope` is the wording of what is watched
- * ("any position" by default, "any position in any watched wallet" in the combined cockpit).
+ * `address` is the scope: a wallet, or "all" for every watched wallet; `title` names it in the row ("All wallets",
+ * a wallet's name). One row: scope · below [10] % · switch. `caveat` = print the tab-alert limit under the row
+ * (once per card: a card with two rows passes false to the second).
  */
-export default function InTabAlerts({ address, scope = "any position", bare = false, title = "Alert in this tab" }: { address: string; scope?: string; /** Inside a board card: no card chrome of its own. */ bare?: boolean; title?: string }) {
+export default function InTabAlerts({ address, bare = false, title = "Tab alerts", caveat = true }: { address: string; /** Inside a board card: no card chrome of its own. */ bare?: boolean; title?: string; caveat?: boolean }) {
   const [cfg, setCfg] = useAlertSetting(address);
   const banners = useBanners(address);
   const [perm, setPerm] = useState<NotificationPermission | "unsupported">("default");
@@ -35,18 +40,12 @@ export default function InTabAlerts({ address, scope = "any position", bare = fa
   };
 
   return (
-    <section aria-label="Alerts" className={bare ? "flex flex-col gap-3 text-sm" : "card flex flex-col gap-3 p-4 text-sm"}>
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-[15px] font-semibold tracking-tight">
-          <Bell size={16} className="text-accent" /> {title}
-        </h2>
-        <span className="badge" data-level={cfg.on ? "safe" : "unknown"}>
-          <span className="live-dot" data-live={cfg.on} /> {cfg.on ? "On" : "Off"}
-        </span>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <span>Warn me when {scope} is closer than</span>
-        <label className="sr-only" htmlFor={inputId}>Alert threshold in percent</label>
+    <section aria-label={`Tab alerts: ${title}`} className={bare ? "flex flex-col gap-2 text-[13px]" : "card flex flex-col gap-2 p-4 text-[13px]"} data-testid="tab-alerts">
+      <div className="alert-row">
+        <span className="min-w-0 truncate font-medium">{title}</span>
+        <label className="ml-auto text-muted" htmlFor={inputId}>
+          below<span className="sr-only"> this distance to liquidation, in percent</span>
+        </label>
         <span className="relative">
           <input
             id={inputId}
@@ -55,35 +54,19 @@ export default function InTabAlerts({ address, scope = "any position", bare = fa
             min={0.5}
             max={50}
             step={0.5}
-            className="field num !min-h-9 w-[5.2rem] pr-7 text-sm"
+            className="field num !min-h-9 w-[5.2rem] pr-7 text-[13px]"
             value={cfg.pct}
             onChange={(e) => setCfg({ pct: clampThreshold(Number(e.target.value)) })}
           />
           <span className="num pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted">%</span>
         </span>
-        <span>to liquidation</span>
-        {cfg.on ? (
-          <button className="btn ml-auto" onClick={() => setCfg({ on: false })}>
-            Turn off
-          </button>
-        ) : (
-          <button className="btn btn-primary ml-auto" onClick={enable}>
-            Turn on
-          </button>
-        )}
+        <button type="button" role="switch" aria-checked={cfg.on} aria-label={`Tab alerts for ${title}`} className="switch-btn" onClick={() => (cfg.on ? setCfg({ on: false }) : void enable())} data-testid="tab-alert-switch">
+          <span className="switch" aria-hidden />
+        </button>
       </div>
-      <p className="text-xs leading-relaxed text-faint">
-        <b className="font-medium text-muted">Only while this tab is open and visible:</b> positions are re-read every 20 s while the tab is in
-        front; browsers pause hidden tabs, so nothing is checked while you are on another tab or the window is minimised, and closing the tab
-        stops it. Coming back to the tab re-checks at once.{" "}
-        {perm === "granted"
-          ? "Browser notifications allowed."
-          : perm === "denied"
-            ? "Browser notifications are blocked for this site: alerts appear only as banners here."
-            : perm === "unsupported"
-              ? "This browser has no notifications: alerts appear only as banners here."
-              : "You will be asked to allow browser notifications."}
-      </p>
+      {caveat && <WarnLine data-testid="tab-alert-limit">{TAB_ALERT_LIMIT}</WarnLine>}
+      {cfg.on && perm === "denied" && <WarnLine>Notifications blocked: alerts show only as banners here.</WarnLine>}
+      {cfg.on && perm === "unsupported" && <WarnLine>No browser notifications here: alerts show only as banners.</WarnLine>}
       {banners.length > 0 && (
         <ul aria-live="assertive" className="flex flex-col gap-1.5">
           {banners.map((b) => (

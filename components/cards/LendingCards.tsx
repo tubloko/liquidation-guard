@@ -11,7 +11,7 @@ import { ArrowDown, ArrowUp, Reset } from "@/components/ui/icons";
 import { usePolling } from "@/lib/hooks/usePolling";
 import { fetchLendingMap } from "@/lib/data/fetchMap";
 import { lendingFreshness } from "@/lib/data/freshness";
-import { LENDING_PROTOCOLS, oldestPartAt, PROTOCOL_LABEL } from "@/lib/data/lendingSchema";
+import { LENDING_PROTOCOLS, oldestPartAt } from "@/lib/data/lendingSchema";
 import { liquidatedWithin } from "@/lib/data/queries";
 import { fmtAge, fmtPct, fmtPrice, fmtUsd } from "@/lib/format";
 import { useMarketMap } from "./MapCards";
@@ -33,15 +33,13 @@ export function LendingLevelsCard(slot: CardSlot) {
   const mark = perps.mark ?? lending?.mark ?? null;
   const failed = !lending && !poll.loading;
   const state: CardState = lending && mark !== null ? (f.level === "stale" ? "stale" : "live") : failed ? "error" : "loading";
-  const parts = lending ? LENDING_PROTOCOLS.filter((p) => lending.protocols[p]) : [];
   return (
     <Card
       {...frame("lendlvl", slot)}
-      {...(parts.length ? { venue: `SOL · ${parts.map((p) => PROTOCOL_LABEL[p].replace(" (main market)", "")).join(" · ")}` } : null)}
       state={state}
       staleFor={f.ageMs !== null ? fmtAge(f.ageMs) : undefined}
       age={f.ageMs !== null ? <span className="num">{fmtAge(f.ageMs)}</span> : undefined}
-      message={{ title: "Lending levels unavailable", text: raw && !lending ? "The lending snapshot is older than 24 h, so it is not shown." : `The lending snapshot could not be loaded${poll.error ? ` (${poll.error})` : ""}. It retries on its own.` }}
+      message={{ title: "Lending levels unavailable", text: raw && !lending ? "Snapshot older than 24 h." : `${poll.error ? `${poll.error}. ` : ""}Retrying.` }}
       onRetry={poll.refresh}
     >
       {lending && mark !== null && (
@@ -51,13 +49,13 @@ export function LendingLevelsCard(slot: CardSlot) {
               const w = liquidatedWithin(lending, mark, p);
               return (
                 <div key={p} className="tile">
-                  <div className="k">Debt liquidated by a {p * 100}% move</div>
+                  <div className="k">{p * 100}% SOL move<span className="sr-only">: lending debt liquidated</span></div>
                   <div className="v num flex items-center gap-1.5 text-lend-down">
                     <ArrowDown size={14} className="shrink-0" /> {fmtUsd(w.long.usd, { compact: true })}
                   </div>
-                  <div className="s num">{w.long.n.toLocaleString("en-US")} borrowers if SOL falls</div>
+                  <div className="s num">{w.long.n.toLocaleString("en-US")} borrowers<span className="sr-only"> if SOL falls</span></div>
                   <div className="s num mt-1 flex items-center gap-1">
-                    <ArrowUp size={12} className="shrink-0 text-lend-up" /> {fmtUsd(w.short.usd, { compact: true })} · {w.short.n.toLocaleString("en-US")} if it rises
+                    <ArrowUp size={12} className="shrink-0 text-lend-up" /> {fmtUsd(w.short.usd, { compact: true })}<span className="sr-only"> · {w.short.n.toLocaleString("en-US")} borrowers if SOL rises</span>
                   </div>
                 </div>
               );
@@ -93,12 +91,9 @@ export function BorrowPositionsCard(slot: CardSlot) {
             ? "stale"
             : "live";
   const first = rows.find((r) => r.state !== "unknown") ?? rows[0];
-  const shown = LENDING_PROTOCOLS.filter((p) => rows.some((r) => r.protocol === p));
-  const c = L.calls;
   return (
     <Card
       {...frame("borrow", slot)}
-      venue="Kamino · marginfi · Jupiter Lend"
       state={state}
       level={state === "live" && first ? riskLevel(first.state, first.distance ?? first.buffer) : undefined}
       staleFor={st.card.state === "degraded" && st.card.ageMs !== null ? fmtAge(st.card.ageMs) : undefined}
@@ -107,7 +102,7 @@ export function BorrowPositionsCard(slot: CardSlot) {
         st.problem || st.pendingNote ? (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span>
-              {st.problem && <b className="font-semibold">{st.problem}.</b>} {st.pendingNote ? `${st.pendingNote}. ` : ""}Positions there may be missing from this list; nothing was guessed.
+              {st.problem && <b className="font-semibold">{st.problem}.</b>} {st.pendingNote ? `${st.pendingNote}. ` : ""}Positions there may be missing.
             </span>
             <button className="btn btn-sm" onClick={L.retryAll}>
               <Reset size={13} /> Retry
@@ -117,41 +112,19 @@ export function BorrowPositionsCard(slot: CardSlot) {
       }
       message={
         state === "error"
-          ? { title: "Borrow positions could not be read", text: `${st.problem ?? "The lending reads failed"}. There may be open borrow positions that are not shown. Nothing was guessed; it retries on its own.` }
+          ? { title: "Borrow positions could not be read", text: `${st.problem ?? "The lending reads failed"}. Open borrow positions may be missing. Retrying.` }
           : {
-              title: "No borrow positions",
-              text: `No debt on Kamino, marginfi (main group) or Jupiter Lend${b.only ? " for this wallet" : " in the watched wallets"}.${L.depositOnly ? ` ${L.depositOnly} deposit-only account${L.depositOnly === 1 ? "" : "s"} (no debt) not shown.` : ""}`,
+              text: `No borrow positions on Kamino, marginfi (main group) or Jupiter Lend.${L.depositOnly ? ` ${L.depositOnly} deposit-only account${L.depositOnly === 1 ? "" : "s"} not shown.` : ""}`,
             }
       }
       onRetry={L.retryAll}
-      provenance={
-        <>
-          Each protocol&apos;s own liquidation rule on its own prices, decoded from chain; distance = the SOL move to that threshold. Values refresh every 20 s while this tab is visible; new
-          positions appear within ~5 min (Retry lists them now)
-          {c.at ? ` · last refresh: ${c.gma} account read${c.gma === 1 ? "" : "s"}${c.gpa + c.tok ? ` + ${c.gpa + c.tok} listing scan${c.gpa + c.tok === 1 ? "" : "s"}` : ""} for ${c.wallets} wallet${c.wallets === 1 ? "" : "s"}` : ""}.
-        </>
-      }
     >
       <BorrowTable rows={rows} showWallet={!b.only} highlightId={b.highlight ?? null} />
-      {shown.length > 0 && (
-        <details className="text-xs text-muted">
-          <summary className="cursor-pointer select-none">How {shown.map((p) => PROTOCOL_NAME[p]).join(", ")} liquidate{shown.length === 1 ? "s" : ""}</summary>
-          <ul className="mt-1.5 flex list-disc flex-col gap-1 pl-4">
-            {shown.map((p) => (
-              <li key={p}>
-                <b className="font-medium text-ink">{PROTOCOL_NAME[p]}:</b> {RULE[p]}
-              </li>
-            ))}
-            {L.depositOnly > 0 && <li>{L.depositOnly} deposit-only account{L.depositOnly === 1 ? "" : "s"} (no debt) not listed.</li>}
-          </ul>
-        </details>
-      )}
     </Card>
   );
 }
 
-const NOT_PARITY_CHECKED =
-  "Kamino markets other than the main market are read with the same rule and their own reserves, but only the main market was compared with Kamino's own API (docs/lending-positions.md).";
+const NOT_PARITY_CHECKED = "Unverified: only Kamino's main market was compared with Kamino's own numbers.";
 
 const TRIGGER_TEXT: Record<Trigger, string> = {
   "sol-down": "if SOL falls to",
@@ -183,7 +156,7 @@ export function BorrowTable({ rows, showWallet, highlightId }: { rows: LendingRo
             <th role="columnheader">Debt</th>
             <th role="columnheader" title="Weighted collateral / weighted debt under the protocol's own rule: 1.00 = liquidation">Health</th>
             <th role="columnheader">Liq. SOL price</th>
-            <th role="columnheader" className="!text-left">Distance to liq.</th>
+            <th role="columnheader" className="!text-left">Distance</th>
           </tr>
         </thead>
         <tbody role="rowgroup">
@@ -215,7 +188,7 @@ function BorrowRow({ r, showWallet, focused }: { r: LendingRow; showWallet: bool
           {showWallet && r.wallet && <WalletChip wallet={r.wallet} />}
           {r.notParityChecked && (
             <span className="badge" data-level="unknown" data-not-parity-checked title={NOT_PARITY_CHECKED}>
-              not parity-checked
+              Unverified
             </span>
           )}
           {r.stalePrice && r.priceAgeS !== null && (
@@ -224,8 +197,7 @@ function BorrowRow({ r, showWallet, focused }: { r: LendingRow; showWallet: bool
             </span>
           )}
         </div>
-        {r.notParityChecked && <div className="mt-0.5 whitespace-normal text-[11px] text-muted">Not parity-checked: only Kamino&apos;s main market was compared with Kamino&apos;s own numbers.</div>}
-        {r.protocol === "jlend" && <div className="mt-0.5 whitespace-normal text-[11px] text-muted">Priced with Kamino oracle prices, not Jupiter Lend&apos;s own (±0.3%).</div>}
+        {r.protocol === "jlend" && <div className="mt-0.5 whitespace-normal text-[11px] text-ink" data-pricing-note>Kamino oracle prices (±0.3%)</div>}
       </td>
       <td role="cell" className="num" data-l="Collateral">
         {fmtUsd(r.collateralUsd, { compact: true })}
@@ -243,7 +215,7 @@ function BorrowRow({ r, showWallet, focused }: { r: LendingRow; showWallet: bool
         {sol ? fmtPrice(r.liqPrice) : <span className="text-[13px] font-normal text-muted">{TRIGGER_TEXT[r.trigger]}</span>}
         {sol && <span className="sub font-normal">{TRIGGER_TEXT[r.trigger]}</span>}
       </td>
-      <td role="cell" className="wide" data-l={sol || r.trigger === "past" ? "Distance to liq." : "Health buffer"}>
+      <td role="cell" className="wide" data-l={sol || r.trigger === "past" ? "Distance" : "Health buffer"}>
         <div className="dist">
           <span className="num lvl-text text-[15px] font-semibold">{r.state === "unknown" ? "—" : fmtPct(shown)}</span>
           <span className="pos-badge-col">

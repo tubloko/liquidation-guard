@@ -1,6 +1,6 @@
 "use client";
-// Market cards: the liquidation map (SOL / BTC / ETH, expands to the full map route) and the 5% / 10% move cards
-// (real open interest liquidated by that move, down and up).
+// Market cards: the liquidation map (SOL / BTC / ETH, expands to the full map route) and the SOL move card
+// (open interest liquidated by a 5% and a 10% move, down and up).
 import { TLink } from "@/components/ui/RouteTransition";
 import { useState } from "react";
 import Card, { type CardState } from "@/components/card/Card";
@@ -28,7 +28,7 @@ export function useMarketMap(symbol: MarketSymbol): { map: MarketMap | null; mar
   const f = mapFreshness(raw?.generatedAt, Date.now());
   const map = raw && (f.level === "fresh" || f.level === "stale") ? raw : null;
   const mark = map ? b.marks[symbol] ?? map.mark : null;
-  const error = raw && !map ? "the snapshot is too old to compare with the live price" : own.error ?? b.mapsError;
+  const error = raw && !map ? "snapshot too old" : own.error ?? b.mapsError;
   const state: CardState = map ? (f.level === "stale" ? "stale" : "live") : error && !own.loading ? "error" : "loading";
   return { map, mark, state, ageMs: f.ageMs, error, refresh: own.refresh };
 }
@@ -43,7 +43,7 @@ export function MapCard(slot: CardSlot) {
       state={m.state}
       staleFor={m.ageMs !== null ? fmtAge(m.ageMs) : undefined}
       age={m.ageMs !== null ? <span className="num">{fmtAge(m.ageMs)}</span> : undefined}
-      message={{ title: "Map snapshot unavailable", text: `The ${symbol} map could not be used (${m.error ?? "unknown"}). It retries on its own; wallet numbers are not affected.` }}
+      message={{ title: `Map unavailable${m.error ? `: ${m.error}` : ""}`, text: "Wallet numbers are not affected." }}
       onRetry={m.refresh}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -55,7 +55,7 @@ export function MapCard(slot: CardSlot) {
           ))}
         </div>
         <TLink href={`/map/${symbol}`} className="btn btn-sm">
-          <Expand size={13} /> Open full map
+          <Expand size={13} /> Full map
         </TLink>
       </div>
       {m.map && m.mark !== null && (
@@ -67,21 +67,19 @@ export function MapCard(slot: CardSlot) {
   );
 }
 
-function MoveCard({ pct, slot }: { pct: 5 | 10; slot: CardSlot }) {
+/** One card for both moves (copy review 2026-12-08): 5% and 10% side by side, longs down and shorts up in each. */
+export function MoveCard(slot: CardSlot) {
   const m = useMarketMap("SOL");
-  const w = m.map && m.mark !== null ? liquidatedWithin(m.map, m.mark, pct / 100) : null;
+  const ok = m.map && m.mark !== null;
   return (
-    <Card
-      {...frame(pct === 5 ? "move5" : "move10", slot)}
-      state={m.state}
-      staleFor={m.ageMs !== null ? fmtAge(m.ageMs) : undefined}
-      message={{ title: "Map snapshot unavailable", text: "It retries on its own." }}
-      onRetry={m.refresh}
-    >
-      {w && <MoveBody w={w} pct={pct} />}
+    <Card {...frame("move", slot)} state={m.state} staleFor={m.ageMs !== null ? fmtAge(m.ageMs) : undefined} message={{ title: "Map unavailable", text: "Retrying." }} onRetry={m.refresh}>
+      {ok && (
+        <div className="grid grid-cols-2 gap-3" data-testid="moves">
+          {([5, 10] as const).map((pct) => (
+            <MoveBody key={pct} w={liquidatedWithin(m.map!, m.mark!, pct / 100)} pct={pct} title={`${pct}%`} />
+          ))}
+        </div>
+      )}
     </Card>
   );
 }
-
-export const Move5Card = (slot: CardSlot) => <MoveCard pct={5} slot={slot} />;
-export const Move10Card = (slot: CardSlot) => <MoveCard pct={10} slot={slot} />;

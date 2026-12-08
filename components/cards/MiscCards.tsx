@@ -4,7 +4,8 @@ import Card from "@/components/card/Card";
 import { frame, type CardSlot } from "@/components/card/meta";
 import { useBoard } from "@/components/board/context";
 import ProAlertsWaitlist from "@/components/waitlist/ProAlertsWaitlist";
-import { Check, Code, External, Eye, Layers, Lock, Plus } from "@/components/ui/icons";
+import { Check, Code, Eye, Layers, Lock, Plus } from "@/components/ui/icons";
+import { TLink } from "@/components/ui/RouteTransition";
 import { riskLevel } from "@/components/ui/risk";
 import { walletName } from "@/components/watchlist/WalletChip";
 import { fmtPct } from "@/lib/format";
@@ -12,12 +13,10 @@ import { addLabel } from "./ClosestCard";
 
 export function ProAlertsCard(slot: CardSlot) {
   const b = useBoard();
+  // Nothing to do here while sign-ups are off: the card is not dealt at all (copy review 2026-12-08).
+  if (!b.waitlistEnabled) return null;
   return (
-    <Card
-      {...frame("pro", slot)}
-      state={b.waitlistEnabled ? "idle" : "planned"}
-      message={{ title: "Sign-ups are not open on this deployment", text: "Pro alerts: a message when SOL comes close to a large liquidation cluster, and when a big one fires. The free map stays free." }}
-    >
+    <Card {...frame("pro", slot)} state="idle">
       <ProAlertsWaitlist bare enabled page="/cockpit" />
     </Card>
   );
@@ -31,10 +30,9 @@ export function CollateralCard(slot: CardSlot) {
   const jupiter = b.rows.filter((r) => r.venue === "jupiter").length;
   return (
     <Card {...frame("collateral", slot)} state={b.loadingFirst ? "loading" : "idle"}>
-      <p className="text-[13px] text-muted">Push the liquidation price away. Checked instruction by instruction, simulated and shown in plain words before your wallet opens.</p>
       {targets.length === 0 ? (
-        <p className="text-[12.5px] text-muted" data-testid="collateral-none">
-          {jupiter ? "None of the open Jupiter Perps positions can take collateral here now (needs on-chain data, a mark price and SOL / USDC / USDT collateral)." : "No open Jupiter Perps position to add to."}
+        <p className="text-[13px] text-muted" data-testid="collateral-none">
+          {jupiter ? "No position can take collateral now (SOL, USDC or USDT collateral only)." : "No open Jupiter Perps position to add to."}
         </p>
       ) : (
         <ul className="flex max-h-[260px] flex-col gap-1.5 overflow-y-auto" aria-label="Positions that can take collateral">
@@ -49,7 +47,7 @@ export function CollateralCard(slot: CardSlot) {
                 <span className="num lvl-text ml-auto text-[13px] font-semibold">{fmtPct(r.distance)}</span>
                 <button className={`btn btn-sm ${l.preview ? "" : "btn-primary"}`} onClick={() => b.addCollateral(r.id)} title={l.text} aria-label={`${l.text}: ${r.market} ${r.side}`}>
                   {l.preview ? <Eye size={13} /> : <Plus size={13} />}
-                  {l.preview ? "Preview" : "Add"}
+                  {l.preview ? "Preview" : "Add collateral"}
                 </button>
               </li>
             );
@@ -70,16 +68,16 @@ const FACTS = [
 export function TrustCard(slot: CardSlot) {
   return (
     <Card {...frame("trust", slot)} state="idle">
-      <ul className="flex flex-col gap-1.5 text-[12.5px] text-muted">
+      <ul className="flex flex-col gap-1.5 text-[13px] text-muted">
         {FACTS.map(({ Icon, text }) => (
           <li key={text} className="flex items-start gap-1.5">
             <Icon size={14} className="mt-0.5 shrink-0 text-safe" /> {text}
           </li>
         ))}
       </ul>
-      <a className="btn btn-sm btn-ghost self-start" href="https://github.com/tubloko/liquidation-guard#how-each-number-is-computed" target="_blank" rel="noreferrer">
-        Method table <External size={12} />
-      </a>
+      <TLink className="btn btn-sm btn-ghost self-start" href="/method">
+        Method
+      </TLink>
     </Card>
   );
 }

@@ -1,6 +1,6 @@
 // Board presets (SPEC §4): ordered lists of card ids plus size overrides. Data, not layouts.
 // Pure (no React): the layout store validates against this file; components/card/registry.tsx adds the rendering.
-export const CARD_IDS = ["closest", "summary", "whatif", "jup", "phx", "map", "move5", "move10", "alerts", "wallets", "lendlvl", "borrow", "pro", "collateral", "trust"] as const;
+export const CARD_IDS = ["closest", "summary", "whatif", "jup", "phx", "map", "move", "alerts", "wallets", "lendlvl", "borrow", "pro", "collateral", "trust"] as const;
 export type CardId = (typeof CARD_IDS)[number];
 export type CardSize = "s" | "m" | "l";
 
@@ -12,8 +12,7 @@ export const CARD_SIZES: Record<CardId, readonly CardSize[]> = {
   jup: ["l", "m"],
   phx: ["m", "l"],
   map: ["m", "l"],
-  move5: ["s", "m"],
-  move10: ["s", "m"],
+  move: ["s", "m"],
   alerts: ["m", "s"],
   wallets: ["m", "s"],
   lendlvl: ["m", "l"],
@@ -38,7 +37,8 @@ export const PRESETS: Record<PresetId, { label: string; hint: string } & BoardLa
   perps: {
     label: "Perps trader",
     hint: "Liquidation prices, what-if and the market map first.",
-    order: ["closest", "summary", "whatif", "jup", "phx", "map", "move5", "move10", "alerts", "collateral", "trust", "wallets"],
+    // No Add collateral card here (owner decision 2026-12-08): the action is on each Jupiter row and in Closest.
+    order: ["closest", "summary", "whatif", "jup", "phx", "map", "move", "alerts", "trust", "wallets"],
     sizes: {},
   },
   borrower: {
@@ -46,13 +46,13 @@ export const PRESETS: Record<PresetId, { label: string; hint: string } & BoardLa
     hint: "Lending levels and the debt that unwinds before yours.",
     // "collateral" is not in the spec's Borrower list: it is the only way from this board to every perps
     // position's Add collateral action (no positions tables here), so no position becomes unreachable.
-    order: ["closest", "lendlvl", "borrow", "move5", "move10", "alerts", "map", "wallets", "collateral", "pro", "trust"],
+    order: ["closest", "lendlvl", "borrow", "move", "alerts", "map", "wallets", "collateral", "pro", "trust"],
     sizes: { borrow: "l", pro: "s" },
   },
   all: {
     label: "Everything",
     hint: "All cards on one board.",
-    order: ["closest", "summary", "whatif", "jup", "phx", "map", "move5", "move10", "alerts", "lendlvl", "borrow", "wallets", "pro", "collateral", "trust"],
+    order: ["closest", "summary", "whatif", "jup", "phx", "map", "move", "alerts", "lendlvl", "borrow", "wallets", "pro", "collateral", "trust"],
     sizes: {},
   },
 };

@@ -1,17 +1,19 @@
 "use client";
-// Waterline card shell (SPEC §2.4, §3): header (icon chip, title, venue tag, age/status), risk rail (only when the
-// card carries a level), body, provenance footer. One generic state overlay for every card:
-//   live     pulsing dot in the header (data within its freshness window)
+// Waterline card shell (SPEC §2.4, §3): header (icon chip, title, venue tag, age/status, info button), risk rail
+// (only when the card carries a level), body. No footer (copy review 2026-12-08): how a number is made sits behind
+// the header's "i" button (InfoPopover) and on /method. One generic state overlay for every card:
+//   live     the body (the one live signal is in the page head; cards show an age or a stale badge)
 //   loading  skeleton blocks in the body, the header stays (first load only; refreshes never show skeletons)
-//   empty    icon + one sentence (+ one action)
-//   error    warning icon, what failed, Retry; never a guessed number
+//   empty    one line: icon · sentence (+ one action)
+//   error    one line: warning icon · what failed · what may be missing · Retry; never a guessed number
 //   stale    amber "stale · 7 h" badge, the body desaturated (applied once, not animated)
 //   planned  dashed card for a feature whose data source does not exist yet (R7); no sample numbers
 // Board seams: `id` gives the card its view-transition name (c-<id>) and data-card; `size` maps to grid columns;
 // `tools` is the header slot the customise mode will fill (resize / hide / handle), unused for now.
 import { useId, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import type { RiskLevel } from "@/components/ui/risk";
-import { Alert, Code, Eye, Hourglass, Reset } from "@/components/ui/icons";
+import { Alert, Eye, Hourglass, Reset } from "@/components/ui/icons";
+import InfoPopover from "@/components/ui/InfoPopover";
 
 export type CardState = "live" | "idle" | "loading" | "empty" | "error" | "stale" | "planned";
 export type CardSize = "s" | "m" | "l";
@@ -33,8 +35,10 @@ export interface CardProps {
   /** Headline + sentence of the empty / error / planned states. */
   message?: { title?: string; text: ReactNode; action?: ReactNode };
   onRetry?: () => void;
-  /** Footer trust line: how this number is made. Always present. */
-  provenance: ReactNode;
+  /** How this number is made: the text of the header's info popover (with a link to /method). */
+  provenance?: ReactNode;
+  /** Section of /method the popover links to. */
+  anchor?: string;
   /** Amber strip above the body while it is shown (live / idle / stale): a partial failure the numbers below do not cover. */
   notice?: ReactNode;
   /** Header slot for card tools (customise mode). */
@@ -53,7 +57,7 @@ const spotlight = (e: PointerEvent<HTMLElement>) => {
   el.style.setProperty("--my", `${e.clientY - r.top}px`);
 };
 
-export default function Card({ id, title, icon, venue, size, level, state = "idle", age, staleFor, message, onRetry, provenance, notice, tools, children, className = "", style, index }: CardProps) {
+export default function Card({ id, title, icon, venue, size, level, state = "idle", age, staleFor, message, onRetry, provenance, anchor, notice, tools, children, className = "", style, index }: CardProps) {
   const hid = useId();
   return (
     <article
@@ -81,13 +85,11 @@ export default function Card({ id, title, icon, venue, size, level, state = "idl
               <Hourglass size={12} strokeWidth={2.2} /> Planned
             </span>
           ) : state === "live" ? (
-            <>
-              {age}
-              <span className="live-dot" data-live="true" title="Live" style={{ ["--lvl" as string]: "var(--safe)" }} />
-            </>
+            age
           ) : state === "idle" ? (
             age
           ) : null}
+          {provenance && <InfoPopover label={title} anchor={anchor}>{provenance}</InfoPopover>}
           {tools}
         </span>
       </header>
@@ -101,16 +103,20 @@ export default function Card({ id, title, icon, venue, size, level, state = "idl
           </div>
         ) : state === "empty" ? (
           <div className="wcard-state">
-            <Eye size={22} />
-            {message?.title && <b>{message.title}</b>}
-            <span>{message?.text ?? "Nothing here yet."}</span>
+            <Eye size={16} />
+            <span>
+              {message?.title && <b>{message.title}. </b>}
+              {message?.text ?? "Nothing here yet."}
+            </span>
             {message?.action}
           </div>
         ) : state === "error" ? (
           <div className="wcard-state" role="alert">
-            <Alert size={22} className="text-danger" />
-            <b>{message?.title ?? `Could not read ${venue ?? title}`}</b>
-            <span>{message?.text ?? "Nothing was guessed. It retries on its own."}</span>
+            <Alert size={16} className="text-danger" />
+            <span>
+              <b>{message?.title ?? `Could not read ${venue ?? title}`}. </b>
+              {message?.text ?? "Positions may be missing. Retrying."}
+            </span>
             {message?.action ??
               (onRetry && (
                 <button className="btn btn-sm" onClick={onRetry}>
@@ -120,9 +126,11 @@ export default function Card({ id, title, icon, venue, size, level, state = "idl
           </div>
         ) : state === "planned" ? (
           <div className="wcard-state">
-            <Hourglass size={22} />
-            {message?.title && <b>{message.title}</b>}
-            <span>{message?.text ?? "Planned."}</span>
+            <Hourglass size={16} />
+            <span>
+              {message?.title && <b>{message.title}. </b>}
+              {message?.text ?? "Planned."}
+            </span>
             {message?.action}
           </div>
         ) : (
@@ -137,10 +145,6 @@ export default function Card({ id, title, icon, venue, size, level, state = "idl
           </>
         )}
       </div>
-      <footer className="wcard-f">
-        <Code size={12} />
-        <span>{provenance}</span>
-      </footer>
     </article>
   );
 }

@@ -1,4 +1,4 @@
-// Card catalogue (SPEC §3): what every card says about itself in its header and footer. Sizes and presets are
+// Card catalogue (SPEC §3): what every card says about itself in its header and info popover. Sizes and presets are
 // data in lib/layout/presets.ts; the components are bound in components/card/registry.tsx.
 import type { ReactNode } from "react";
 import type { CardId, CardSize } from "@/lib/layout/presets";
@@ -6,29 +6,29 @@ import { ArrowDown, Bank, Bell, Gauge, Layers, Shield, Sliders, Wallet } from "@
 
 export interface CardMeta {
   title: string;
-  /** Default venue / scope tag (a card may replace it with live text, e.g. the selected market). */
-  venue: string;
+  /** Tag next to the title: only a real venue or market (Jupiter Perps, SOL), never a description of the card. */
+  venue?: string;
   icon: ReactNode;
-  /** Footer trust line: how this card's numbers are made. */
-  provenance: string;
+  /** How this card's numbers are made: shown in the header's info popover, which links to /method#<anchor>. */
+  provenance?: string;
+  anchor?: string;
 }
 
 export const CARD_META: Record<CardId, CardMeta> = {
-  closest: { title: "Closest to liquidation", venue: "all venues", icon: <Gauge size={14} />, provenance: "Distance = how far the mark (perps) or SOL (lending) must move against the position." },
-  summary: { title: "Wallet summary", venue: "perps + lending", icon: <Wallet size={14} />, provenance: "Positions refresh every 20 s, marks every 5 s, while this tab is visible." },
-  whatif: { title: "What if the price moves?", venue: "what-if", icon: <Sliders size={14} />, provenance: "Nothing is fetched while you drag. Each position is evaluated at its own venue's mark moved by the same %." },
-  jup: { title: "Positions", venue: "Jupiter Perps", icon: <Layers size={14} />, provenance: "Liquidation price computed from the position and custody accounts (borrow fee projected to now)." },
-  phx: { title: "Positions", venue: "Phoenix", icon: <Layers size={14} />, provenance: "Phoenix's own liquidation price from the trader state." },
-  map: { title: "Liquidation map", venue: "Jupiter Perps", icon: <Layers size={14} />, provenance: "Every open position decoded from chain. Aggregates only: no wallet or position addresses." },
-  move5: { title: "5% move", venue: "SOL", icon: <ArrowDown size={14} />, provenance: "Real open interest in the map snapshot, against the live mark." },
-  move10: { title: "10% move", venue: "SOL", icon: <ArrowDown size={14} />, provenance: "Real open interest in the map snapshot, against the live mark." },
-  alerts: { title: "Alerts", venue: "in-tab · Telegram", icon: <Bell size={14} />, provenance: "In-tab alerts are checked on every refresh while this tab is open." },
-  wallets: { title: "Wallet groups", venue: "watchlist", icon: <Wallet size={14} />, provenance: "The list is kept only in this browser." },
-  lendlvl: { title: "Lending levels", venue: "SOL · Kamino · marginfi · Jupiter Lend", icon: <Bank size={14} />, provenance: "Every borrower decoded from chain with each protocol's own liquidation rule. Buckets only." },
-  borrow: { title: "Borrow positions", venue: "Kamino · marginfi · Jupiter Lend", icon: <Bank size={14} />, provenance: "Each protocol's own liquidation rule on its own prices, decoded from chain; distance = the SOL move to that threshold." },
-  pro: { title: "Pro alerts", venue: "coming soon", icon: <Bell size={14} />, provenance: "No payment asked. A contact is stored only with your consent." },
-  collateral: { title: "Add collateral", venue: "Jupiter Perps", icon: <Shield size={14} />, provenance: "The only transaction this app can build. You sign it in your own wallet." },
-  trust: { title: "How this is computed", venue: "trust", icon: <Shield size={14} />, provenance: "MIT licence." },
+  closest: { title: "Closest to liquidation", icon: <Gauge size={14} />, provenance: "Distance = how far the mark (perps) or SOL (lending) must move against the position.", anchor: "distance" },
+  summary: { title: "Summary", icon: <Wallet size={14} />, provenance: "Positions refresh every 20 s, marks every 5 s, while this tab is visible.", anchor: "refresh" },
+  whatif: { title: "What-if", icon: <Sliders size={14} />, provenance: "Each position is evaluated at its own venue's mark moved by the same %. Margin buffer = equity above the liquidation threshold. Nothing is fetched while you drag.", anchor: "what-if" },
+  jup: { title: "Jupiter Perps", icon: <Layers size={14} />, provenance: "Liquidation price computed from the position and custody accounts (borrow fee projected to now).", anchor: "positions" },
+  phx: { title: "Phoenix", icon: <Layers size={14} />, provenance: "Phoenix's own liquidation price from the trader state.", anchor: "positions" },
+  map: { title: "Liquidation map", venue: "Jupiter Perps", icon: <Layers size={14} />, provenance: "Every open position decoded from chain. Aggregates only: no wallet or position addresses.", anchor: "map" },
+  move: { title: "SOL move", venue: "Jupiter Perps", icon: <ArrowDown size={14} />, provenance: "Open interest liquidated by a 5% or 10% SOL move: the map snapshot against the live mark.", anchor: "map" },
+  alerts: { title: "Alerts", icon: <Bell size={14} />, provenance: "Tab alerts are checked on every refresh (20 s) while this tab is open and in front; browsers pause hidden tabs. Telegram alerts are checked by a scheduled job.", anchor: "alerts" },
+  wallets: { title: "Wallets", icon: <Wallet size={14} /> },
+  lendlvl: { title: "Lending levels", venue: "SOL", icon: <Bank size={14} />, provenance: "Every borrower on Kamino, marginfi and Jupiter Lend decoded from chain with each protocol's own liquidation rule. Buckets only.", anchor: "lending" },
+  borrow: { title: "Borrow positions", icon: <Bank size={14} />, provenance: "Each protocol's own liquidation rule on its own prices, decoded from chain; distance = the SOL move to that threshold. New positions appear within ~5 min (Retry lists them now).", anchor: "borrow" },
+  pro: { title: "Pro alerts", icon: <Bell size={14} /> },
+  collateral: { title: "Add collateral", venue: "Jupiter Perps", icon: <Shield size={14} />, provenance: "The only transaction this app can build. Checked, simulated and shown before your wallet opens; you sign it in your own wallet.", anchor: "add-collateral" },
+  trust: { title: "How this is computed", icon: <Shield size={14} /> },
 };
 
 /** Props the board gives every card. `tools` is the customise seam (resize / hide / handle), unused in this step. */

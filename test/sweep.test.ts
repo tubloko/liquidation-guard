@@ -201,7 +201,7 @@ describe("phone presets (SPEC R8)", () => {
     const html = renderToStaticMarkup(h(BoardProvider, { value: data }, h(Board, { layout: visible, more })));
     expect(html.match(/<article class="wcard/g)).toHaveLength(7);
     expect(html).toMatch(/aria-label="More cards"/);
-    expect([...html.matchAll(/data-more="(\w+)"/g)].map((m) => m[1])).toEqual(["map", "move5", "move10", "collateral", "trust"]);
+    expect([...html.matchAll(/data-more="(\w+)"/g)].map((m) => m[1])).toEqual(["map", "move", "trust"]);
     expect(html).toContain("Show all");
     expect(renderToStaticMarkup(h(BoardProvider, { value: data }, h(Board, { layout: presetLayout("perps") })))).not.toContain("More cards");
   });

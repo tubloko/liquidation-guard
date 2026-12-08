@@ -7,7 +7,7 @@
 // Multi-wallet seam: a row may carry `wallet` (chip + access). Actions follow the wallet's access:
 //   active   -> "Add collateral" (can sign now)
 //   mine     -> "Add collateral" (the sheet asks to switch the extension to that account, then continues)
-//   watch    -> "Preview add" (simulation only; signing needs the owner to connect)
+//   watch    -> "Preview" (simulation only; signing needs the owner to connect)
 import { memo } from "react";
 import type { UnifiedPosition } from "@/lib/risk-core/types";
 import type { SideSum } from "@/lib/data/queries";
@@ -25,13 +25,12 @@ function SnapshotAge({ at }: { at?: string }) {
   const f = mapFreshness(at, Date.now());
   if (f.level !== "stale" || f.ageMs === null) return null;
   return (
-    <div className="lvl-text whitespace-nowrap text-[11px]" data-level="watch" title="Market map snapshot age: the collector runs on a GitHub schedule, which can run late.">
+    <div className="lvl-text whitespace-nowrap text-[11px]" data-level="watch" title="Age of the map snapshot these numbers come from">
       snapshot {fmtAge(f.ageMs)} old
     </div>
   );
 }
 
-const VENUE = { jupiter: "Jupiter", phoenix: "Phoenix" } as const;
 const BURN_LABEL = { measured: "measured", instant: "≈ current rate", "last-hour": "last hour", none: "" } as const;
 
 /** Jupiter rows with exact chain data and a supported collateral token can get the add-collateral action. */
@@ -68,7 +67,7 @@ function Actions({ r, onAdd, canAdd, access, onAlert, full = false }: { r: Row; 
             disabled={!ok}
             title={ok ? "View only: preview the new liquidation price and simulate. Signing needs the owner wallet." : "Needs on-chain data and SOL/USDC/USDT collateral"}
           >
-            <Eye size={13} /> Preview add
+            <Eye size={13} /> Preview
           </button>
         ) : (
           <button
@@ -112,7 +111,7 @@ const PositionRow = memo(
           </span>
         </div>
         <div className="mt-1 flex flex-wrap items-center gap-1.5 whitespace-nowrap text-xs text-muted">
-          {VENUE[r.venue]} · {r.account}
+          {r.account}
           {showWallet && r.wallet && <WalletChip wallet={r.wallet} />}
         </div>
       </td>
@@ -130,7 +129,7 @@ const PositionRow = memo(
       <td role="cell" className="num text-[15px] font-semibold" data-l="Liq. price">
         {r.liquidationPrice === null ? "none" : fmtPrice(r.liquidationPrice)}
       </td>
-      <td role="cell" className="wide" data-l="Distance to liq.">
+      <td role="cell" className="wide" data-l="Distance">
         <div className="dist">
           <span className="num lvl-text text-[15px] font-semibold">{fmtPct(r.distance)}</span>
           <span className="pos-badge-col">
@@ -139,11 +138,11 @@ const PositionRow = memo(
           <DistanceBar distance={r.distance} level={level} className="col-span-full" />
         </div>
       </td>
-      <td role="cell" className="num" data-l="Burn / h">
+      <td role="cell" className="num" data-l="Burn / h" title={r.burnMethod === "measured" ? "Measured" : undefined}>
         {r.burnPerHourUsd === null ? "—" : fmtUsd(r.burnPerHourUsd, { sign: true })}
-        {r.burnMethod !== "none" && <span className="sub">{BURN_LABEL[r.burnMethod]}</span>}
+        {r.burnMethod !== "none" && r.burnMethod !== "measured" && <span className="sub">{BURN_LABEL[r.burnMethod]}</span>}
       </td>
-      <td role="cell" className="num" data-l="Liq. first">
+      <td role="cell" className="num" data-l="Before you">
         {r.ahead ? (
           <>
             {fmtUsd(r.ahead.usd, { compact: true })}
@@ -151,7 +150,7 @@ const PositionRow = memo(
             <SnapshotAge at={r.aheadAt} />
           </>
         ) : (
-          <span className="text-muted">{r.venue === "jupiter" ? "—" : "n/a"}</span>
+          <span className="text-muted">—</span>
         )}
       </td>
       <td role="cell" className="wide act">
@@ -174,9 +173,9 @@ export default function PositionsTable({ rows, onAddCollateral, canAdd, access =
             <th role="columnheader">Entry · Mark</th>
             <th role="columnheader">PnL</th>
             <th role="columnheader">Liq. price</th>
-            <th role="columnheader" className="!text-left">Distance to liq.</th>
+            <th role="columnheader" className="!text-left">Distance</th>
             <th role="columnheader">Burn / h</th>
-            <th role="columnheader" title="Same-side Jupiter positions that liquidate before this one (market snapshot)">Liq. first</th>
+            <th role="columnheader" title="Same-side Jupiter positions that liquidate before this one (map snapshot)">Before you</th>
             <th role="columnheader">
               <span className="sr-only">Actions</span>
             </th>

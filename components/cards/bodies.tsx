@@ -9,7 +9,7 @@ import { fmtUsd } from "@/lib/format";
 export function MoveBody({ w, pct, title }: { w: { long: SideSum; short: SideSum }; pct: number; title?: string }) {
   return (
     <div className="movelist" data-testid={`move-${pct}`}>
-      {title && <div className="text-xs text-muted">{title}</div>}
+      {title && <div className="eyebrow">{title}</div>}
       <div className="flex items-center gap-1.5">
         <ArrowDown size={15} className="shrink-0 text-long" />
         <span className="v num">
@@ -17,7 +17,7 @@ export function MoveBody({ w, pct, title }: { w: { long: SideSum; short: SideSum
         </span>
       </div>
       <span className="s num">
-        {w.long.n.toLocaleString("en-US")} longs liquidated by −{pct}%
+        {w.long.n.toLocaleString("en-US")} longs<span className="sr-only"> liquidated by −{pct}%</span>
       </span>
       <div className="mt-1 flex items-center gap-1.5">
         <ArrowUp size={15} className="shrink-0 text-short" />
@@ -26,7 +26,7 @@ export function MoveBody({ w, pct, title }: { w: { long: SideSum; short: SideSum
         </span>
       </div>
       <span className="s num">
-        {w.short.n.toLocaleString("en-US")} shorts liquidated by +{pct}%
+        {w.short.n.toLocaleString("en-US")} shorts<span className="sr-only"> liquidated by +{pct}%</span>
       </span>
     </div>
   );

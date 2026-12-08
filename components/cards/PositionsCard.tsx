@@ -44,8 +44,8 @@ function PositionsCard({ venue, slot }: { venue: Venue; slot: CardSlot }) {
       age={rows.length ? <span className="num">{rows.length}</span> : undefined}
       message={
         state === "error"
-          ? { title: problem ?? `Could not read ${NAME[venue]}`, text: `${v.state === "error" || v.state === "degraded" ? `${v.error}. ` : ""}There may be open positions that are not shown. Nothing was guessed; it retries on its own.` }
-          : { text: `No open positions on ${NAME[venue]}${b.only ? " for this wallet" : " in the watched wallets"}.` }
+          ? { title: problem ?? `Could not read ${NAME[venue]}`, text: `${v.state === "error" || v.state === "degraded" ? `${v.error}. ` : ""}Open positions may be missing. Retrying.` }
+          : { text: `No ${NAME[venue]} positions.` }
       }
       onRetry={b.retryAll}
     >
