@@ -196,10 +196,10 @@ describe("phone presets (SPEC R8)", () => {
   });
   it("the board lists the remaining cards under itself", () => {
     const t = totals([]);
-    const data = { only: null, addresses: [], tags: {}, summaries: {}, rows: [], totals: t, loadingFirst: true, venues: { jupiter: { state: "loading" }, phoenix: { state: "loading" } }, whatIf: [], whatIfTags: {}, maps: {}, marks: {}, incomplete: null, connected: false, alertsFor: null, openAlerts: () => {}, waitlistEnabled: false, select: () => {}, addCollateral: () => {}, canAdd: () => false, retry: () => {}, retryAll: () => {}, focusCard: () => {}, lending: { rows: [], state: { card: { state: "loading" }, failed: {}, problem: null, total: 0, pending: 0, pendingNote: null }, loading: true, depositOnly: 0, calls: { gma: 0, gpa: 0, tok: 0, wallets: 0 }, retryAll: () => {} } } as unknown as BoardData;
+    const data = { only: null, addresses: [], tags: {}, summaries: {}, rows: [], totals: t, loadingFirst: true, venues: { jupiter: { state: "loading" }, phoenix: { state: "loading" }, gmtrade: { state: "loading" } }, whatIf: [], whatIfTags: {}, maps: {}, marks: {}, incomplete: null, connected: false, alertsFor: null, openAlerts: () => {}, waitlistEnabled: false, select: () => {}, addCollateral: () => {}, canAdd: () => false, retry: () => {}, retryAll: () => {}, focusCard: () => {}, lending: { rows: [], state: { card: { state: "loading" }, failed: {}, problem: null, total: 0, pending: 0, pendingNote: null }, loading: true, depositOnly: 0, calls: { gma: 0, gpa: 0, tok: 0, wallets: 0 }, retryAll: () => {} } } as unknown as BoardData;
     const { visible, more } = phoneSplit(presetLayout("perps"), "perps");
     const html = renderToStaticMarkup(h(BoardProvider, { value: data }, h(Board, { layout: visible, more })));
-    expect(html.match(/<article class="wcard/g)).toHaveLength(7);
+    expect(html.match(/<article class="wcard/g)).toHaveLength(8); // perps on a phone: 8 cards, GMTrade among them
     expect(html).toMatch(/aria-label="More cards"/);
     expect([...html.matchAll(/data-more="(\w+)"/g)].map((m) => m[1])).toEqual(["map", "move", "trust"]);
     expect(html).toContain("Show all");

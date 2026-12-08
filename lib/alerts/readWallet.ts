@@ -1,4 +1,5 @@
-// Server-side read for the Telegram worker / status: one wallet's positions with distances (Jupiter + Phoenix) and
+// Server-side read for the Telegram worker / status: one wallet's positions with distances (Jupiter + Phoenix, and
+// GMTrade: lib/gmtrade/wallet.ts on the server's RPC + GMTrade's keeper prices, labelled unverified) and
 // its borrow positions (Kamino, marginfi, Jupiter Lend: the same reader as the cockpit, lib/lending/wallet.ts, on the
 // server's RPC; the SOL distance to each protocol's threshold, "liquidated" when already past it).
 // Fail closed: a venue or protocol that cannot be read is reported as an error ("could not read"), never as "no
@@ -13,6 +14,9 @@ import { rpcLendingIo } from "../lending/io";
 import { lendingRows, lendingWatched } from "../lending/rows";
 import { discover, PROTOCOL_NAME, readWallets, type LendingPosition, type LendingWallet } from "../lending/wallet";
 import { fmtPct, fmtPrice } from "../format";
+import { rpcGmtradeIo } from "../gmtrade/io";
+import { discover as discoverGmtrade, readWallets as readGmtradeWallets, type GmtradeWallet } from "../gmtrade/wallet";
+import { gmtradeRows, gmtradeWatched } from "../gmtrade/rows";
 
 export interface ReadDeps {
   jupiter: typeof readJupiterWalletChain;
@@ -20,6 +24,17 @@ export interface ReadDeps {
   phoenix: (wallet: string) => Promise<PhoenixAccount | null>;
   /** Borrow positions; left out (tests of the perps path) = not read. */
   lending?: (wallet: string) => Promise<LendingWallet>;
+  /** GMTrade positions; left out = not read. */
+  gmtrade?: (wallet: string) => Promise<GmtradeWallet>;
+}
+
+/** One wallet's GMTrade positions on the server: one listing, one account read, one price request (docs/gmtrade.md). */
+export async function readGmtradeWallet(wallet: string): Promise<GmtradeWallet> {
+  const io = rpcGmtradeIo({ timeoutMs: LENDING_CALL_TIMEOUT_MS });
+  const d = await discoverGmtrade(wallet, io);
+  const w = (await readGmtradeWallets([{ owner: wallet, discovery: d }], io)).wallets[wallet];
+  if (w.failed || w.pending) throw new Error(w.failed ? `listing failed (${w.failed})` : "listing rate-limited (next run)");
+  return w;
 }
 
 /** Time limit of each lending RPC call on the server. */
@@ -61,17 +76,18 @@ async function phoenixOrNull(wallet: string): Promise<PhoenixAccount | null> {
   }
 }
 
-const DEFAULT_DEPS: ReadDeps = { jupiter: readJupiterWalletChain, marks: fetchMarks, phoenix: phoenixOrNull, lending: readLendingWallet };
+const DEFAULT_DEPS: ReadDeps = { jupiter: readJupiterWalletChain, marks: fetchMarks, phoenix: phoenixOrNull, lending: readLendingWallet, gmtrade: readGmtradeWallet };
 /** The production reads, with the borrow positions replaced (the worker passes its batched reader). */
 export const readDeps = (lending?: ReadDeps["lending"]): ReadDeps => ({ ...DEFAULT_DEPS, ...(lending ? { lending } : null) });
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 120);
 
 export async function readWatched(wallet: string, deps: ReadDeps = DEFAULT_DEPS): Promise<ReadResult> {
-  const [jup, marks, phx, lend] = await Promise.allSettled([deps.jupiter(wallet), deps.marks(), deps.phoenix(wallet), deps.lending ? deps.lending(wallet) : Promise.resolve(null)]);
+  const [jup, marks, phx, lend, gmt] = await Promise.allSettled([deps.jupiter(wallet), deps.marks(), deps.phoenix(wallet), deps.lending ? deps.lending(wallet) : Promise.resolve(null), deps.gmtrade ? deps.gmtrade(wallet) : Promise.resolve(null)]);
   const errors: string[] = [];
   const items: Watched[] = [];
   if (jup.status === "rejected") errors.push(`Jupiter Perps: ${why(jup.reason)}`);
   if (phx.status === "rejected") errors.push(`Phoenix: ${why(phx.reason)}`);
+  if (gmt.status === "rejected") errors.push(`GMTrade: ${why(gmt.reason)}`);
   if (lend.status === "rejected") errors.push(`Lending (Kamino, marginfi, Jupiter Lend): ${why(lend.reason)}`);
   else if (lend.value) for (const p of LENDING_PROTOCOLS) if (lend.value.failed[p]) errors.push(`${PROTOCOL_NAME[p]}: ${why(lend.value.failed[p])}`);
   const m = marks.status === "fulfilled" ? (marks.value as Record<string, number>) : {};
@@ -83,6 +99,10 @@ export async function readWatched(wallet: string, deps: ReadDeps = DEFAULT_DEPS)
     const u = unifyPhoenix(p, null);
     items.push({ id: u.id, label: `Phoenix ${u.market} ${u.side}`, distance: u.distance, liquidated: u.state === "liquidated", unknown: u.state === "unknown" });
   }
+  // GMTrade: ids "gmt:<position account>" (the same in the alert link and in the cockpit); labelled unverified.
+  if (gmt.status === "fulfilled" && gmt.value)
+    for (const r of gmtradeRows(wallet, { data: gmt.value, at: Date.now() }, Date.now()))
+      items.push({ ...gmtradeWatched(r, r.venueId), detail: r.state === "liquidated" ? "at or past its liquidation price" : r.liquidationPrice !== null ? `liquidates at ${fmtPrice(r.liquidationPrice)}` : "no liquidation price" });
   // Borrow positions, ids as the protocol position ("kamino:<obligation>", ...), the same in the alert link.
   if (lend.status === "fulfilled" && lend.value)
     for (const r of lendingRows(wallet, { data: lend.value, at: Date.now() }, Date.now())) items.push({ ...lendingWatched(r), id: r.id, detail: lendingDetail(r) });
@@ -93,7 +113,7 @@ export async function statusText(wallet: string, deps: ReadDeps = DEFAULT_DEPS):
   const { items, errors } = await readWatched(wallet, deps);
   const head = `${wallet.slice(0, 4)}…${wallet.slice(-4)}`;
   const errLines = errors.map((e) => `• could not read ${e}`);
-  if (!items.length && !errors.length) return `${head}: no open Jupiter Perps or Phoenix positions${deps.lending ? " and no borrow positions on Kamino, marginfi or Jupiter Lend" : ""}.`;
+  if (!items.length && !errors.length) return `${head}: no open Jupiter Perps${deps.gmtrade ? ", GMTrade" : ""} or Phoenix positions${deps.lending ? " and no borrow positions on Kamino, marginfi or Jupiter Lend" : ""}.`;
   const lines = items.map((i) =>
     i.detail !== undefined
       ? `• ${i.label}: ${i.unknown ? `unknown (${i.detail})` : i.distance !== null ? `${distanceText(i)} (${i.detail})` : i.detail}`

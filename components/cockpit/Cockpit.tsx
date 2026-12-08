@@ -15,6 +15,8 @@ import { createPortal } from "react-dom";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useMultiWallet, POSITIONS_MS } from "@/lib/hooks/useMultiWallet";
 import { useLending } from "@/lib/hooks/useLending";
+import { useGmtrade } from "@/lib/hooks/useGmtrade";
+import { gmtradeRows, gmtradeWatched, gmtradeWhatIf } from "@/lib/gmtrade/rows";
 import { byLendingRisk, closestLending, lendingCardState, lendingRisk, lendingRows, lendingWatched, type LendingRow } from "@/lib/lending/rows";
 import { PROTOCOL_NAME, positionPair } from "@/lib/lending/labels";
 import type { LendingProtocol } from "@/lib/data/lendingSchema";
@@ -28,7 +30,7 @@ import { fetchMapIndex, fetchMarketMap } from "@/lib/data/fetchMap";
 import { usableMaps } from "@/lib/data/freshness";
 import { measuredRates } from "@/lib/risk-core/carryWindow";
 import type { CumSample } from "@/lib/risk-core/jupiterCarry";
-import { mergeWallets, ownerOf, totals, venueIdOf, type CockpitRow } from "@/lib/multi/merge";
+import { byRisk, mergeWallets, ownerOf, totals, venueIdOf, type CockpitRow } from "@/lib/multi/merge";
 import { venueStale, walletSummary } from "@/lib/multi/loader";
 import { accessFor, nextStep, viaFor } from "@/lib/watchlist/access";
 import type { WalletSummary, WalletTag } from "@/lib/watchlist/types";
@@ -59,6 +61,7 @@ import { PRESETS } from "@/lib/layout/presets";
 import { isReducedMotion } from "@/lib/ui/motion";
 
 const EMPTY = {};
+const VENUE_LABEL = { jupiter: "Jupiter", phoenix: "Phoenix", gmtrade: "GMTrade" } as const;
 const SOL_ONLY: MarketSymbol[] = ["SOL"];
 const NO_MARKETS: MarketSymbol[] = [];
 
@@ -89,6 +92,10 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
   const multi = useMultiWallet(addresses, watchlist.loaded);
   // Per-wallet lending positions (Kamino, marginfi, Jupiter Lend): same 20 s cadence, visible tab only.
   const lend = useLending(addresses, watchlist.loaded);
+  // Per-wallet GMTrade positions (docs/gmtrade.md): same cadence; merged into the perps rows below.
+  const gmt = useGmtrade(addresses, watchlist.loaded);
+  // A clock for venue staleness ("stale · 7 h") and ages; ticks every 15 s (below).
+  const [clock, setClock] = useState(() => Date.now());
 
   // Live marks: one shared 5 s source for the tab (header ticker, cockpit, maps); held during view transitions.
   // (subscribed further down, once the markets with open positions are known)
@@ -151,7 +158,7 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
   }, [addresses, multi.state, index.data]);
 
   // Everything merged once; the filter is applied on top (so per-wallet numbers and the totals share one source).
-  const all = useMemo(
+  const perps = useMemo(
     () =>
       mergeWallets(
         addresses.map((a) => {
@@ -163,13 +170,25 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
       ),
     [addresses, multi.state, tags, marks.data, rates, liveMaps],
   );
+  // GMTrade rows join the perps rows (closest, totals, summary, what-if and alerts all read this one list).
+  const all = useMemo(() => {
+    const rows = [...perps.rows], whatIf = [...perps.whatIf], wtags = { ...perps.tags };
+    for (const a of addresses) {
+      rows.push(...gmtradeRows(a, gmt.state[a], clock, tags[a]));
+      for (const p of gmtradeWhatIf(a, gmt.state[a]?.data)) {
+        whatIf.push(p);
+        wtags[p.id] = tags[a];
+      }
+    }
+    rows.sort(byRisk);
+    return { rows, whatIf, tags: wtags };
+  }, [perps, addresses, gmt.state, clock, tags]);
   const rowsBy = useMemo(() => {
     const m = new Map<string, CockpitRow[]>();
     for (const r of all.rows) (m.get(r.owner) ?? m.set(r.owner, []).get(r.owner)!).push(r);
     return m;
   }, [all.rows]);
   // Lending rows of every wallet (closest first); a wallet whose lending reads keep failing shows them as Unknown.
-  const [clock, setClock] = useState(() => Date.now());
   const lendAll = useMemo(() => {
     const out: LendingRow[] = [];
     for (const a of addresses) out.push(...lendingRows(a, lend.state[a], clock, tags[a]));
@@ -214,14 +233,19 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
   // at once: they do not depend on the selected wallet or on any card being on the board.
   const alertRows = useMemo<AlertRow[]>(
     () => [
-      ...all.rows.map((r) => ({
-        id: r.id,
-        owner: r.owner,
-        walletName: r.wallet ? walletName(r.wallet) : undefined,
-        label: `${r.venue === "jupiter" ? "Jupiter" : "Phoenix"} ${r.market} ${r.side}`,
-        distance: r.state === "unknown" ? null : r.distance, // unknown keeps the alert state, never "recovered"
-        liquidated: r.state === "liquidated",
-      })),
+      ...all.rows.map((r) =>
+        // GMTrade: labelled unverified; its distance counts even while the row is held at Unknown for being unverified.
+        r.venue === "gmtrade"
+          ? { ...gmtradeWatched(r), owner: r.owner, walletName: r.wallet ? walletName(r.wallet) : undefined }
+          : {
+              id: r.id,
+              owner: r.owner,
+              walletName: r.wallet ? walletName(r.wallet) : undefined,
+              label: `${r.venue === "jupiter" ? "Jupiter" : "Phoenix"} ${r.market} ${r.side}`,
+              distance: r.state === "unknown" ? null : r.distance, // unknown keeps the alert state, never "recovered"
+              liquidated: r.state === "liquidated",
+            },
+      ),
       // Borrow positions: the SOL distance where a SOL price triggers them, "liquidated" when past the threshold.
       ...lendAll.map((r) => ({ ...lendingWatched(r), owner: r.owner, walletName: r.wallet ? walletName(r.wallet) : undefined })),
     ],
@@ -308,9 +332,10 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
     if (!initial || !alertParams.pos || venueOfPosition(alertParams.pos) === "lending") return null;
     // The verdict waits for the linked position's own venue (the other venue answering first says nothing about it).
     const st = multi.state[initial];
-    const own = venueRead(st ? (venueOfPosition(alertParams.pos) === "jupiter" ? st.jup : st.phx) : undefined);
+    const v = venueOfPosition(alertParams.pos);
+    const own = venueRead(v === "gmtrade" ? gmt.state[initial] : st ? (v === "jupiter" ? st.jup : st.phx) : undefined);
     return resolveAlertFocus(alertParams, initial, all.rows, own, canAdd);
-  }, [initial, alertParams, all.rows, multi.state, canAdd]);
+  }, [initial, alertParams, all.rows, multi.state, gmt.state, canAdd]);
   // A borrow position's alert (kamino: / marginfi: / jlend:): the same verdict, against the wallet's lending read.
   const lendFocus = useMemo(() => {
     if (!initial || !alertParams.pos || venueOfPosition(alertParams.pos) !== "lending") return null;
@@ -362,9 +387,13 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
   }, []);
   const shownKey = shown.join(",");
   const venues = useMemo(
-    () => ({ jupiter: venueCard(shown.map((a) => multi.state[a]?.jup ?? {}), Math.max(now, Date.now())), phoenix: venueCard(shown.map((a) => multi.state[a]?.phx ?? {}), Math.max(now, Date.now())) }),
+    () => ({
+      jupiter: venueCard(shown.map((a) => multi.state[a]?.jup ?? {}), Math.max(now, Date.now())),
+      phoenix: venueCard(shown.map((a) => multi.state[a]?.phx ?? {}), Math.max(now, Date.now())),
+      gmtrade: venueCard(shown.map((a) => gmt.state[a] ?? {}), Math.max(now, Date.now())),
+    }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [shownKey, multi.state, now],
+    [shownKey, multi.state, gmt.state, now],
   );
   const lendState = useMemo(
     () => lendingCardState(shown.map((a) => lend.state[a] ?? {}), Math.max(now, Date.now())),
@@ -394,7 +423,7 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
     },
     [layout.order, focusCard],
   );
-  const retryAll = useCallback(() => shown.forEach((a) => multi.retry(a)), [shownKey, multi.retry]); // eslint-disable-line react-hooks/exhaustive-deps
+  const retryAll = useCallback(() => shown.forEach((a) => (multi.retry(a), gmt.retry(a))), [shownKey, multi.retry, gmt.retry]); // eslint-disable-line react-hooks/exhaustive-deps
   const retryLending = useCallback(() => shown.forEach((a) => lend.retry(a)), [shownKey, lend.retry]); // eslint-disable-line react-hooks/exhaustive-deps
   const lendLoading = lendRows.length === 0 && (lendState.pending > 0 || shown.some((a) => !lend.state[a]?.data && !lend.state[a]?.error));
   const depositOnly = shown.reduce((s, a) => s + (lend.state[a]?.data?.depositOnly ?? 0), 0);
@@ -547,14 +576,14 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
           <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
             {alertFocus.row ? (
               <span>
-                <b className="font-semibold">From your alert:</b> {alertFocus.row.venue === "jupiter" ? "Jupiter" : "Phoenix"} {alertFocus.row.market} {alertFocus.row.side} is{" "}
+                <b className="font-semibold">From your alert:</b> {VENUE_LABEL[alertFocus.row.venue]} {alertFocus.row.market} {alertFocus.row.side} is{" "}
                 <span className="num lvl-text font-semibold">{alertFocus.row.state === "liquidated" ? "at or past its liquidation price" : alertFocus.row.distance === null ? "at an unknown distance" : `${fmtPct(alertFocus.row.distance)} from liquidation`}</span>
                 {alertFocus.row.liquidationPrice !== null ? <> (liquidates at <span className="num">{fmtPrice(alertFocus.row.liquidationPrice)}</span>)</> : null}.
                 {focusCardId ? "" : ` The ${PRESETS[preset].label} board has no positions table for it.`}
               </span>
             ) : alertFocus.missing === "unread" ? (
               <span>
-                <b className="font-semibold">From your alert:</b> {venueOfPosition(alertParams.pos!) === "jupiter" ? "Jupiter Perps" : "Phoenix"} could not be read. The position may still be open.
+                <b className="font-semibold">From your alert:</b> {{ jupiter: "Jupiter Perps", phoenix: "Phoenix", gmtrade: "GMTrade", lending: "Lending" }[venueOfPosition(alertParams.pos!)]} could not be read. The position may still be open.
               </span>
             ) : (
               <span>
@@ -573,7 +602,7 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
                 </button>
               )}
               {alertFocus.missing === "unread" && (
-                <button className="btn btn-sm" onClick={() => initial && multi.retry(initial)}>
+                <button className="btn btn-sm" onClick={() => initial && (venueOfPosition(alertParams.pos!) === "gmtrade" ? gmt.retry(initial) : multi.retry(initial))}>
                   Retry
                 </button>
               )}

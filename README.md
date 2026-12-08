@@ -10,6 +10,11 @@ SOL, BTC and ETH gets liquidated, rebuilt from chain by GitHub Actions about eve
   liquidates between the slider and your liquidation price.
 - **Add collateral on Jupiter**: amount → new liquidation price preview → build → guard → simulate → "what you sign"
   review → sign in your own wallet → keeper fill tracked. The only transaction the app can build.
+- **GMTrade positions** (unverified): every watched wallet's open GMTrade (GMX-Solana) positions, decoded from chain
+  with a clean-room implementation of GMX v2's public rules and GMTrade's keeper prices: liquidation price, distance,
+  PnL and borrow + funding per hour; they count in "Closest to liquidation", the summary, the what-if slider and the
+  alerts. Until they are checked against GMTrade's own numbers they are never shown as Safe. Sources, observations
+  and checks: [`docs/gmtrade.md`](docs/gmtrade.md).
 - **Borrow positions**: every watched wallet's own Kamino, marginfi and Jupiter Lend positions, decoded from chain:
   collateral and debt legs, health / LTV against the liquidation threshold, the SOL price that liquidates it and the
   distance; they count in "Closest to liquidation", the summary and the alerts. Method, RPC budget, reuse decision and

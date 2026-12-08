@@ -95,11 +95,14 @@ interface RowProps { r: Row; focused: boolean; addable: boolean; access: WalletA
 
 /** What a row shows. Rows are rebuilt from the loader on every tick; a row whose shown values did not change is not re-rendered. */
 const rowSig = (r: Row) =>
-  [r.id, r.state, r.distance, r.markPrice, r.pnlUsd, r.liquidationPrice, r.sizeUsd, r.collateralUsd, r.entryPrice, r.burnPerHourUsd, r.burnMethod, r.ahead?.usd, r.ahead?.n, r.aheadAt, r.wallet?.access, r.wallet?.label, r.wallet?.color, r.notes.length].join("|");
+  [r.id, r.state, r.distance, r.markPrice, r.pnlUsd, r.liquidationPrice, r.sizeUsd, r.collateralUsd, r.entryPrice, r.burnPerHourUsd, r.burnMethod, r.ahead?.usd, r.ahead?.n, r.aheadAt, r.wallet?.access, r.wallet?.label, r.wallet?.color, r.notes.length, r.riskUnverified].join("|");
 
 const PositionRow = memo(
   function PositionRow({ r, focused, addable, access, showWallet, onAddCollateral, onAlert }: RowProps) {
     const level = riskLevel(r.state, r.distance);
+    // GMTrade (docs/gmtrade.md): an unverified row that would be Safe reads "Unverified"; Watch / Danger / Liquidated
+    // keep their level and carry an "Unverified" tag.
+    const badge = r.riskUnverified ? "Unverified" : undefined;
     return (
     <tr role="row" data-position={r.id} data-focus={focused || undefined} aria-current={focused || undefined} data-state={r.state} data-level={level} title={r.notes.join("\n")}>
       <td role="cell">
@@ -107,12 +110,17 @@ const PositionRow = memo(
           <span className="text-[15px] font-semibold tracking-tight">{r.market}</span>
           <SidePill side={r.side} />
           <span className="pos-badge ml-auto">
-            <RiskBadge level={level} />
+            <RiskBadge level={level} label={badge} />
           </span>
         </div>
         <div className="mt-1 flex flex-wrap items-center gap-1.5 whitespace-nowrap text-[13px] text-muted">
           {r.account}
           {showWallet && r.wallet && <WalletChip wallet={r.wallet} />}
+          {r.unverified && !r.riskUnverified && (
+            <span className="badge" data-level="unknown" data-unverified title="Not yet checked against GMTrade's own numbers">
+              Unverified
+            </span>
+          )}
         </div>
       </td>
       <td role="cell" className="num" data-l="Size · Coll.">
@@ -133,7 +141,7 @@ const PositionRow = memo(
         <div className="dist">
           <span className="num lvl-text text-[15px] font-semibold">{fmtPct(r.distance)}</span>
           <span className="pos-badge-col">
-            <RiskBadge level={level} />
+            <RiskBadge level={level} label={badge} />
           </span>
           <DistanceBar distance={r.distance} level={level} className="col-span-full" />
         </div>

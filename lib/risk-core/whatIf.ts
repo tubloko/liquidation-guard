@@ -17,7 +17,11 @@ import { aheadInQueue, sumInRange, type SideSum } from "../data/queries";
 
 export type WhatIfModel =
   | { kind: "jupiter"; collateralUsd: number; maxLossUsd: number; feesUsd: number }
-  | { kind: "phoenix"; inputs: PositionMarginInputs };
+  | { kind: "phoenix"; inputs: PositionMarginInputs }
+  /** GMTrade (lib/gmtrade/math.ts): equity = collateral (scaled with the price when it is the index token, `linkedRef`
+   *  = the price it was valued at) + tokens x P - size (long; sign flipped for shorts) - fees; liquidated at
+   *  equity = threshold. Fees are held at their current value while dragging. */
+  | { kind: "gmtrade"; tokens: number; sizeUsd: number; collateralUsd: number; linkedRef: number | null; feesUsd: number; thresholdUsd: number };
 
 export interface WhatIfPosition {
   id: string;
@@ -33,6 +37,8 @@ export interface WhatIfPosition {
   liq: number | null;
   /** The venue could not say whether / where it liquidates: state is "unknown" at every price, never "safe". */
   liqUnknown?: boolean;
+  /** Not verified against the venue yet (GMTrade): a "safe" result is shown as "unknown". */
+  neverSafe?: boolean;
   model: WhatIfModel;
 }
 
@@ -77,13 +83,20 @@ export function evaluate(p: WhatIfPosition, move: number): WhatIfResult {
     const before = pnlBeforeFees(p.side, p.sizeUsd, p.entry, price);
     pnl = before - p.model.feesUsd;
     buffer = p.model.collateralUsd + before - p.model.maxLossUsd;
+  } else if (p.model.kind === "gmtrade") {
+    const g = p.model;
+    const before = p.side === "long" ? g.tokens * price - g.sizeUsd : g.sizeUsd - g.tokens * price;
+    const coll = g.linkedRef ? (g.collateralUsd * price) / g.linkedRef : g.collateralUsd;
+    pnl = before - g.feesUsd;
+    buffer = coll + before - g.feesUsd - g.thresholdUsd;
   } else {
     pnl = p.model.inputs.q * (price - p.model.inputs.entry);
     buffer = marginBuffer(p.model.inputs, price);
   }
   const liquidated = isLiquidatedAt(p.side, p.liq, price);
   const distance = distanceAt(p.side, price, p.liq);
-  const state: RiskState = liquidated ? "liquidated" : p.liq === null ? (p.liqUnknown ? "unknown" : "safe") : riskState(distance);
+  const raw: RiskState = liquidated ? "liquidated" : p.liq === null ? (p.liqUnknown ? "unknown" : "safe") : riskState(distance);
+  const state: RiskState = p.neverSafe && raw === "safe" ? "unknown" : raw;
   return { id: p.id, price, pnlUsd: pnl, bufferUsd: buffer, distance, state, liquidated };
 }
 

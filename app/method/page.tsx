@@ -26,6 +26,9 @@ export default function MethodPage() {
       </ul>
       <p>Liquidation prices drift slowly as borrow fees and funding accrue.</p>
 
+      <h2 id="gmtrade">GMTrade</h2>
+      <p>Computed in your browser from the position and market accounts, with GMX v2&apos;s published rules: liquidated when collateral + PnL − borrow, funding and close fees falls below the market&apos;s minimum (a % of size, at least $1). Prices from GMTrade&apos;s keeper API (only token addresses are sent). Checked against 14 real liquidations, which all executed within 0.4–6 bps past the computed price; not yet against GMTrade&apos;s own numbers, so a GMTrade position is never shown as Safe: it reads <b>Unverified</b> instead, while Watch, Danger and Liquidated are shown and alerted. Burn / h is the measured borrow rate (≈ the market&apos;s curve until two market updates are seen) plus the current funding rate. No add collateral. <a href="https://github.com/tubloko/liquidation-guard/blob/main/docs/gmtrade.md" target="_blank" rel="noreferrer">Sources and checks</a>.</p>
+
       <h2 id="burn">Burn / h</h2>
       <p><b>Jupiter:</b> measured growth of the custody&apos;s cumulative interest rate over a window of at least 5 minutes, times size; until a window exists, the borrow curve at current utilisation. <b>Phoenix:</b> funding paid or received in the last settled hour.</p>
 

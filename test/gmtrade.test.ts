@@ -251,3 +251,78 @@ describe("GMTrade loader", () => {
     expect(l.get(W).data).toBeUndefined();
   });
 });
+
+// ---- cockpit integration: rows, what-if, alerts, links, worker ---------------------------------------------------
+import { gmtradeRow, gmtradeRows, gmtradeWatched, gmtradeWhatIf } from "../lib/gmtrade/rows";
+import { evaluate } from "../lib/risk-core/whatIf";
+import { detectCrossings } from "../lib/alerts/crossing";
+import { alertLink, highlightCard, isPositionId, parseAlertParams, venueOfPosition } from "../lib/alerts/deeplink";
+import { readWatched, statusText } from "../lib/alerts/readWallet";
+import type { GmtradeWallet } from "../lib/gmtrade/wallet";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createElement as h } from "react";
+import PositionsTable from "../components/cockpit/PositionsTable";
+
+describe("GMTrade in the cockpit", () => {
+  const nowSec = fx.nowSec;
+  const long = positionRow(positions[0], market, prices, nowSec, null);
+  const far = positionRow({ ...positions[0], collateralAmount: positions[0].sizeInUsd / 10n ** 14n }, market, prices, nowSec, null);
+  const wallet: GmtradeWallet = { positions: [long, far], listedAt: 1 };
+
+  it("rows: venue gmtrade, ids scoped by wallet, unverified; a far row keeps its distance but is never Safe", () => {
+    const rows = gmtradeRows(W, { data: wallet, at: Date.now() }, Date.now());
+    expect(rows.map((r) => r.id)).toEqual([`${W}|gmt:${long.pubkey}`, `${W}|gmt:${far.pubkey}`]);
+    expect(rows.every((r) => r.venue === "gmtrade" && r.unverified)).toBe(true);
+    expect(rows[1]).toMatchObject({ state: "unknown", riskUnverified: true });
+    expect(rows[1].distance! > 0.1).toBe(true);
+    expect(rows[0].account).toBe("USDC · USDC-USDC pool");
+  });
+  it("a wallet whose reads keep failing shows its rows as Unknown, and alerts keep their state", () => {
+    const rows = gmtradeRows(W, { data: wallet, at: Date.now() - 120_000, error: "HTTP 502" }, Date.now());
+    expect(rows.every((r) => r.state === "unknown" && !r.riskUnverified)).toBe(true);
+    expect(rows.map((r) => gmtradeWatched(r).distance)).toEqual([null, null]);
+  });
+  it("alerts: labelled unverified, stable id, fire below the line and recover through an unverified (far) state", () => {
+    const near = gmtradeRow(W, { ...long, distance: 0.03, state: "risk", riskUnverified: false }, false);
+    const back = gmtradeRow(W, { ...long, distance: 0.3, state: "unknown", riskUnverified: true }, false);
+    const a = detectCrossings([gmtradeWatched(near)], 0.05, new Set());
+    expect(a.events).toEqual([{ id: near.id, label: "GMTrade SOL/USD long (unverified)", kind: "below", distance: 0.03 }]);
+    const b = detectCrossings([gmtradeWatched(back)], 0.05, a.next);
+    expect(b.events.map((e) => e.kind)).toEqual(["recovered"]);
+    const liq = gmtradeWatched(gmtradeRow(W, { ...long, distance: -0.001, state: "liquidated" }, false));
+    expect(liq).toMatchObject({ liquidated: true, distance: null });
+  });
+  it("what-if: margin buffer is 0 at the liquidation price and the position is never Safe", () => {
+    const [p] = gmtradeWhatIf(W, { positions: [long], listedAt: 1 });
+    const at = evaluate(p, p.liq! / p.mark - 1);
+    expect(Math.abs(at.bufferUsd)).toBeLessThan(p.sizeUsd * 1e-3); // mid vs min/max price: within the spread
+    const fp = gmtradeWhatIf(W, { positions: [far], listedAt: 1 })[0];
+    expect(evaluate(fp, 0).state).toBe("unknown");
+    expect(evaluate(p, (p.side === "long" ? -1 : 1) * 0.5).state).toBe("liquidated");
+  });
+  it("alert links: gmt:<position> ids are accepted, never with act=add, and point at the GMTrade card", () => {
+    const id = `gmt:${long.pubkey}`;
+    expect(isPositionId(id)).toBe(true);
+    expect(alertLink("https://example.org", W, id)).toBe(`https://example.org/w/${W}?pos=${encodeURIComponent(id)}`);
+    expect(parseAlertParams(`?pos=${id}&act=add`)).toEqual({ pos: id, add: false });
+    expect(venueOfPosition(id)).toBe("gmtrade");
+    expect(highlightCard(["closest", "gmt"], "gmtrade")).toBe("gmt");
+    expect(highlightCard(["closest", "jup"], "gmtrade")).toBeNull();
+  });
+  it("the positions table labels unverified rows and offers no add-collateral", () => {
+    const rows = gmtradeRows(W, { data: wallet, at: Date.now() }, Date.now());
+    const html = renderToStaticMarkup(h(PositionsTable, { rows, onAddCollateral: () => {}, canAdd: () => true }));
+    expect(html).toContain("Unverified");
+    expect(html).not.toContain("Add collateral");
+    expect(html).not.toContain(">Safe<");
+  });
+  it("Telegram worker: GMTrade items with the same ids, a failure is 'could not read', never 'no positions'", async () => {
+    const base = { jupiter: async () => ({ positions: [] }) as never, marks: async () => ({}), phoenix: async () => null };
+    const r = await readWatched(W, { ...base, gmtrade: async () => wallet });
+    expect(r.items.map((i) => i.id)).toEqual([`gmt:${long.pubkey}`, `gmt:${far.pubkey}`]);
+    expect(r.items[0].label).toMatch(/^GMTrade .*\(unverified\)$/);
+    const s = await statusText(W, { ...base, gmtrade: async () => { throw new Error("HTTP 502"); } });
+    expect(s).toMatch(/could not read GMTrade: HTTP 502/);
+    expect(s).not.toMatch(/no open/);
+  });
+});

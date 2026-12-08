@@ -14,7 +14,7 @@ import { walletName } from "@/components/watchlist/WalletChip";
 import { fmtPct, fmtPrice } from "@/lib/format";
 import { lendingLabel, lendingRisk } from "@/lib/lending/rows";
 
-const VENUE = { jupiter: "Jupiter", phoenix: "Phoenix" } as const;
+const VENUE = { jupiter: "Jupiter", phoenix: "Phoenix", gmtrade: "GMTrade" } as const;
 const MAX_DOTS = 60;
 
 /** What the add-collateral shortcut can do for this wallet right now (the sheet itself decides who can sign). */

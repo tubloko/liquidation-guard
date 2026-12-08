@@ -25,7 +25,7 @@ describe("presets", () => {
     expect(PRESETS.borrower.label).toBe("Borrower");
     expect(PRESETS.all.label).toBe("Everything");
     // copy review 2026-12-08: one "SOL move" card; no Add collateral card on Perps trader (the action is on each row)
-    expect(PRESETS.perps.order).toEqual(["closest", "summary", "whatif", "jup", "phx", "map", "move", "alerts", "trust", "wallets"]);
+    expect(PRESETS.perps.order).toEqual(["closest", "summary", "whatif", "jup", "phx", "gmt", "map", "move", "alerts", "trust", "wallets"]);
     // the spec's list plus "collateral": the only way to Add collateral from a board without positions tables
     expect(PRESETS.borrower.order).toEqual(["closest", "lendlvl", "borrow", "move", "alerts", "map", "wallets", "collateral", "pro", "trust"]);
     expect(PRESETS.borrower.sizes).toEqual({ borrow: "l", pro: "s" });
@@ -152,10 +152,10 @@ describe("venue card state", () => {
     expect(venueProblem("Jupiter Perps", v)).toBe("Jupiter Perps: 1 of 2 wallets failed");
     // while the failed wallet is being retried it is loading, not failed
     expect(venueCard([{ error: "HTTP 500", inflight: true }, { data: {}, at: now - 5_000 }], now)).toEqual({ state: "ready" });
-    expect(incompleteNote({ jupiter: v, phoenix: { state: "ready" } })).toBe("May be missing positions. Jupiter Perps: 1 of 2 wallets failed.");
+    expect(incompleteNote({ jupiter: v, phoenix: { state: "ready" }, gmtrade: { state: "ready" } })).toBe("May be missing positions. Jupiter Perps: 1 of 2 wallets failed.");
     expect(incompleteNote({ jupiter: { state: "ready" }, phoenix: { state: "error", error: "x" } })).toBe("May be missing positions. Phoenix could not be read.");
-    expect(incompleteNote({ jupiter: { state: "ready" }, phoenix: { state: "ready" } })).toBeNull();
-    expect(incompleteNote({ jupiter: { state: "loading" }, phoenix: { state: "ready" } })).toBeNull();
+    expect(incompleteNote({ jupiter: { state: "ready" }, phoenix: { state: "ready" }, gmtrade: { state: "ready" } })).toBeNull();
+    expect(incompleteNote({ jupiter: { state: "loading" }, phoenix: { state: "ready" }, gmtrade: { state: "ready" } })).toBeNull();
   });
 });
 
@@ -172,7 +172,7 @@ function data(rows: CockpitRow[], over: Partial<BoardData> = {}): BoardData {
     only: OWNER, addresses: [OWNER], tags: { [OWNER]: { address: OWNER, color: "#8fb0ff", access: "watch" } },
     summaries: { [OWNER]: { load: "ready", positions: rows.length, closest: t.closest?.distance ?? null } },
     rows, totals: t, closestLevel: t.closest ? (t.closest.distance! < 0.05 ? "danger" : t.closest.distance! < 0.1 ? "watch" : "safe") : undefined,
-    loadingFirst: false, venues: { jupiter: { state: "ready" }, phoenix: { state: "ready" } }, whatIf: [], whatIfTags: {}, maps: {}, marks: { SOL: 60 },
+    loadingFirst: false, venues: { jupiter: { state: "ready" }, phoenix: { state: "ready" }, gmtrade: { state: "ready" } }, whatIf: [], whatIfTags: {}, maps: {}, marks: { SOL: 60 },
     incomplete: null, connected: false, alertsFor: null, openAlerts: () => {}, waitlistEnabled: false, select: () => {}, addCollateral: () => {}, canAdd: () => false, retry: () => {}, retryAll: () => {}, focusCard: () => {},
     lending: lendingData([]),
     ...over,
@@ -297,10 +297,10 @@ describe("board", () => {
     expect(card(only, "closest")).toMatch(/data-state="live"/);
   });
   it("card states: loading shows no number; an unreadable venue is an error, not an empty list", () => {
-    const loading = render(presetLayout("perps"), data([], { loadingFirst: true, venues: { jupiter: { state: "loading" }, phoenix: { state: "loading" } } }));
+    const loading = render(presetLayout("perps"), data([], { loadingFirst: true, venues: { jupiter: { state: "loading" }, phoenix: { state: "loading" }, gmtrade: { state: "loading" } } }));
     for (const id of ["closest", "summary", "whatif", "jup", "phx"]) expect(card(loading, id)).toMatch(/data-state="loading"/);
     expect(card(loading, "closest")).not.toMatch(/liquidates at|data-odo|class="big/);
-    const failed = render(presetLayout("perps"), data(rows.slice(0, 2), { venues: { jupiter: { state: "ready" }, phoenix: { state: "error", error: "HTTP 503" } } }));
+    const failed = render(presetLayout("perps"), data(rows.slice(0, 2), { venues: { jupiter: { state: "ready" }, phoenix: { state: "error", error: "HTTP 503" }, gmtrade: { state: "ready" } } }));
     expect(card(failed, "phx")).toMatch(/data-state="error"/);
     expect(card(failed, "phx")).toContain("Phoenix could not be read");
     expect(card(failed, "phx")).toContain("HTTP 503");
@@ -308,7 +308,7 @@ describe("board", () => {
     const empty = render(presetLayout("perps"), data(rows.slice(0, 2)));
     expect(card(empty, "phx")).toMatch(/data-state="empty"/);
     expect(card(empty, "phx")).toContain("No Phoenix positions.");
-    const stale = render(presetLayout("perps"), data(rows, { venues: { jupiter: { state: "degraded", failed: 1, total: 2, missing: 0, stale: 1, ageMs: 7 * 3_600_000, error: "x" }, phoenix: { state: "ready" } } }));
+    const stale = render(presetLayout("perps"), data(rows, { venues: { jupiter: { state: "degraded", failed: 1, total: 2, missing: 0, stale: 1, ageMs: 7 * 3_600_000, error: "x" }, phoenix: { state: "ready" }, gmtrade: { state: "ready" } } }));
     expect(card(stale, "jup")).toMatch(/data-state="stale"/);
     expect(card(stale, "jup")).toContain("stale · 7.0 h");
     expect(card(stale, "jup")).toContain("Jupiter Perps: 1 of 2 wallets failed");
@@ -317,13 +317,13 @@ describe("board", () => {
     const deg = { state: "degraded", failed: 1, total: 2, missing: 1, stale: 0, ageMs: null, error: "HTTP 500" } as const;
     const note = "May be missing positions. Jupiter Perps: 1 of 2 wallets failed.";
     // the failing venue has no rows to show -> error, not empty
-    const none = render(presetLayout("perps"), data([row(2, "phoenix", 0.33)], { venues: { jupiter: deg, phoenix: { state: "ready" } }, incomplete: note, closestLevel: "unknown" }));
+    const none = render(presetLayout("perps"), data([row(2, "phoenix", 0.33)], { venues: { jupiter: deg, phoenix: { state: "ready" }, gmtrade: { state: "ready" } }, incomplete: note, closestLevel: "unknown" }));
     expect(card(none, "jup")).toMatch(/data-state="error"/);
     expect(card(none, "jup")).toContain("Jupiter Perps: 1 of 2 wallets failed");
     expect(card(none, "jup")).not.toContain("No open positions");
     expect(card(none, "jup")).toContain("Retry");
     // it has rows from the wallet that loaded -> rows + a visible notice with retry
-    const some = render(presetLayout("perps"), data(rows, { venues: { jupiter: deg, phoenix: { state: "ready" } }, incomplete: note, closestLevel: "unknown" }));
+    const some = render(presetLayout("perps"), data(rows, { venues: { jupiter: deg, phoenix: { state: "ready" }, gmtrade: { state: "ready" } }, incomplete: note, closestLevel: "unknown" }));
     expect(card(some, "jup")).toMatch(/data-state="live"/);
     expect(card(some, "jup")).toMatch(/role="status"[^>]*class="wcard-notice".*1 of 2 wallets failed.*Retry.*<table/s);
     expect(card(some, "closest")).toContain("The closest position may not be the one shown.");
@@ -331,7 +331,7 @@ describe("board", () => {
     expect(card(some, "closest")).toMatch(/data-level="unknown"/);
     expect(card(some, "summary")).toContain("Totals cover only the wallets that were read.");
     // nothing readable at all and a failure: Closest is an error, not "No open positions"
-    const blind = render(presetLayout("perps"), data([], { venues: { jupiter: deg, phoenix: { state: "ready" } }, incomplete: note }));
+    const blind = render(presetLayout("perps"), data([], { venues: { jupiter: deg, phoenix: { state: "ready" }, gmtrade: { state: "ready" } }, incomplete: note }));
     expect(card(blind, "closest")).toMatch(/data-state="error"/);
     expect(card(blind, "closest")).not.toContain("No open Jupiter Perps or Phoenix positions");
   });

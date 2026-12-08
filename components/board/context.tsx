@@ -40,7 +40,7 @@ export interface BoardData {
   };
   /** Nothing arrived yet for the wallets on screen. */
   loadingFirst: boolean;
-  venues: { jupiter: VenueCard; phoenix: VenueCard };
+  venues: { jupiter: VenueCard; phoenix: VenueCard; gmtrade: VenueCard };
   whatIf: WhatIfPosition[];
   whatIfTags: Record<string, WalletTag>;
   /** Market maps fresh enough to compare with the live mark (SOL is always requested). */

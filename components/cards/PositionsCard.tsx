@@ -10,7 +10,8 @@ import { venueProblem } from "@/lib/multi/venueState";
 import { fmtAge } from "@/lib/format";
 import type { Venue } from "@/lib/risk-core/types";
 
-const NAME: Record<Venue, string> = { jupiter: "Jupiter Perps", phoenix: "Phoenix" };
+const NAME: Record<Venue, string> = { jupiter: "Jupiter Perps", phoenix: "Phoenix", gmtrade: "GMTrade" };
+const CARD = { jupiter: "jup", phoenix: "phx", gmtrade: "gmt" } as const;
 
 function PositionsCard({ venue, slot }: { venue: Venue; slot: CardSlot }) {
   const b = useBoard();
@@ -24,7 +25,7 @@ function PositionsCard({ venue, slot }: { venue: Venue; slot: CardSlot }) {
   const first = rows.find((r) => r.state !== "unknown") ?? rows[0];
   return (
     <Card
-      {...frame(venue === "jupiter" ? "jup" : "phx", slot)}
+      {...frame(CARD[venue], slot)}
       state={state}
       level={state === "live" && first ? riskLevel(first.state, first.distance) : undefined}
       staleFor={v.state === "degraded" && v.ageMs !== null ? fmtAge(v.ageMs) : undefined}
@@ -56,3 +57,4 @@ function PositionsCard({ venue, slot }: { venue: Venue; slot: CardSlot }) {
 
 export const JupiterPositionsCard = (slot: CardSlot) => <PositionsCard venue="jupiter" slot={slot} />;
 export const PhoenixPositionsCard = (slot: CardSlot) => <PositionsCard venue="phoenix" slot={slot} />;
+export const GmtradePositionsCard = (slot: CardSlot) => <PositionsCard venue="gmtrade" slot={slot} />;

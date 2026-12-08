@@ -125,7 +125,7 @@ describe("the page handles ?pos=&act=", () => {
     expect(venueRead(undefined)).toEqual(PENDING);
     expect(venueRead({ error: "x" })).toEqual(FAILED);
     const src = read("components/cockpit/Cockpit.tsx");
-    expect(src).toContain('venueRead(st ? (venueOfPosition(alertParams.pos) === "jupiter" ? st.jup : st.phx) : undefined)');
+    expect(src).toContain('venueRead(v === "gmtrade" ? gmt.state[initial] : st ? (v === "jupiter" ? st.jup : st.phx) : undefined)');
     expect(src).toMatch(/alertFocus\.missing === "unread" \? \(\s*<span>[^]*could not be read\. The position may still be open\./);
   });
   it("never claims a highlight that is not on screen: the claim needs the positions card on the board", () => {
