@@ -70,6 +70,15 @@ export function Field({ invalid, className, ...rest }: { invalid?: boolean } & C
 export function Select({ className, ...rest }: ComponentPropsWithRef<"select">) {
   return <select className={cx("field", className)} {...rest} />;
 }
+/** Multi-line Field (same stroke and focus ring; vertical padding, resizes vertically). */
+export function TextArea({ invalid, className, ...rest }: { invalid?: boolean } & ComponentPropsWithRef<"textarea">) {
+  return <textarea className={cx("field field-area", className)} aria-invalid={invalid} {...rest} />;
+}
+
+// ---- ToggleChip: one of several on/off options (multi-select), aria-pressed; 30 px tall for touch ------------------
+export function ToggleChip({ pressed, className, ...rest }: { pressed: boolean } & Omit<ComponentPropsWithRef<"button">, "aria-pressed">) {
+  return <button type="button" className={cx("chip chip-toggle", className)} aria-pressed={pressed} {...rest} />;
+}
 
 // ---- Segmented: one choice out of a few ------------------------------------------------------------------------------
 //   pressed  role=group, toggle buttons (aria-pressed)

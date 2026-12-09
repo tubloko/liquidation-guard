@@ -46,6 +46,7 @@ export const External = (p: P) => <svg {...base(p)}><path d="M14 5h5v5M19 5l-8.5
 export const Plus = (p: P) => <svg {...base(p)}><path d="M12 5.500v13M5.500 12h13" /></svg>;
 export const Info = (p: P) => <svg {...base(p)}><circle cx="12" cy="12" r="9" /><path d="M12 11v5.500M12 7.700v.100" /></svg>;
 export const Close = (p: P) => <svg {...base(p)}><path d="m6.500 6.500 11 11m0-11-11 11" /></svg>;
+export const Message = (p: P) => <svg {...base(p)}><path d="M7 4h10a2.500 2.500 0 0 1 2.500 2.500v7a2.500 2.500 0 0 1-2.500 2.500h-6.500L6 19.500V16H7a2.500 2.500 0 0 1-2.500-2.500v-7A2.500 2.500 0 0 1 7 4Z" /><path d="M8.500 8.500h7M8.500 11.500h4.500" /></svg>;
 export const Bell = (p: P) => <svg {...base(p)}><path d="M6 16.500V11a6 6 0 1 1 12 0v5.500l1.500 1.500h-15L6 16.500Z" /><path d="M10 20.500a2.200 2.200 0 0 0 4 0" /></svg>;
 export const Wallet = (p: P) => <svg {...base(p)}><path d="M4 7.500A2.500 2.500 0 0 1 6.500 5H17v3" /><rect x="4" y="8" width="16" height="11" rx="2.500" /><path d="M16 13.500h.100" /></svg>;
 export const Search = (p: P) => <svg {...base(p)}><circle cx="11" cy="11" r="6.500" /><path d="m16 16 4 4" /></svg>;

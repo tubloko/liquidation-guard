@@ -613,6 +613,30 @@ body {
 }
 button.chip { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); cursor: pointer; }
 button.chip:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 13%, transparent); }
+/* toggle chip (ToggleChip): a multi-select option, 30 px for touch; pressed = selected-state outline + accent tint */
+.chip.chip-toggle { height: 30px; padding: 0 12px; font-size: 13px; }
+.chip.chip-toggle[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+/* multi-line field (TextArea) */
+.field.field-area { min-height: 112px; padding: 10px 14px; line-height: 1.45; resize: vertical; }
+
+/* ---- floating action button (Fab: Feedback) ----------------------------------------------------------------------
+   Fixed bottom-right above the safe area, pill-shaped primary, elevation 3. Hidden while a dialog or sheet is open,
+   so it never covers their actions, and in print. The footer keeps bottom padding so the page end stays readable. */
+.btn.fab {
+  position: fixed;
+  z-index: 35;
+  right: max(16px, calc(env(safe-area-inset-right) + 12px));
+  bottom: max(16px, calc(env(safe-area-inset-bottom) + 12px));
+  padding: 0 20px 0 16px;
+  border-radius: 999px;
+  box-shadow: var(--elev-3);
+}
+body:has([role="dialog"][aria-modal="true"]) .fab { display: none; }
+@media print { .fab { display: none; } }
 
 /* ---- Waterline: switch ------------------------------------------------------------------------------------------ */
 .switch {

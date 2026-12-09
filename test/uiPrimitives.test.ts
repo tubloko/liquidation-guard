@@ -10,13 +10,13 @@ import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Surface } from "@/components/ui/Surface";
-import { Button, ButtonLink, buttonClass } from "@/components/ui/Button";
-import { Badge, LevelBox, Segmented, Tile } from "@/components/ui/primitives";
+import { Button, ButtonLink, buttonClass, Fab } from "@/components/ui/Button";
+import { Badge, LevelBox, Segmented, TextArea, Tile, ToggleChip } from "@/components/ui/primitives";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 /** Classes owned by a primitive: never written by hand outside components/ui/. */
-const OWNED = /^(?:btn(?:-[a-z]+)?|chip|badge|pill(?:-long|-short)?|tile|well|field|seg|lvl-box|card|wcard|spot)$/;
+const OWNED = /^(?:btn(?:-[a-z]+)?|fab|chip(?:-toggle)?|badge|pill(?:-long|-short)?|tile|well|field(?:-area)?|seg|lvl-box|card|wcard|spot)$/;
 /** Tailwind stroke utilities with a width (border-0 / ring-0 / outline-none remove a stroke and are fine). */
 const STROKE = /^(?:border(?:-[trblxy])?(?:-(?:[1-9]\d*|\[[^\]]+\]))?|ring(?:-(?:[1-9]\d*|inset))?|outline(?:-(?:[1-9]\d*|solid|dashed|dotted|double))?|divide-.+)$/;
 /** Hard-coded colours. */
@@ -159,6 +159,11 @@ describe("primitives render the classes they own", () => {
     expect(buttonClass({ variant: "ghost", size: "xs", icon: true, className: "shrink-0" })).toBe("btn btn-ghost btn-xs btn-icon shrink-0");
     expect(renderToStaticMarkup(h(Button, { size: "sm", disabled: true }, "Retry"))).toBe('<button class="btn btn-sm" disabled="">Retry</button>');
     expect(renderToStaticMarkup(h(ButtonLink, { href: "https://example.org", variant: "ghost", target: "_blank" }, "x"))).toBe('<a href="https://example.org" class="btn btn-ghost" target="_blank">x</a>');
+  });
+  it("Fab, ToggleChip, TextArea (Feedback)", () => {
+    expect(renderToStaticMarkup(h(Fab, { "aria-label": "Send feedback" }, "Feedback"))).toBe('<button type="button" class="btn btn-primary btn-lg fab" aria-label="Send feedback">Feedback</button>');
+    expect(renderToStaticMarkup(h(ToggleChip, { pressed: true }, "Bug"))).toBe('<button type="button" class="chip chip-toggle" aria-pressed="true">Bug</button>');
+    expect(renderToStaticMarkup(h(TextArea, { invalid: true, rows: 3 }))).toBe('<textarea class="field field-area" aria-invalid="true" rows="3"></textarea>');
   });
   it("Badge, Tile, LevelBox, Segmented", () => {
     expect(renderToStaticMarkup(h(Badge, { level: "watch" }, "stale"))).toBe('<span class="badge" data-level="watch">stale</span>');

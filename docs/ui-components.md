@@ -47,6 +47,7 @@ the same Radix dependencies plus a second class vocabulary next to ours.
 | Component | File | Props (fixed variants) | Class it owns |
 |---|---|---|---|
 | `Button` | `components/ui/Button.tsx` | `variant`: primary · secondary (default) · ghost; `size`: xs 28 · sm 30 · md 36 (default) · lg 46; `icon` (square) | `.btn`, `-primary`, `-ghost`, `-xs`, `-sm`, `-lg`, `-icon` |
+| `Fab` | same | none: the one floating action button (Feedback), primary lg pill, fixed bottom-right above the safe area, `--elev-3`, hidden while any `aria-modal` dialog or sheet is open and in print | `.fab` |
 | `ButtonLink` | same | as Button + `href`; "/…" → `TLink` (view transition), `transition={false}` → plain `next/link`, other hrefs → `<a>` | same |
 | `buttonClass()` | same | the class list, only for an element that is neither a button nor a link (the connected-wallet label) | same |
 | `Chip`, `ChipButton` | `components/ui/primitives.tsx` | static label / small inline action | `.chip` |
@@ -55,7 +56,8 @@ the same Radix dependencies plus a second class vocabulary next to ours.
 | `LevelBox` | same | `level`, `as`: div · li | `.lvl-box`: level-coloured state outline + tint (was five copies of an inline style) |
 | `Tile` | same | `as`: div · section · p · span; optional `label` / `value` / `valueClassName` / `sub` slots (the `.k` / `.v` / `.s` stat layout) | `.tile` |
 | `Well` | same | — | `.well` |
-| `Field`, `Select` | same | `invalid` (→ `aria-invalid`) | `.field` |
+| `Field`, `Select`, `TextArea` | same | `invalid` (→ `aria-invalid`); TextArea: multi-line, resizes vertically | `.field`, `.field-area` |
+| `ToggleChip` | same | `pressed` (→ `aria-pressed`): one of several on/off options, 30 px tall; pressed = selected-state outline + accent tint | `.chip.chip-toggle` |
 | `Segmented` | same | `mode`: pressed (group, `aria-pressed`) · tabs (tablist, `aria-selected`) · nav (links, `aria-current`); `options`, `value`, `onChange`, `disabled`, `itemClassName` | `.seg` |
 | `Surface`, `useSpotlight` | `components/ui/Surface.tsx` | `variant`: card (`.wcard`, default) · panel (`.card`); `as`; `plain` (no surface: the same component used as a card body) | `.wcard`, `.card.spot` |
 | `Dialog`, `Sheet` | `components/ui/Sheet.tsx` | `labelledBy`, `heading`, `onClose`, `locked` (signing: both ways to close disabled) | backdrop + `.card[role=dialog].sheet-in` |

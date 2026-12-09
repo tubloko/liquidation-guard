@@ -3,6 +3,8 @@
 //   variant  primary (accent fill) · secondary (translucent fill, the default) · ghost (no fill until hover)
 //   size     xs 28 px (icon rows inside lists) · sm 30 px · md 36 px (default) · lg 46 px
 //   icon     square: width = height (xs 28, sm 30, md 36)
+// Fab: the one floating action button (Feedback): primary lg, fixed bottom-right above the safe area, elevation 3,
+// hidden while a dialog or sheet is open (.fab in app/globals.css).
 import Link from "next/link";
 import type { ComponentPropsWithRef } from "react";
 import { TLink } from "./RouteTransition";
@@ -47,4 +49,9 @@ export function ButtonLink({ variant, size, icon, className, href, transition = 
   if (!href.startsWith("/")) return <a href={href} className={cls} {...rest} />;
   if (!transition) return <Link href={href} className={cls} {...rest} />;
   return <TLink href={href} className={cls} {...rest} />;
+}
+
+/** Floating action button (primary, lg, fixed bottom-right, elevation 3). One per page: Feedback. */
+export function Fab({ className, ...rest }: Omit<ComponentPropsWithRef<"button">, "className"> & { className?: string }) {
+  return <button type="button" className={buttonClass({ variant: "primary", size: "lg", className: ["fab", className].filter(Boolean).join(" ") })} {...rest} />;
 }
