@@ -79,3 +79,13 @@ visible paragraph ≤ 2 sentences. Longer explanations belong on the Method or P
    stay flat (a clickable row answers hover with a tone step), table rows never get a shadow.
    Hover changes shadow and tone only; a transform lift is skipped under Reduce motion. No glow,
    no coloured shadows, no inset highlight line.
+
+## Use the primitives
+
+Buttons, links that look like buttons, chips, badges, pills, tiles, wells, inputs, segmented controls, level boxes,
+card surfaces and modal shells are components in `components/ui/` with fixed variants (`docs/ui-components.md`).
+Pass props (`<Button variant="ghost" size="sm" icon>`); `className` is for layout only. Never write their classes
+(`btn …`, `badge`, `tile`, `card` …), a stroke utility (`border`, `ring`, `outline`, `divide-`) or a hex / rgb colour
+in a component outside `components/ui/`. Card surfaces get the pointer spotlight via the primitive (`Surface`); tiles,
+rows and floating layers do not. A real exception (a table row separator, a state outline, a data colour) goes into
+the allow-list of `test/uiPrimitives.test.ts` with its reason; a size that repeats a third time becomes a variant.
