@@ -1,10 +1,12 @@
 // Allow-listed JSON-RPC forwarding, used by app/api/rpc/route.ts. Pure (fetch is injected) so it is unit-tested.
-// Rules: read methods, plus simulateTransaction / sendTransaction ONLY for a transaction that passes the add-collateral
-// structural allow-list (lib/tx/structural.ts), so this endpoint can never relay any other transaction;
+// Rules: read methods, plus simulateTransaction / sendTransaction ONLY for a transaction that passes one of the two
+// structural allow-lists: the Jupiter add-collateral request (lib/tx/structural.ts) or, when it calls the klend
+// program, the Kamino repay / add-collateral transaction (lib/kamino/structural.ts); no other transaction is relayed;
 // single requests only (no batches); upstream chain = SOLANA_RPC_URL (optional,
 // server-side) then the public endpoint; on 401-405/429/5xx, a non-JSON-RPC body, a key error or a network error try the next one. Upstream URLs are
 // never logged or returned.
 import { checkStructure } from "../tx/structural";
+import { checkKaminoStructure, isKaminoMessage } from "../kamino/structural";
 import { parseTransaction } from "../tx/wire";
 import { HAS_LENDING_SCAN, checkLendingScan } from "./lendingScans";
 
@@ -22,8 +24,8 @@ export const ALLOWED_METHODS = new Set([
   "getBlockHeight", // expiry check of a signed request (finalized height vs lastValidBlockHeight)
   "getProgramAccounts", //     per-wallet lending discovery only: the exact filter shapes in ./lendingScans.ts
   "getTokenAccountsByOwner", // per-wallet lending discovery only: SPL Token, a 72-byte slice (./lendingScans.ts)
-  "simulateTransaction", // add-collateral tx only, sigVerify false (see checkTxParams)
-  "sendTransaction", //     add-collateral tx only, signed (see checkTxParams)
+  "simulateTransaction", // add-collateral (Jupiter) / repay or deposit (Kamino) tx only, sigVerify false (see checkTxParams)
+  "sendTransaction", //     the same transactions only, signed (see checkTxParams)
 ]);
 
 export const MAX_BODY_BYTES = 64 * 1024;
@@ -129,7 +131,8 @@ export function checkTxParams(method: string, params: unknown): string | null {
   if (bytes.length > MAX_TX_BYTES) return "transaction too large";
   try {
     const tx = parseTransaction(bytes);
-    checkStructure(tx.message);
+    if (isKaminoMessage(tx.message)) checkKaminoStructure(tx.message);
+    else checkStructure(tx.message);
     if (method === "sendTransaction" && tx.signatures.some((sig) => sig.every((b) => b === 0))) return "transaction is not signed";
   } catch (e) {
     return (e as Error).message.slice(0, 200);

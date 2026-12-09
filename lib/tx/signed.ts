@@ -60,6 +60,11 @@ export interface VerifiedSigned {
  * or TxRejected (guard) or Error (unsigned / unparseable); returns what to broadcast.
  */
 export function verifySignedTransaction(signed: Uint8Array, guardedMessage: Uint8Array, intent: Intent): VerifiedSigned {
+  return verifySignedBytes(signed, guardedMessage, (b) => assertOnlyExpectedInstructions(b, intent));
+}
+
+/** The same checks for any guarded transaction: byte-identical message, one non-empty signature, `guard` re-run. */
+export function verifySignedBytes<G>(signed: Uint8Array, guardedMessage: Uint8Array, guard: (signed: Uint8Array) => G): { signature: string; base64: string; guard: G } {
   let tx;
   try {
     tx = parseTransaction(signed);
@@ -77,6 +82,5 @@ export function verifySignedTransaction(signed: Uint8Array, guardedMessage: Uint
   const sig = tx.signatures[0];
   if (sig.every((b) => b === 0)) throw new Error("The wallet returned the transaction without a signature. Nothing was sent.");
   // Second guard run on the signed transaction itself (same intent as before signing).
-  const guard = assertOnlyExpectedInstructions(signed, intent);
-  return { signature: b58encode(sig), base64: bytesToB64(signed), guard };
+  return { signature: b58encode(sig), base64: bytesToB64(signed), guard: guard(signed) };
 }

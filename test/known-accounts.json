@@ -51,7 +51,19 @@
   "CTDLvGGXnoxvqLyTpGzdGLg9pD6JexKxKXSV8tqqo8bN": "GMTrade Store account",
   "CJg17Dn4xgUyEW3gKSSyteNw7LhP1o9pzm9eLtvuNjkQ": "GMTrade market SOL/USD[USDC-USDC]",
   "6UU9sF5fryafHDYPcmVcV7ucfnYs6iMVcvb8p7SBQgTc": "GMTrade market token SOL/USD[USDC-USDC]",
-  "So1Zu7vPQQxrguzUehKAyVLpjcc769zxgBuDAsxTUMH": "GMTrade index token SOL (synthetic id)"
+  "So1Zu7vPQQxrguzUehKAyVLpjcc769zxgBuDAsxTUMH": "GMTrade index token SOL (synthetic id)",
+  "EVbyPKrHG6WBfm4dLxLMJpUDY43cCAcHSpV3KYjKsktW": "Kamino main-market reserve JitoSOL",
+  "GafNuUXj9rxGLn4y79dPu6MHSuPWeJR6UtTWuexpGh3U": "Kamino main-market SOL reserve liquidity supply vault",
+  "2UywZrUdyqs5vDchy7fKQJKau2RVyuzBev2XKGPDSiX1": "Kamino main-market SOL reserve cToken mint",
+  "8NXMyRD91p3nof61BTkJvrfpGTASHygz1cUvc3HvwyGS": "Kamino main-market SOL reserve cToken supply vault",
+  "955xWFhSDcDiUgUr4sBRtCpTLiMd4H5uZLAmgtP3R3sX": "Kamino main-market SOL reserve collateral farm",
+  "3t4JZcueEzTbVP6kLxXrL3VpWx45jDer4eqysweBchNH": "Kamino Scope price feed (main market)",
+  "6sga1yRArgQRqa8Darhm54EBromEpV3z8iDAvMTVYXB3": "Kamino main-market JitoSOL reserve liquidity supply vault",
+  "9ucQp7thL38MDDTSER5ou24QnVSTZFLevDsZC1cAFkKy": "Kamino main-market JitoSOL reserve cToken mint",
+  "7y5Nko765HcZiTd2gFtxorELuJZcbQqmrmTbUVoiwGyS": "Kamino main-market JitoSOL reserve cToken supply vault",
+  "9DrvZvyWh1HuAoZxvYWMvkf2XCzryCpGgHqrMjyDWpmo": "Kamino main-market lending market authority PDA",
+  "FarmsPZpWu9i7Kky8tPN37rs2TpmMrAZrC7S7vJa91Hr": "Kamino farms program",
+  "Sysvar1nstructions1111111111111111111111111": "Instructions sysvar"
  },
  "placeholders": {
   "11111111111111111111111111111112": "empty-wallet fixture owner (bytes 0..0 1, no private key)",
