@@ -152,7 +152,7 @@ export default function ConnectButton({ navigate = true, label = "Connect", shor
         </div>
       )}
       {error && (
-        <p role="alert" className="absolute right-0 mt-1 w-64 rounded-lg bg-raised p-2 text-[13px] text-danger shadow-[var(--shadow-lift)]">
+        <p role="alert" className="absolute right-0 mt-1 w-64 rounded-lg bg-raised p-2 text-[13px] text-danger shadow-[var(--elev-3)]">
           {error}
         </p>
       )}

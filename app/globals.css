@@ -10,6 +10,10 @@
  *   series:   --long, --short (CVD-checked pair; position left/right of the mark is the second encoding)
  *             --lend-down, --lend-up (lending levels; violet / magenta, drawn as a step area behind the perps bars)
  *   status:   --safe, --risk (watch), --liquidated (danger)  always shipped with icon + text
+ * Depth (docs/UI-RULES.md "Visuals"): --elev-1 resting card, --elev-2 hovered / lifted card, --elev-3 popover, tooltip,
+ *   sheet, dialog. Each = a tight contact shadow + a wide ambient one; dark adds --surface-top (top-light on cards),
+ *   --surface-lift (top-light of a hovered card) and the --raised lightness step for floating layers. No inset top
+ *   highlight (it reads as a line). Nested elements stay flat; table rows never get a shadow.
  * Waterline additions: --deep (bottom of chart wells), --shadow-lift, --radius-card, the two easings + --spring and
  * the only four durations (--t-fast / --t-base / --t-slow / --t-scene). Text on cards uses --text / --muted and the
  * status colours; --faint is for decoration only (it is below AA on --surface). Measured in test/contrast.test.ts.
@@ -20,7 +24,9 @@
   --bg: #07090c;
   --surface: #0f1319;
   --surface-2: #161b23;
-  --raised: #1b212b;
+  --raised: #1f2631;
+  --surface-top: #141920;
+  --surface-lift: #1a2029;
   --border: #1c222c;
   --border-strong: #2b3442;
   --text: #edf0f5;
@@ -37,12 +43,15 @@
   --mark: #edf0f5;
   --lend-down: #9a8cff;
   --lend-up: #e46fc4;
-  --shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 12px 40px -12px rgb(0 0 0 / 0.6);
+  --elev-1: 0 1px 2px rgb(0 0 0 / 0.55), 0 3px 8px -2px rgb(0 0 0 / 0.45), 0 18px 40px -14px rgb(0 0 0 / 0.75);
+  --elev-2: 0 2px 4px rgb(0 0 0 / 0.55), 0 8px 18px -4px rgb(0 0 0 / 0.55), 0 30px 60px -18px rgb(0 0 0 / 0.9);
+  --elev-3: 0 4px 10px rgb(0 0 0 / 0.55), 0 16px 36px -6px rgb(0 0 0 / 0.65), 0 44px 90px -22px rgb(0 0 0 / 0.95);
+  --shadow: var(--elev-1);
   --grid: rgb(255 255 255 / 0.05);
   --radius: 12px;
   /* Waterline (docs/design/2026-12-08-redesign/SPEC.md §2.2) */
   --deep: #04060a;
-  --shadow-lift: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 28px 70px -18px rgb(0 0 0 / 0.85);
+  --shadow-lift: var(--elev-3);
   --radius-card: 18px;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-io: cubic-bezier(0.65, 0, 0.35, 1);
@@ -75,10 +84,15 @@
   --mark: #0b0e13;
   --lend-down: #5a44d6;
   --lend-up: #b4278e;
-  --shadow: 0 1px 2px rgb(16 24 40 / 0.05), 0 12px 32px -16px rgb(16 24 40 / 0.18);
+  --surface-top: #ffffff;
+  --surface-lift: #ffffff;
+  --elev-1: 0 1px 2px rgb(16 24 40 / 0.06), 0 2px 6px -1px rgb(16 24 40 / 0.05), 0 12px 28px -14px rgb(16 24 40 / 0.16);
+  --elev-2: 0 2px 4px rgb(16 24 40 / 0.06), 0 8px 18px -4px rgb(16 24 40 / 0.09), 0 24px 48px -18px rgb(16 24 40 / 0.24);
+  --elev-3: 0 4px 10px rgb(16 24 40 / 0.07), 0 16px 36px -8px rgb(16 24 40 / 0.16), 0 36px 72px -22px rgb(16 24 40 / 0.32);
+  --shadow: var(--elev-1);
   --grid: rgb(0 0 0 / 0.06);
   --deep: #e9ecf1;
-  --shadow-lift: 0 2px 4px rgb(16 24 40 / 0.06), 0 30px 60px -20px rgb(16 24 40 / 0.32);
+  --shadow-lift: var(--elev-3);
 }
 
 @theme inline {
@@ -167,10 +181,12 @@ body {
 }
 
 .card {
-  background: var(--surface);
+  background: var(--surface) linear-gradient(var(--surface-top), transparent 160px);
   border-radius: var(--radius);
-  box-shadow: var(--shadow);
+  box-shadow: var(--elev-1);
 }
+/* sheets and dialogs float above everything */
+.card[role="dialog"] { box-shadow: var(--elev-3); }
 
 .tile {
   background: var(--surface-2);
@@ -637,12 +653,13 @@ button.chip:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 13
   display: flex;
   flex-direction: column;
   min-width: 0;
-  background: var(--surface);
+  background: var(--surface) linear-gradient(var(--surface-top), transparent 160px);
   border: 1px solid transparent;
   border-radius: var(--radius-card);
-  box-shadow: var(--shadow);
+  box-shadow: var(--elev-1);
   container-type: inline-size;
   isolation: isolate;
+  transition: box-shadow var(--t-base) var(--ease-out), background-color var(--t-base);
 }
 /* pointer spotlight (opacity only; position from two CSS variables) */
 .wcard::before {
@@ -658,6 +675,12 @@ button.chip:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 13
 }
 @media (hover: hover) {
   .wcard:hover::before { opacity: 1; }
+  /* hover lifts a card one level (shadow only: no transform, so Reduce motion just makes it instant) */
+  .wcard:hover {
+    box-shadow: var(--elev-2);
+    background-color: color-mix(in srgb, var(--text) 1.5%, var(--surface));
+    background-image: linear-gradient(var(--surface-lift), transparent 160px);
+  }
 }
 /* risk rail */
 .wcard[data-level]::after {
@@ -804,7 +827,7 @@ button.chip:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 13
   padding: 10px 12px;
   border-radius: 12px;
   background: var(--raised);
-  box-shadow: var(--shadow-lift);
+  box-shadow: var(--elev-3);
   font-size: 13px;
   font-weight: 400;
   line-height: 1.45;
@@ -1003,6 +1026,13 @@ button.chip:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 13
   min-width: 0;
 }
 .wl[aria-current="true"] { border-color: var(--accent); }
+/* rows inside a card stay flat (one elevation per area): a clickable row answers hover with a tone step */
+button.wl,
+.wl:has(> button:first-child) { transition: background-color var(--t-fast); }
+@media (hover: hover) {
+  button.wl:hover,
+  .wl:has(> button:first-child):hover { background: color-mix(in srgb, var(--text) 4%, var(--surface-2)); }
+}
 .well {
   position: relative;
   border-radius: 12px;
@@ -1181,7 +1211,7 @@ table.pos {
   bottom: -22px;
   width: min(250px, 62%);
   transform: translateZ(60px);
-  box-shadow: var(--shadow-lift);
+  box-shadow: var(--elev-3);
 }
 /* M4 reading progress: 2 px under the header, pure scroll-driven CSS where supported, hidden otherwise */
 .progress {
@@ -1411,10 +1441,15 @@ html:not([data-motion="full"]) .rv {
   gap: 10px;
   font: inherit;
   color: inherit;
-  transition: transform var(--t-base) var(--ease-out), opacity var(--t-scene) var(--ease-out);
+  transition: transform var(--t-base) var(--ease-out), box-shadow var(--t-base) var(--ease-out), opacity var(--t-scene) var(--ease-out);
 }
 .role.in:hover {
   transform: translateY(-4px);
+  box-shadow: var(--elev-2);
+}
+.role.in:active {
+  transform: translateY(-1px);
+  box-shadow: var(--elev-1);
 }
 .role-name {
   font-family: var(--font-display-loaded), "Iowan Old Style", Palatino, Georgia, serif;
@@ -1494,6 +1529,8 @@ html:not([data-motion="full"]) .rv {
 [data-motion="reduce"]::view-transition-new(*) { animation: none !important; }
 [data-motion="reduce"] .live-dot::after { display: none; }
 [data-motion="reduce"] .herocard { transform: none; }
+[data-motion="reduce"] .role.in:hover,
+[data-motion="reduce"] .role.in:active { transform: none; }
 [data-motion="reduce"] .scrollhint { display: none; }
 [data-motion="reduce"] .tick-ring .fg { animation: none; stroke-dashoffset: 0; }
 [data-motion="reduce"] .wcard[data-level]::after { animation: none; opacity: 1; }
@@ -1510,6 +1547,8 @@ html:not([data-motion="full"]) .rv {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+  html:not([data-motion]) .role.in:hover,
+  html:not([data-motion]) .role.in:active { transform: none; }
 }
 
 @media (forced-colors: active) {

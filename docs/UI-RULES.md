@@ -71,3 +71,11 @@ visible paragraph ≤ 2 sentences. Longer explanations belong on the Method or P
 7. **Empty and unavailable cards collapse** to one line: icon · title · sentence · Retry.
 8. **Motion carries meaning** (a number changing, a card arriving), never decoration, and
    every effect has a calm fallback under Reduce motion.
+9. **Depth instead of lines.** Three elevation tokens, each a tight contact shadow plus a wide
+   ambient one (`app/globals.css`, both themes). `--elev-1`: a card at rest. `--elev-2`: a card
+   under the pointer or a lifted card (hover adds a slightly lighter top in dark; pressed settles
+   back to 1). `--elev-3`: anything that floats over content: popover, tooltip, sheet, dialog,
+   on the `--raised` surface. One elevation per area: tiles, rows, wells and chips inside a card
+   stay flat (a clickable row answers hover with a tone step), table rows never get a shadow.
+   Hover changes shadow and tone only; a transform lift is skipped under Reduce motion. No glow,
+   no coloured shadows, no inset highlight line.
