@@ -5,7 +5,12 @@
 // Nothing is opened, built, simulated or signed from the link itself: `act` is only a hint for which button to show,
 // and the sheet opens on a user click like everywhere else. Query strings never reach analytics
 // (components/SiteAnalytics.tsx drops them). Pure: used by the worker (lib/alerts/telegram.ts) and by the page.
-export const DEFAULT_SITE = "https://solana-liquidation-guard.vercel.app";
+// The site origin comes from lib/site.mjs (NEXT_PUBLIC_SITE_URL, else the legacy Vercel host).
+import { LEGACY_SITE, siteOrigin } from "@/lib/site.mjs";
+
+/** Fallback origin when the worker is given no valid site URL (the legacy production host). */
+export const DEFAULT_SITE = LEGACY_SITE;
+export { siteOrigin };
 
 /** Position ids as the venues produce them: "jup:<position account>", "phx:<subaccount>:<symbol>", "gmt:<GMTrade
  *  position account>" (lib/gmtrade/wallet.ts), or a borrow
@@ -14,15 +19,6 @@ const POSITION_ID = /^((jup|gmt):[1-9A-HJ-NP-Za-km-z]{32,44}|phx:\d{1,4}:[A-Za-z
 const WALLET = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 export const isPositionId = (s: unknown): s is string => typeof s === "string" && POSITION_ID.test(s);
 const actionable = (pos: string) => pos.startsWith("jup:") || pos.startsWith("kamino:");
-
-/** Site origin for links in messages: an https origin (http only for localhost), else the default. No path, no trailing slash. */
-export function siteOrigin(raw: string | undefined | null): string {
-  try {
-    const u = new URL(raw ?? "");
-    if (u.protocol === "https:" || (u.protocol === "http:" && (u.hostname === "localhost" || u.hostname === "127.0.0.1"))) return u.origin;
-  } catch {}
-  return DEFAULT_SITE;
-}
 
 /**
  * Link for an alert about `positionId` of `wallet`, or null when either is not a well-formed id (the message is then

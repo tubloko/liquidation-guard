@@ -3,6 +3,7 @@
 // TELEGRAM_BOT_TOKEN + UPSTASH_REDIS_REST_URL/TOKEN (+ TELEGRAM_WEBHOOK_SECRET, CRON_SECRET); see README "Telegram alerts".
 import { asReadResult, detectCrossings, distanceText, type AlertEvent, type ReadResult, type Watched } from "./crossing";
 import { alertLink } from "./deeplink";
+import { SITE_URL } from "@/lib/site.mjs";
 
 export const MAX_WALLETS_PER_CHAT = 3;
 export const MAX_SUBSCRIPTIONS = 300;
@@ -63,7 +64,7 @@ export async function handleUpdate(
   const subs = (await listSubs(deps.store)).filter((s) => s.chatId === chat);
   if (cmd === "/start") {
     const p = parseStartPayload(arg);
-    if (!p) reply = "Start from the site: Alerts → Subscribe in Telegram.";
+    if (!p) reply = `Start from the site: Alerts → Subscribe in Telegram.\n${SITE_URL}`;
     else if (!subs.some((s) => s.wallet === p.wallet) && subs.length >= MAX_WALLETS_PER_CHAT) reply = `This chat already follows ${MAX_WALLETS_PER_CHAT} wallets. Send /stop first.`;
     else if (!subs.some((s) => s.wallet === p.wallet) && (await deps.store.smembers(SUBS)).length >= MAX_SUBSCRIPTIONS) reply = "The alert service is full right now. Try again later.";
     else {
@@ -102,7 +103,7 @@ const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
  */
 export function belowMessage(e: Pick<AlertEvent, "id" | "label" | "distance" | "metric">, s: Pick<Sub, "wallet" | "threshold">, site?: string): string {
   const head = `⚠️ ${e.label} (${short(s.wallet)}): ${distanceText(e)} (alert at ${(s.threshold * 100).toFixed(1)}%)`;
-  const link = alertLink(site, s.wallet, e.id);
+  const link = alertLink(site || SITE_URL, s.wallet, e.id);
   if (!link) return head;
   return `${head}\n${link}`;
 }

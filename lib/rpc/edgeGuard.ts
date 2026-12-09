@@ -1,8 +1,9 @@
 // Request gate in front of the /api/rpc allow-list (lib/rpc/proxy.ts). Pure apart from the module-level limiter
 // state, so it is unit-tested. Order: origin -> rate limit -> body size; only then is the body parsed.
 //
-// Origin: the browser sends Origin on every POST fetch; we accept our production host, this project's Vercel
-// preview hosts, the deployment's own VERCEL_* hosts, localhost / 127.0.0.1 (dev), plus RPC_ALLOWED_ORIGINS
+// Origin: the browser sends Origin on every POST fetch; we accept the site's hosts (lib/site.mjs: the legacy Vercel
+// production host AND the NEXT_PUBLIC_SITE_URL origin with its www twin, so both work during the domain move), this
+// project's Vercel preview hosts, the deployment's own VERCEL_* hosts, localhost / 127.0.0.1 (dev), plus RPC_ALLOWED_ORIGINS
 // (comma-separated, optional). Without Origin, Referer must match the same list. This stops other sites from using
 // the endpoint from their visitors' browsers; it does not stop a script that forges headers, which the per-IP limit
 // and the method/params allow-list bound.
@@ -13,8 +14,10 @@
 // Default 60 burst + 2/s ≈ 120 reads/min steady per IP: the cockpit needs ~1 read per 7 wallets every 20 s plus the
 // add-collateral flow, so a normal user stays far below it.
 import { MAX_BODY_BYTES } from "./proxy";
+import { LEGACY_SITE, siteOrigins } from "../site.mjs";
 
-export const PRODUCTION_ORIGIN = "https://solana-liquidation-guard.vercel.app";
+/** The legacy production host (kept accepted after the move to the custom domain). */
+export const PRODUCTION_ORIGIN = LEGACY_SITE;
 const PREVIEW_RE = /^https:\/\/solana-liquidation-guard(-[a-z0-9-]+)?\.vercel\.app$/;
 const LOCAL_RE = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/;
 
@@ -33,8 +36,9 @@ export const SCAN_BURST = 30;
 export const SCAN_REFILL_PER_S = 0.25;
 const SCAN_METHODS = new Set(["getProgramAccounts", "getTokenAccountsByOwner"]);
 
+/** `env.NEXT_PUBLIC_SITE_URL` falls back to the build-time value (inlined by Next.js) when the runtime env lacks it. */
 export function allowedOrigins(env: Record<string, string | undefined>): Set<string> {
-  const out = new Set<string>([PRODUCTION_ORIGIN]);
+  const out = new Set<string>(siteOrigins(env.NEXT_PUBLIC_SITE_URL ?? process.env.NEXT_PUBLIC_SITE_URL));
   for (const k of ["VERCEL_URL", "VERCEL_BRANCH_URL", "VERCEL_PROJECT_PRODUCTION_URL"]) {
     const h = env[k]?.trim();
     if (h && /^[a-z0-9.-]+$/i.test(h)) out.add(`https://${h.toLowerCase()}`);

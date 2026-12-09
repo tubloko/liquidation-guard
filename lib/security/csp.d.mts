@@ -1,1 +1,1 @@
-export function cspHeader(dev?: boolean): string;
+export function cspHeader(dev?: boolean, dataUrls?: (string | undefined)[]): string;

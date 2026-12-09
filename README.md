@@ -120,7 +120,8 @@ Safety sequence, all in code and tests:
 
 `/api/rpc` forwards `simulateTransaction` / `sendTransaction` only for transactions that pass the same structural
 allow-list, so the endpoint cannot relay anything else. In front of that allow-list (`lib/rpc/edgeGuard.ts`):
-Origin (or Referer) must be this site: production, this project's `*.vercel.app` previews, the deployment's own
+Origin (or Referer) must be this site: the legacy production host and the `NEXT_PUBLIC_SITE_URL` origin with its
+`www` twin (`lib/site.mjs`), this project's `*.vercel.app` previews, the deployment's own
 `VERCEL_*` hosts, `localhost` / `127.0.0.1`, plus optional `RPC_ALLOWED_ORIGINS`; a per-IP token bucket of 60 requests
 burst refilled at 2/s (≈120 reads/min; simulate/send cost 5), kept in memory per Edge instance (instances do not
 share it, so it bounds abuse rather than enforcing an exact global quota); a 64 KB body cap checked on
@@ -238,6 +239,8 @@ No environment variables are required. Optional (see `.env.example`):
 | Name | Where | Purpose |
 |---|---|---|
 | `SOLANA_RPC_URL` | server env / GitHub secret | A separate RPC endpoint for `/api/rpc` and the collector. Server-side only; never exposed to the browser or logs. Default: `https://api.mainnet-beta.solana.com`. |
+| `NEXT_PUBLIC_SITE_URL` | build env | The site's canonical origin (e.g. `https://kroklabs.com`): page metadata and link-card URLs, Telegram alert links, and an accepted origin for `/api/rpc` and `/api/feedback` (the legacy `solana-liquidation-guard.vercel.app` stays accepted). Default: the legacy host. One place: `lib/site.mjs`. |
+| `REDIRECT_OLD_HOST_TO` | build env (optional, off) | An https origin; when set, page requests to `solana-liquidation-guard.vercel.app` get a 308 to it with path and query kept. `/api/*` and preview hosts are never redirected. |
 | `RPC_ALLOWED_ORIGINS` | server env (optional) | Extra comma-separated origins allowed to call `/api/rpc` (e.g. a custom domain). |
 | `NEXT_PUBLIC_DATA_BASE_URL` | build env | Where the market-map snapshot is read from. Default: this repo's `data` branch on raw.githubusercontent.com; the copy in `public/data` is the fallback. |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `CRON_SECRET`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | server env | Telegram alerts. All five or the feature stays off (routes answer 404). |

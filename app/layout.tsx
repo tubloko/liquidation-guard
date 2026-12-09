@@ -14,6 +14,7 @@ import { LOGO_PLAY_SCRIPT, MOTION_SCRIPT } from "@/lib/ui/motion";
 import { Github, Layers } from "@/components/ui/icons";
 import { BrandIcon, BrandLockup, BrandMark } from "@/components/ui/Brand";
 import { BRAND, TAGLINE } from "@/lib/brand/name";
+import { SITE_URL } from "@/lib/site.mjs";
 import SiteAnalytics from "@/components/SiteAnalytics";
 import { ButtonLink } from "@/components/ui/Button";
 import Feedback from "@/components/feedback/Feedback";
@@ -22,13 +23,12 @@ import FeedbackLink from "@/components/feedback/FeedbackLink";
 const sans = Geist({ subsets: ["latin"], variable: "--font-sans-loaded", display: "swap" });
 const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-mono-loaded", display: "swap" });
 
-// Domain stays until the release (docs/release-checklist.md): kroklabs.com replaces it there.
-const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://solana-liquidation-guard.vercel.app";
+// Site origin from lib/site.mjs: NEXT_PUBLIC_SITE_URL (https://kroklabs.com at the release), else the legacy Vercel host.
 const DESCRIPTION =
   "Every Jupiter Perps and Phoenix position of a wallet on one screen, live on Solana: exact liquidation price, distance, carry per hour, and the real on-chain positions that get liquidated before you. No keys or accounts; reads only, except adding collateral, which you sign in your own wallet.";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(SITE),
+  metadataBase: new URL(SITE_URL),
   title: { default: `${BRAND} — ${TAGLINE}`, template: `%s · ${BRAND}` },
   description: DESCRIPTION,
   applicationName: BRAND,
