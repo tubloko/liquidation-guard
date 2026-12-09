@@ -250,10 +250,18 @@ body {
   font-size: 13px;
   border-radius: 8px;
 }
+.btn-xs {
+  min-height: 28px;
+  padding: 0 8px;
+  font-size: 13px;
+  border-radius: 8px;
+}
 .btn-icon {
   width: 36px;
   padding: 0;
 }
+.btn-sm.btn-icon { width: 30px; }
+.btn-xs.btn-icon { width: 28px; }
 
 .field {
   width: 100%;
@@ -336,6 +344,11 @@ body {
   background: var(--liquidated);
 }
 .lvl-text { color: var(--lvl, inherit); }
+/* a box carrying a level (LevelBox): level-coloured state outline + tint, the stroke UI-RULES allows for states */
+.lvl-box {
+  border: 1px solid color-mix(in srgb, var(--lvl) 40%, transparent);
+  background: color-mix(in srgb, var(--lvl) 8%, transparent);
+}
 
 .pill {
   display: inline-flex;
@@ -661,8 +674,14 @@ button.chip:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 13
   isolation: isolate;
   transition: box-shadow var(--t-base) var(--ease-out), background-color var(--t-base);
 }
-/* pointer spotlight (opacity only; position from two CSS variables) */
-.wcard::before {
+/* pointer spotlight (opacity only; position from two CSS variables set by useSpotlight, components/ui/Surface.tsx).
+   Every card-level surface has it: .wcard, and .card panels rendered by <Surface variant="panel"> (.card.spot). */
+.card.spot {
+  position: relative;
+  isolation: isolate;
+}
+.wcard::before,
+.card.spot::before {
   content: "";
   position: absolute;
   inset: -1px;
@@ -673,8 +692,10 @@ button.chip:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 13
   transition: opacity var(--t-base);
   background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 0%), color-mix(in srgb, var(--accent) 16%, transparent), transparent 60%);
 }
+.card.spot::before { inset: 0; }
 @media (hover: hover) {
-  .wcard:hover::before { opacity: 1; }
+  .wcard:hover::before,
+  .card.spot:hover::before { opacity: 1; }
   /* hover lifts a card one level (shadow only: no transform, so Reduce motion just makes it instant) */
   .wcard:hover {
     box-shadow: var(--elev-2);
@@ -1412,6 +1433,14 @@ html:not([data-motion="full"]) .rv {
   gap: 8px;
 }
 .mini.w { grid-column: span 8; }
+/* where each deck card starts in the pile (M5 un-fan), in DOM order */
+.deck > .mini:nth-child(1) { --fx: 28%; --fy: 60px; --fr: -7deg; }
+.deck > .mini:nth-child(2) { --fx: -90%; --fy: 40px; --fr: 6deg; }
+.deck > .mini:nth-child(3) { --fx: 100%; --fy: -70px; --fr: 9deg; }
+.deck > .mini:nth-child(4) { --fx: 0%; --fy: -90px; --fr: -4deg; }
+.deck > .mini:nth-child(5) { --fx: -100%; --fy: -110px; --fr: -10deg; }
+.deck > .mini:nth-child(6) { --fx: -28%; --fy: -200px; --fr: 5deg; }
+.deck > .mini:nth-child(7) { --fx: -56%; --fy: -190px; --fr: -3deg; }
 .landing .mid {
   font-size: 20px;
   font-weight: 600;
@@ -1534,7 +1563,8 @@ html:not([data-motion="full"]) .rv {
 [data-motion="reduce"] .scrollhint { display: none; }
 [data-motion="reduce"] .tick-ring .fg { animation: none; stroke-dashoffset: 0; }
 [data-motion="reduce"] .wcard[data-level]::after { animation: none; opacity: 1; }
-[data-motion="reduce"] .wcard::before { display: none; }
+[data-motion="reduce"] .wcard::before,
+[data-motion="reduce"] .card.spot::before { display: none; }
 [data-motion="reduce"] .tick-up,
 [data-motion="reduce"] .tick-down { animation: none; }
 @media (prefers-reduced-motion: reduce) {
