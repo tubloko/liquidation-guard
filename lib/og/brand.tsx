@@ -29,8 +29,8 @@ export function OgLockup({ height = 64 }: { height?: number }) {
 
 /** The tagline at 28 px; the box spans the tallest glyph to the descender (font units -726..162). */
 export const TAGLINE_BOX = { width: 585, height: 25, ascent: 20.3 };
-/** The chains line ("Live on Solana") at 20 px, same vertical box. */
-export const CHAINS_BOX = { width: 133, height: 18, ascent: 14.5 };
+/** The chains line ("Solana · Hyperliquid", font units 55..9089) at 20 px, same vertical box. */
+export const CHAINS_BOX = { width: 181, height: 18, ascent: 14.5 };
 
 /** Tagline over the chains line, as one bottom-left block (52 px from the tagline's top to the chains baseline). */
 export function OgTagline() {
@@ -39,8 +39,8 @@ export function OgTagline() {
       <svg width={TAGLINE_BOX.width} height={TAGLINE_BOX.height} viewBox="0 -726 20896 888">
         <path fill={OG.muted} transform="translate(-92 0)" d={TAGLINE} />
       </svg>
-      <svg width={CHAINS_BOX.width} height={CHAINS_BOX.height} viewBox="0 -726 6650 888" style={{ marginTop: 30 - TAGLINE_BOX.height + TAGLINE_BOX.ascent - CHAINS_BOX.ascent }}>
-        <path fill={OG.muted} transform="translate(-92 0)" d={CHAINS} />
+      <svg width={CHAINS_BOX.width} height={CHAINS_BOX.height} viewBox="0 -726 9050 888" style={{ marginTop: 30 - TAGLINE_BOX.height + TAGLINE_BOX.ascent - CHAINS_BOX.ascent }}>
+        <path fill={OG.muted} transform="translate(-55 0)" d={CHAINS} />
       </svg>
     </div>
   );

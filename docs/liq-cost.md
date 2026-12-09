@@ -20,6 +20,7 @@ pays (perps). For perps the collateral is mostly gone at the liquidation price a
 | Jupiter Perps | Full close. Nothing is returned: penalty = max loss − close fee − borrow fee = size / max leverage (0.2% at 500×). | Position + custody (already read); API fallback: max loss from the API's liquidation price. | IDL `LiquidateFullPositionEvent` (liquidationFeeUsd, transferAmountUsd); 24 events below. Pool `liquidationRewardBps` = 150 is not the borrower's loss. |
 | GMTrade | Full close, liquidation fee = size × market liquidation fee factor; collateral left returned. | Market config u128 @600 (×1e20), next to the liquidation fee receiver factor 0.99 @584; 0.0005 or 0.0003. | GMX v2 docs (liquidation fee); the offset was located on market bytes and matches 300 / 300 TradeEvents (clean-room rules of docs/gmtrade.md kept: no GMTrade/GMX source opened). |
 | Phoenix | Not available. | — | docs.phoenix.trade margin-and-risk/liquidations: partial market liquidation, backstop, ADL; no fee or size rule published. |
+| Hyperliquid | Market orders on the book first, no clearance fee, margin left returned; above $100k of position value 20% at a time (30 s cooldown); backstop (liquidator vault, or the HIP-3 dex's own backstop) only below 2/3 of maintenance margin, and then the maintenance margin is lost. Shown: "up to" the maintenance margin at the liquidation price. | Margin tiers per market (`metaAndAssetCtxs` marginTables; maintenance = value / (2 × tier max leverage) − deduction). | https://hyperliquid.gitbook.io/hyperliquid-docs/trading/liquidations, …/trading/margin-tiers (docs/hyperliquid.md). |
 
 ## Accuracy against recorded liquidations
 
@@ -42,6 +43,9 @@ pays (perps). For perps the collateral is mostly gone at the liquidation price a
 - GMTrade: user fee discounts (if any) are not applied to the liquidation fee; the 90 events at 3 bps are the market's
   own factor, not a discount.
 - Phoenix: no rule.
+- Hyperliquid: the share of backstop takeovers was not measured; "up to" is the worst case. For a cross position the
+  backstop takes every cross position and the whole cross margin left; the line shows this position's maintenance
+  margin only.
 
 Reproduce: scratch scripts used on 2026-12-09 are saved with the screenshots in
 `krok-labs docs/liq-radar/research/2026-12-09-liq-cost/scripts/` (read-only RPC; the key is read from the local env file and

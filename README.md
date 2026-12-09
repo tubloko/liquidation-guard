@@ -1,6 +1,6 @@
 # Krok Labs
 
-Liquidation risk cockpit for perps and lending, live on Solana. **Liquidation Guard** is its protect feature: alerts (in-tab and Telegram) and
+Liquidation risk cockpit for perps and lending, live on Solana and Hyperliquid. **Liquidation Guard** is its protect feature: alerts (in-tab and Telegram) and
 the add-collateral / Kamino and marginfi repay sheets you sign in your own wallet.
 
 A risk cockpit for Solana perps traders. Paste a wallet (or connect Solflare / Phantom, public key only) and see
@@ -26,6 +26,11 @@ SOL, BTC and ETH gets liquidated, rebuilt from chain by GitHub Actions about eve
   PnL and borrow + funding per hour; they count in "Closest to liquidation", the summary, the what-if slider and the
   alerts. Until they are checked against GMTrade's own numbers they are never shown as Safe. Sources, observations
   and checks: [`docs/gmtrade.md`](docs/gmtrade.md).
+- **Hyperliquid positions** (read-only): paste an EVM address (`0x…`) and see that account's Hyperliquid perps, on the
+  first perp dex and on HIP-3 dexs: Hyperliquid's own liquidation price, distance on the mark it liquidates on, funding
+  per hour and what a liquidation would cost; they count in "Closest to liquidation", the summary, the phone view and
+  the alerts (tab and Telegram). Read from the browser via Hyperliquid's public Info API; no actions here, each row
+  links to Hyperliquid. Sources, request budget and checks: [`docs/hyperliquid.md`](docs/hyperliquid.md).
 - **Borrow positions**: every watched wallet's own Kamino, marginfi and Jupiter Lend positions, decoded from chain:
   collateral and debt legs, health / LTV against the liquidation threshold, the SOL price that liquidates it and the
   distance; they count in "Closest to liquidation", the summary and the alerts. Method, RPC budget, reuse decision and

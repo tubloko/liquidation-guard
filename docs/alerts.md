@@ -14,7 +14,7 @@ won 0 of 76 tries, each a slot late or behind the winner in the slot):
 | Kamino | winner posts its own fresh Pyth Lazer price in the liquidation's slot | 798 of 802 own posts in the same slot, most often the adjacent transaction; payload ≤ 0.25 s behind the block's newest (p90) |
 | marginfi | winner pushes its own Pyth price in the same slot | 52 of 52 pushes at slot gap 0; price age at landing 0–1 s |
 | Jupiter Lend | the public Chainlink transmit | 53 % of reward in the same block, 28 % next slot |
-| Jupiter Perps, Phoenix, GMTrade | not measured | — |
+| Jupiter Perps, Phoenix, GMTrade, Hyperliquid | not measured | — |
 
 So nothing is left after the line, and the alert must leave room for: the time until a check sees the move (Telegram:
 every 5 min, up to 15 min when the scheduler runs late; tab: 20 s), the time to open the app and sign, and for Kamino and
@@ -43,6 +43,7 @@ Danger = half the watch line, Imminent = a quarter (each step: the distance halv
 | Jupiter Perps | 10 / 5 / 2.5 % | Liquidation closes the whole position; same as the app's Watch level (`components/ui/risk.tsx`) |
 | Phoenix | 10 / 5 / 2.5 % | Same as the Watch level |
 | GMTrade | 10 / 5 / 2.5 % | Same as the other perps; numbers unverified |
+| Hyperliquid | 10 / 5 / 2.5 % | Sent to the book the moment the mark crosses, and the mark we read is the one it liquidates on; Hyperliquid's own 15-min candles give a p99.9 adverse 30-min move of 4.1–4.9 % (BTC, ETH, SOL, HYPE; docs/hyperliquid.md), inside Danger 5 % |
 | Kamino | 12 / 6 / 3 % | Liquidators act on a fresher price than the stored one we read; Danger 6 % ≈ 4.6 % (30 min) + a few minutes of price age |
 | marginfi | 12 / 6 / 3 % | Liquidators push their own price; bank prices on chain were measured up to ~5 min apart (p90 ~4 min, docs/lending-positions.md), p99.9 5-min SOL move ≈ 2 % |
 | Jupiter Lend | 10 / 5 / 2.5 % | Liquidated on the public oracle update; our price follows it within 0.071 % (docs/lending-positions.md) |

@@ -64,7 +64,7 @@ describe("names", () => {
     expect(BRAND).toBe("Krok Labs");
     expect(TAGLINE).toBe("Liquidation risk cockpit for perps and lending");
     expect(TAGLINE).not.toMatch(/solana|hyperliquid/i); // the brand is not tied to one chain (owner 2026-12-09)
-    expect(CHAINS_LINE).toBe("Live on Solana");
+    expect(CHAINS_LINE).toBe("Solana · Hyperliquid"); // owner 2026-12-09: "not only Solana, at least Hyperliquid"
     expect(layout).toMatch(/const DESCRIPTION =\s*"[^"]*Solana/); // search still finds Solana
     expect(layout).toContain("siteName: BRAND");
     expect(layout).not.toMatch(/Liquidation Guard/);

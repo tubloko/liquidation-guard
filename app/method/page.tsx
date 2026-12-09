@@ -15,7 +15,7 @@ export default function MethodPage() {
   return (
     <article className="prose-page">
       <h1>How this is computed</h1>
-      <p>Every number is read from Solana accounts or the venue&apos;s own API and computed in your browser. The code is <a href="https://github.com/tubloko/liquidation-guard#how-each-number-is-computed" target="_blank" rel="noreferrer">open source (MIT)</a>.</p>
+      <p>Every number is read from Solana accounts, Hyperliquid&apos;s public API or the venue&apos;s own API and computed in your browser. The code is <a href="https://github.com/tubloko/liquidation-guard#how-each-number-is-computed" target="_blank" rel="noreferrer">open source (MIT)</a>.</p>
 
       <h2 id="distance">Distance</h2>
       <p><b>Perps:</b> how far the mark must move against the position, as a % of the mark. <b>Borrow positions:</b> how far SOL must move to the protocol&apos;s liquidation threshold. A borrow position that no SOL move liquidates (SOL on both sides, no SOL leg, a JLP leg) shows its health buffer instead: how much its weighted collateral can lose before the threshold.</p>
@@ -30,8 +30,11 @@ export default function MethodPage() {
       <h2 id="gmtrade">GMTrade</h2>
       <p>Computed in your browser from the position and market accounts, with GMX v2&apos;s published rules: liquidated when collateral + PnL − borrow, funding and close fees falls below the market&apos;s minimum (a % of size, at least $1). Prices from GMTrade&apos;s keeper API (only token addresses are sent). Checked against 14 real liquidations, which all executed within 0.4–6 bps past the computed price; not yet against GMTrade&apos;s own numbers, so a GMTrade position is never shown as Safe: it reads <b>Unverified</b> instead, while Watch, Danger and Liquidated are shown and alerted. Burn / h is the measured borrow rate (≈ the market&apos;s curve until two market updates are seen) plus the current funding rate. No add collateral. <a href="https://github.com/tubloko/liquidation-guard/blob/main/docs/gmtrade.md" target="_blank" rel="noreferrer">Sources and checks</a>.</p>
 
+      <h2 id="hyperliquid">Hyperliquid</h2>
+      <p>Paste a 0x address to see a Hyperliquid account; Solana venues are not read for it, and Hyperliquid is not asked about Solana wallets. Positions come from Hyperliquid&apos;s public API (<span className="num">clearinghouseState</span>), read from your browser every 20 s, on the first perp dex and on the HIP-3 (builder-deployed) dexs the account uses; HIP-3 dexs are listed again every 5 minutes. The liquidation price is Hyperliquid&apos;s own, the same field its app shows. We recomputed it with Hyperliquid&apos;s published formula for 59 positions in 8 public accounts (standard and unified, cross and isolated, HIP-3): 54 matched to 0.001%; the other 5 were shorts that liquidate only above 1,500× the mark. Distance is measured on the mark price, which is what Hyperliquid liquidates on. A cross position&apos;s price assumes the account&apos;s other positions stay put. A portfolio-margin account is liquidated on its margin ratio instead, so its rows are never shown as Safe. Burn / h ≈ size × oracle price × this hour&apos;s funding rate. Read-only: no actions here, each row links to Hyperliquid. No what-if yet, no spot balances. <a href="https://github.com/tubloko/liquidation-guard/blob/main/docs/hyperliquid.md" target="_blank" rel="noreferrer">Sources and checks</a>.</p>
+
       <h2 id="burn">Burn / h</h2>
-      <p><b>Jupiter:</b> measured growth of the custody&apos;s cumulative interest rate over a window of at least 5 minutes, times size; until a window exists, the borrow curve at current utilisation. <b>Phoenix:</b> funding paid or received in the last settled hour.</p>
+      <p><b>Jupiter:</b> measured growth of the custody&apos;s cumulative interest rate over a window of at least 5 minutes, times size; until a window exists, the borrow curve at current utilisation. <b>Phoenix:</b> funding paid or received in the last settled hour. <b>Hyperliquid:</b> size × oracle price × the current hour&apos;s funding rate (≈; funding is paid hourly).</p>
 
       <h2 id="what-if">What-if</h2>
       <p>Each position is evaluated at its own venue&apos;s mark moved by the same %. Jupiter: PnL after close and borrow fees; liquidation when equity reaches size / max leverage + fees. Phoenix: other markets in the subaccount are held at their current mark. Margin buffer = equity above the liquidation threshold. Nothing is fetched while you drag.</p>
@@ -62,6 +65,7 @@ export default function MethodPage() {
         <li><b>Jupiter Perps:</b> the whole position is closed and nothing is returned: on top of the close and borrow fees, the margin left (size / max leverage, 0.2% of size) is lost. In 24 recorded liquidations the amount kept was 75–100% of that (median 97.3%), as prices move past the liquidation price before execution.</li>
         <li><b>GMTrade:</b> the whole position is closed with a liquidation fee of size × the market&apos;s liquidation fee factor (0.03–0.05%); the collateral left is returned. Exact in 300 of 300 recorded liquidations.</li>
         <li><b>Phoenix:</b> not available: Phoenix publishes no liquidation fee or size rule.</li>
+        <li><b>Hyperliquid:</b> the position is first closed with market orders on the book, with no liquidation fee, and the margin left stays yours; above $100k, 20% goes to the book at a time. Only if the book cannot close it before equity falls to 2/3 of the maintenance margin does the backstop vault take it (a cross position: every cross position), and then the maintenance margin is lost. So the line shows that worst case: up to the maintenance margin at the liquidation price.</li>
       </ul>
 
       <h2 id="refresh">Refresh</h2>

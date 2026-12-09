@@ -19,7 +19,7 @@ export default function PrivacyPage() {
 
       <h2 id="reads">What leaves your browser</h2>
       <ul>
-        <li>The wallet addresses you view are sent to the services that read them: the Solana RPC, and the Jupiter and Phoenix APIs.</li>
+        <li>The wallet addresses you view are sent to the services that read them: the Solana RPC, and the Jupiter and Phoenix APIs. A Hyperliquid (0x) address is sent only to Hyperliquid&apos;s public API.</li>
         <li>A <span className="num">/w/&lt;address&gt;</span> link reaches this site&apos;s request logs.</li>
         <li>Connecting a wallet shares your public key only. Nothing is signed on connect.</li>
       </ul>

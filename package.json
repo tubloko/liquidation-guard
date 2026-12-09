@@ -2,7 +2,7 @@
   "name": "liquidation-guard",
   "version": "0.1.0",
   "private": true,
-  "description": "Solana perps risk cockpit: Jupiter Perps and Phoenix positions, liquidation prices, carry burn and a market liquidation map.",
+  "description": "Solana perps risk cockpit: Jupiter Perps and Phoenix positions, Hyperliquid perps for EVM accounts, liquidation prices, carry burn and a market liquidation map.",
   "license": "MIT",
   "type": "module",
   "engines": { "node": ">=22" },

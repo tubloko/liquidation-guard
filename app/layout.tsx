@@ -25,7 +25,7 @@ const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-mono-loaded", di
 
 // Site origin from lib/site.mjs: NEXT_PUBLIC_SITE_URL (https://kroklabs.com at the release), else the legacy Vercel host.
 const DESCRIPTION =
-  "Every Jupiter Perps and Phoenix position of a wallet on one screen, live on Solana: exact liquidation price, distance, carry per hour, and the real on-chain positions that get liquidated before you. No keys or accounts; reads only, except adding collateral, which you sign in your own wallet.";
+  "Every Jupiter Perps and Phoenix position of a wallet on one screen, live on Solana, and Hyperliquid perps for an EVM account: exact liquidation price, distance, carry per hour, and the real on-chain positions that get liquidated before you. No keys or accounts; reads only, except adding collateral, which you sign in your own wallet.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -97,7 +97,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 <ThemeToggle />
               </span>
             </div>
-            <p className="mt-3 max-w-3xl">Data: Solana mainnet · Powered by Jupiter · Phoenix. Not financial advice.</p>
+            <p className="mt-3 max-w-3xl">Data: Solana mainnet · Hyperliquid · Powered by Jupiter · Phoenix. Not financial advice.</p>
           </footer>
           <Feedback />
         </WalletProvider>

@@ -82,7 +82,7 @@ export default function Landing({ examples, displayClass }: { examples: ExampleW
       <section className="hero">
         <div className="flex min-w-0 flex-col gap-5">
           <p className="eyebrow rise flex items-center gap-2">
-            <span className="live-dot" data-live="true" /> Jupiter Perps + Phoenix · Solana mainnet
+            <span className="live-dot" data-live="true" /> Jupiter Perps + Phoenix · Solana · Hyperliquid
           </p>
           <h1 className="display rise rise-2">
             Know your liquidation price <em>before the market does.</em>
