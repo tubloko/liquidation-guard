@@ -48,6 +48,9 @@ export interface GmMarket {
     marketClosedMinCollateralFactorForLiquidation: bigint;
     maxPositionImpactFactorForLiquidations: bigint;
     orderFeeFactorForPositiveImpact: bigint;
+    /** Liquidation fee factor (x 1e20): GMX v2 config next to the liquidation fee receiver factor (0.99). Equals
+     *  liquidation fee / size in 300 of 300 recent liquidation TradeEvents (2026-12-09, docs/liq-cost.md). */
+    liquidationFeeFactor: bigint;
     orderFeeFactorForNegativeImpact: bigint;
     borrowingFeeFactor: Record<Side, bigint>;
     borrowingFeeExponent: Record<Side, bigint>;
@@ -98,7 +101,7 @@ export const POOL_AT = {
 export const MKT = {
   name: 24, marketToken: 88, indexToken: 120, longToken: 152, shortToken: 184, store: 216,
   minCollateralValue: 376, maxPositionImpactFactorForLiquidations: 472,
-  orderFeeFactorForPositiveImpact: 552, orderFeeFactorForNegativeImpact: 568,
+  orderFeeFactorForPositiveImpact: 552, orderFeeFactorForNegativeImpact: 568, liquidationFeeFactor: 600,
   borrowingFeeFactorLong: 664, borrowingFeeFactorShort: 680, borrowingFeeExponentLong: 696, borrowingFeeExponentShort: 712,
   borrowingFeeOptimalUsageLong: 728, borrowingFeeOptimalUsageShort: 744, borrowingFeeBaseLong: 760, borrowingFeeBaseShort: 776,
   borrowingFeeAboveOptimalLong: 792, borrowingFeeAboveOptimalShort: 808,
@@ -159,6 +162,7 @@ export function decodeMarket(pubkey: string, b: Uint8Array): GmMarket {
       maxPositionImpactFactorForLiquidations: r.u128n(MKT.maxPositionImpactFactorForLiquidations),
       orderFeeFactorForPositiveImpact: r.u128n(MKT.orderFeeFactorForPositiveImpact),
       orderFeeFactorForNegativeImpact: r.u128n(MKT.orderFeeFactorForNegativeImpact),
+      liquidationFeeFactor: r.u128n(MKT.liquidationFeeFactor),
       borrowingFeeFactor: both(MKT.borrowingFeeFactorLong, MKT.borrowingFeeFactorShort),
       borrowingFeeExponent: both(MKT.borrowingFeeExponentLong, MKT.borrowingFeeExponentShort),
       borrowingFeeOptimalUsage: both(MKT.borrowingFeeOptimalUsageLong, MKT.borrowingFeeOptimalUsageShort),

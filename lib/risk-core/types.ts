@@ -1,5 +1,7 @@
 // Venue-neutral position model the cockpit renders. Numbers are plain USD floats (display only);
 // the exact bigint inputs stay in the venue modules for later what-if/write packages.
+import type { LiqCost } from "./liqCost";
+
 export type Venue = "jupiter" | "phoenix" | "gmtrade";
 export type Side = "long" | "short";
 /** Exposed as data-state on rows (design contract): safe | risk | liquidated | unknown. */
@@ -39,6 +41,8 @@ export interface UnifiedPosition {
   /** GMTrade: `state` is "unknown" only because an unverified row is never shown as Safe; the distance is still real,
    *  so alerts keep using it (a stale or unpriced row does not have this flag). */
   riskUnverified?: boolean;
+  /** What a liquidation would cost at the liquidation price (an estimate; ./liqCost.ts). */
+  liqCost?: LiqCost | null;
 }
 
 export const RISK_THRESHOLD = 0.1; // distance below 10% => "risk"

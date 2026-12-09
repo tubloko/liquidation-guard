@@ -3,6 +3,7 @@ import type { JupiterPosition } from "../jupiter/positions";
 import type { PhoenixPosition } from "../phoenix/client";
 import type { CustodySymbol } from "../jupiter/constants";
 import { riskState, type UnifiedPosition } from "./types";
+import { jupiterLiqCost, phoenixLiqCost } from "./liqCost";
 
 export function distance(side: "long" | "short", mark: number | null, liq: number | null): number | null {
   if (mark === null || liq === null || !(mark > 0)) return null;
@@ -63,6 +64,7 @@ export function unifyJupiter(
     burnMethod: method,
     notes,
     account: `${p.collateral} collateral`,
+    liqCost: jupiterLiqCost(p),
   };
 }
 
@@ -92,5 +94,6 @@ export function unifyPhoenix(p: PhoenixPosition, funding: { costUsdH: number } |
     burnMethod: funding ? "last-hour" : "none",
     notes,
     account: p.isolated ? `isolated #${p.subaccountIndex}` : "cross",
+    liqCost: phoenixLiqCost(),
   };
 }

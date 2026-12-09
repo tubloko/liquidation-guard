@@ -127,6 +127,21 @@ describe("per-wallet Kamino (recorded main-market reserves, obligations rebuilt 
     }
   });
 
+  it("each position carries its liquidation cost: 1% bonus on up to 10% of the debt at the SOL liquidation price", async () => {
+    const w = await read(chain, owner);
+    for (const p of w.positions) {
+      const c = p.liqCost!;
+      expect(c, p.account).toBeTruthy();
+      expect(c.venue).toBe("kamino");
+      expect(c.penaltyRate).toBeCloseTo(0.01, 12); // every recorded reserve: min bonus 100 bps
+      const k = p.liqPrice !== null ? p.liqPrice / p.solPrice! : 1;
+      const debtAtLiq = p.debt.reduce((s, l) => s + l.usd * (l.sol ? k : 1), 0);
+      expect(rel(c.totalUsd!, debtAtLiq)).toBeLessThan(1e-9);
+      expect(c.liquidatedValueUsd!).toBeLessThanOrEqual(debtAtLiq * 0.1 * (1 + 1e-9));
+      expect(c.penaltyUsd).toBeCloseTo(c.liquidatedValueUsd! * 0.01, 9);
+    }
+  });
+
   it("an obligation in another Kamino market is read with the same rule and marked not parity-checked", async () => {
     const other = new FakeChain(chain.now);
     for (const [k, v] of chain.accounts) other.add(k, chain.programOf.get(k)!, v);
@@ -233,6 +248,24 @@ describe("per-wallet marginfi (recorded banks and oracles, accounts rebuilt arou
       expect(solMove(p)).toBe(c.expected.kind);
       if (c.expected.liq !== null && p.liqPrice !== null) expect(rel(p.liqPrice, c.expected.liq)).toBeLessThan(1e-9);
       expect(p.ltv).toBeNull(); // marginfi has no LTV / liquidation LTV pair: health only
+    }
+  });
+
+  it("each account carries its liquidation cost: restore to the threshold at the FeeState premium cap (5.26% classic when FeeState is not read)", async () => {
+    const noFee = await read(chain, owner);
+    for (const p of noFee.positions) expect(p.liqCost!.penaltyRate).toBeCloseTo(0.05 / 0.95, 9);
+    const withFee = new FakeChain(chain.now);
+    for (const [k, v] of chain.accounts) withFee.add(k, chain.programOf.get(k)!, v);
+    withFee.add(M.FEE_STATE, M.MARGINFI_PROGRAM, bytes(load("../liq-cost/events.json").marginfi.feeState));
+    const w = await read(withFee, owner);
+    expect(w.positions.length).toBe(accounts.length);
+    for (const p of w.positions) {
+      const c = p.liqCost!;
+      expect(c.venue).toBe("marginfi");
+      expect(c.penaltyRate).toBeCloseTo(0.06, 9);
+      expect(c.upTo).toBe(true);
+      expect(c.penaltyUsd).toBeCloseTo(c.liquidatedValueUsd! * 0.06, 9);
+      if (c.partial) expect(c.perPct).toBe(true);
     }
   });
 
@@ -345,6 +378,9 @@ describe("per-wallet Jupiter Lend (recorded vault accounts; NFT, position and pr
         expect(p.trigger).toBe("jlp");
         expect(p.distance).toBeNull();
       }
+      // liquidation cost: the vault's penalty on what is repaid
+      expect(p.liqCost!.venue).toBe("jlend");
+      expect(p.liqCost!.penaltyRate).toBe(J.parseVaultConfig(bytes(c.vault.config)).liquidationPenalty);
     });
   }
 

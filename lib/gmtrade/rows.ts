@@ -37,6 +37,7 @@ export function gmtradeRow(owner: string, p: GmtradePosition, stale: boolean, ta
     account: `${p.collateralSymbol}${pool ? ` · ${pool} pool` : ""}`,
     unverified: true,
     riskUnverified: !stale && p.riskUnverified,
+    liqCost: p.liqCost ?? null,
   };
 }
 
