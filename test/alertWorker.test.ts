@@ -141,12 +141,14 @@ describe("health-buffer alerts (owner decision 2026-12-08)", () => {
     await run(); // still below: no second message
     expect(sent).toHaveLength(1);
     expect(sent[0]).toContain("Kamino JitoSOL / SOL");
-    expect(sent[0]).toContain("health buffer 3.8% (alert at 10.0%)");
+    expect(sent[0]).toContain("Danger: Kamino JitoSOL / SOL");
+    expect(sent[0]).toContain("health buffer 3.8%");
     cur = [item(0.2, "buffer")];
     await run();
     await run();
     expect(sent).toHaveLength(2);
-    expect(sent[1]).toContain("is back above 10.0%: health buffer 20.0%.");
+    expect(sent[1]).toContain("Back above 10%: Kamino JitoSOL / SOL");
+    expect(sent[1]).toContain("health buffer 20.0%");
   });
   it("one position switching between the SOL move and the health buffer while below the line does not alert twice", async () => {
     const store = memStore();
@@ -155,7 +157,7 @@ describe("health-buffer alerts (owner decision 2026-12-08)", () => {
     let cur = [item(0.041, "sol")];
     const run = () => runAlerts({ store, send: async (_c, t) => void sent.push(t), read: async () => cur });
     await run();
-    expect(sent[0]).toContain("4.1% SOL move to liquidation (alert at 10.0%)");
+    expect(sent[0]).toContain("4.1% SOL move to liquidation");
     cur = [item(0.05, "buffer")];
     await run();
     cur = [item(0.03, "sol")];
@@ -168,7 +170,7 @@ describe("health-buffer alerts (owner decision 2026-12-08)", () => {
     const scope = (d: number) => [{ key: "all", setting: { on: true, pct: 5 }, items: [item(d, "buffer")] }];
     expect(e.step(scope(0.08))).toEqual([]);
     const fired = e.step(scope(0.038));
-    expect(fired[0].events).toEqual([{ id, label: "Kamino JitoSOL / SOL", kind: "below", distance: 0.038, metric: "buffer" }]);
+    expect(fired[0].events).toEqual([{ id, label: "Kamino JitoSOL / SOL", kind: "below", tier: "watch", distance: 0.038, metric: "buffer", line: 0.05 }]);
     expect(e.step(scope(0.03))).toEqual([]);
     expect(e.step(scope(0.2))[0].events[0]).toMatchObject({ kind: "recovered", metric: "buffer" });
   });

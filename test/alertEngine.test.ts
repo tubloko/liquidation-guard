@@ -50,7 +50,8 @@ describe("alert engine", () => {
   });
 
   it("a refresh with no rows (wallets loading, failed read) keeps the memory: no re-alert when rows come back", () => {
-    const e = new AlertEngine();
+    let clock = 0;
+    const e = new AlertEngine(() => clock);
     const settings = { [ALL_SCOPE]: ON };
     const rows = [row(A, "a1", 0.07)];
     expect(fired(e.step(scopes(rows, settings)))).toEqual(["all:below:a1"]);
@@ -59,7 +60,10 @@ describe("alert engine", () => {
     // unknown distance keeps the state too; a real recovery re-arms
     expect(fired(e.step(scopes([row(A, "a1", null)], settings)))).toEqual([]);
     expect(fired(e.step(scopes([row(A, "a1", 0.2)], settings)))).toEqual(["all:recovered:a1"]);
-    expect(fired(e.step(scopes([row(A, "a1", 0.05)], settings)))).toEqual(["all:below:a1"]);
+    // the same tier again waits for the 30-min cool-down after the last alert (tiers.ts), then fires
+    expect(fired(e.step(scopes([row(A, "a1", 0.06)], settings)))).toEqual([]);
+    clock += 31 * 60_000;
+    expect(fired(e.step(scopes([row(A, "a1", 0.06)], settings)))).toEqual(["all:below:a1"]);
   });
 
   it("a new threshold re-evaluates that scope from scratch; switching off forgets it", () => {

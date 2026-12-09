@@ -38,7 +38,8 @@ export function getAlertSetting(scope: string): AlertSetting {
   let v = DEFAULT_ALERT_SETTING;
   try {
     const j = JSON.parse(localStorage.getItem(storageKey(scope)) ?? "null");
-    if (j && typeof j.on === "boolean" && typeof j.pct === "number") v = { on: j.on, pct: clampThreshold(j.pct) };
+    // pct null = each protocol's default line (alerts v2); a stored number is the user's own line and stays.
+    if (j && typeof j.on === "boolean" && (typeof j.pct === "number" || j.pct === null)) v = { on: j.on, pct: j.pct === null ? null : clampThreshold(j.pct) };
   } catch {}
   settings.set(scope, v);
   return v;

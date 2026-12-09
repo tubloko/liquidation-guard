@@ -1,38 +1,42 @@
 // M6 crossing logic and S1 Telegram flow with a fake store and a fake sender.
 import { describe, expect, it } from "vitest";
-import { clampThreshold, detectCrossings, HYSTERESIS } from "../lib/alerts/crossing";
+import { clampThreshold, HYSTERESIS } from "../lib/alerts/crossing";
+import { stepTiers, type TierState } from "../lib/alerts/tiers";
 import { handleUpdate, parseStartPayload, runAlerts, safeEqual, startPayload, telegramEnv, MAX_WALLETS_PER_CHAT, type Store } from "../lib/alerts/telegram";
 import { syntheticKey } from "./synthetic";
 
-describe("in-tab crossing logic", () => {
+describe("crossing logic (single line semantics kept by the tiers)", () => {
   const w = (d: number | null, liquidated = false) => [{ id: "a", label: "A", distance: d, liquidated }];
+  // One step = one refresh, 1 s apart; line 10% (Danger 5%, Imminent 2.5%).
+  let t = 0;
+  const step = (d: number | null, prev: TierState, liquidated = false) => stepTiers(w(d, liquidated), 0.1, prev, (t += 1000));
   it("one event per crossing, not per refresh", () => {
-    let s = new Set<string>();
-    let r = detectCrossings(w(0.2), 0.1, s);
+    let r = step(0.2, {});
     expect(r.events).toEqual([]);
-    r = detectCrossings(w(0.08), 0.1, (s = r.next));
-    expect(r.events.map((e) => e.kind)).toEqual(["below"]);
+    r = step(0.08, r.next);
+    expect(r.events.map((e) => `${e.kind}:${e.tier}`)).toEqual(["below:watch"]);
     for (const d of [0.07, 0.09, 0.08]) {
-      r = detectCrossings(w(d), 0.1, (s = r.next));
+      r = step(d, r.next);
       expect(r.events).toEqual([]);
     }
   });
   it("hysteresis: hovering at the line does not re-alert; a real recovery re-arms", () => {
-    let r = detectCrossings(w(0.099), 0.1, new Set());
+    let r = step(0.099, {});
     expect(r.events.length).toBe(1);
-    r = detectCrossings(w(0.1 + HYSTERESIS / 2), 0.1, r.next);
+    r = step(0.1 + HYSTERESIS / 2, r.next);
     expect(r.events).toEqual([]);
-    r = detectCrossings(w(0.099), 0.1, r.next);
+    r = step(0.099, r.next);
     expect(r.events).toEqual([]);
-    r = detectCrossings(w(0.12), 0.1, r.next);
+    r = step(0.12, r.next);
     expect(r.events.map((e) => e.kind)).toEqual(["recovered"]);
-    r = detectCrossings(w(0.05), 0.1, r.next);
-    expect(r.events.map((e) => e.kind)).toEqual(["below"]);
+    r = step(0.04, r.next); // a worse tier than the last alert goes at once
+    expect(r.events.map((e) => `${e.kind}:${e.tier}`)).toEqual(["below:danger"]);
   });
   it("liquidated counts as below; unknown distance keeps state; closed positions drop", () => {
-    expect(detectCrossings(w(null, true), 0.1, new Set()).events[0]).toMatchObject({ kind: "below", distance: null });
-    expect(detectCrossings(w(null), 0.1, new Set(["a"])).next.has("a")).toBe(true);
-    expect(detectCrossings([], 0.1, new Set(["a"])).next.size).toBe(0);
+    expect(step(null, {}, true).events[0]).toMatchObject({ kind: "below", tier: "liquidated", distance: null });
+    const below = step(0.08, {}).next;
+    expect(step(null, below).next.a).toEqual(below.a);
+    expect(stepTiers([], 0.1, below, 1).next).toEqual({});
   });
   it("threshold clamp", () => {
     expect(clampThreshold(0)).toBe(0.5);
@@ -63,6 +67,7 @@ describe("Telegram (S1)", () => {
     expect(p.length).toBeLessThanOrEqual(64);
     expect(p).toMatch(/^[A-Za-z0-9_-]+$/);
     expect(parseStartPayload(p)).toEqual({ wallet: W1, threshold: 0.075 });
+    expect(parseStartPayload(startPayload(W1, null))).toEqual({ wallet: W1, threshold: null });
     expect(parseStartPayload("nope")).toBeNull();
     expect(parseStartPayload(`${W1}_9999`)).toBeNull();
   });
@@ -81,27 +86,31 @@ describe("Telegram (S1)", () => {
     expect(await store.smembers("subs")).toEqual([]);
     expect(await handleUpdate(upd(1, "hello"), { store, send })).toBeNull();
   });
-  it("worker: a threshold above the current distance sends exactly one message; no repeat within the dedupe window; recovery message once", async () => {
+  it("worker: a threshold above the current distance sends exactly one message; a re-crossing waits for the cool-down; recovery message once", async () => {
     const store = fakeStore();
     const sent: string[] = [];
     const send = async (_c: string, t: string) => void sent.push(t);
     await handleUpdate(upd(9, `/start ${startPayload(W1, 20)}`), { store, send });
     sent.length = 0;
     let d = 0.12;
+    let clock = 1_000_000;
+    const now = () => clock;
     const read = async () => [{ id: "jup:x", label: "Jupiter SOL long", distance: d }];
-    expect((await runAlerts({ store, send, read })).sent).toBe(1);
+    expect((await runAlerts({ store, send, read, now })).sent).toBe(1);
+    expect(sent[0]).toMatch(/Watch: Jupiter SOL long/);
     expect(sent[0]).toMatch(/12\.0% to liquidation/);
-    expect((await runAlerts({ store, send, read })).sent).toBe(0);
+    clock += 5 * 60_000;
+    expect((await runAlerts({ store, send, read, now })).sent).toBe(0);
     d = 0.3;
-    await runAlerts({ store, send, read });
-    expect(sent.at(-1)).toMatch(/back above/);
-    d = 0.1; // crosses again within the hour: dedupe key still set -> no message
-    expect((await runAlerts({ store, send, read })).sent).toBe(0);
-    store.m.delete("dedupe:9:jup:x"); // an hour later
-    d = 0.3;
-    await runAlerts({ store, send, read });
-    d = 0.1;
-    expect((await runAlerts({ store, send, read })).sent).toBe(1);
+    clock += 5 * 60_000;
+    await runAlerts({ store, send, read, now });
+    expect(sent.at(-1)).toMatch(/Back above 20%/);
+    d = 0.15; // crosses Watch again 5 min later: within the 30-min cool-down -> held back
+    clock += 5 * 60_000;
+    expect((await runAlerts({ store, send, read, now })).sent).toBe(0);
+    clock += 30 * 60_000; // still Watch once the cool-down (from the recovery message) has run: sent then
+    expect((await runAlerts({ store, send, read, now })).sent).toBe(1);
+    expect(sent.at(-1)).toMatch(/Watch: Jupiter SOL long/);
   });
   it("secrets compare and env gating", () => {
     expect(safeEqual("abc", "abc")).toBe(true);

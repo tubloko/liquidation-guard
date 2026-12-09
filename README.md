@@ -178,12 +178,17 @@ and the RPC button says "fallback".
 
 ### Alerts
 
-- **In-tab** (no setup): pick a % and turn it on; one notification per crossing (with 0.5 pp hysteresis), banner
+- **Tiers** (both channels, `lib/alerts/tiers.ts`, [docs/alerts.md](docs/alerts.md)): Watch at the line, Danger at
+  half, Imminent at a quarter, then Liquidated; each once per crossing, Imminent again when the distance halves, same
+  tier again after 30 min at the earliest, one "Back above" line. The line is your own % or, empty / `auto`, each
+  protocol's default (perps and Jupiter Lend 10 %, Kamino and marginfi 12 %), chosen from our liquidation race data.
+- **In-tab** (no setup): leave the % on Auto or pick one and turn it on; one notification per tier crossing (with 0.5 pp hysteresis), banner
   fallback when notifications are blocked. Works only while the tab is open and visible (hidden tabs are paused); returning to the tab re-checks at once.
 - **Telegram** (optional, off unless configured): the site shows "Subscribe in Telegram" →
-  `t.me/<bot>?start=<wallet>_<bps>`; `/api/telegram` stores the subscription in Upstash Redis (3 wallets per chat, 300
+  `t.me/<bot>?start=<wallet>_<bps>` (`_a` = default lines); `/api/telegram` stores the subscription in Upstash Redis (3 wallets per chat, 300
   total); `.github/workflows/alerts.yml` calls `/api/alerts/run` every 5 min (GitHub runs it every 5–15 min), which
-  messages once per crossing (60 min dedupe) and once on recovery. `/status` and `/stop` in the chat. Borrow positions
+  sends one message per wallet per check (mark / liq. price / distance, a network-busy hint for Kamino and marginfi),
+  at most 6 per chat per hour (12 with Imminent). `/status`, `/threshold <%|auto>` and `/stop` in the chat. Borrow positions
   (Kamino, marginfi, Jupiter Lend) are read on the server's RPC by the same reader as the cockpit and alert by their
   SOL move to the threshold, by their health buffer when no SOL move liquidates them, or as "at or past its
   liquidation price" once past the protocol's threshold; the message says which.

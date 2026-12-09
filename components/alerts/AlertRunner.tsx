@@ -1,12 +1,13 @@
 "use client";
 // Headless in-tab alert check. Mounted by the cockpit itself (not by a card), so alerts keep running whatever the
 // board shows: the all-wallets scope always, and every wallet's own scope in addition (lib/alerts/engine.ts).
-// Raises a browser Notification (when allowed) and a banner in the alert UI of that scope.
+// Raises a browser Notification (when allowed) and a banner in the alert UI of that scope. Tiers (Watch, Danger,
+// Imminent, Liquidated), cool-downs and default lines per protocol are the Telegram worker's (lib/alerts/tiers.ts).
 import { useEffect, useRef } from "react";
 import { AlertEngine, ALL_SCOPE, buildScopes } from "@/lib/alerts/engine";
 import type { Watched } from "@/lib/alerts/crossing";
+import { tabNotification } from "@/lib/alerts/tiers";
 import { getAlertSetting, pushBanners, useAlertsVersion } from "@/lib/hooks/useAlerts";
-import { fmtPct } from "@/lib/format";
 
 export type AlertRow = Watched & { owner: string; walletName?: string };
 
@@ -29,10 +30,8 @@ export default function AlertRunner({ rows, wallets }: { rows: AlertRow[]; walle
       if (allowed)
         for (const e of events) {
           try {
-            new Notification(e.kind === "below" ? `Liquidation risk: ${e.label}` : `Back above ${s.pct}%: ${e.label}`, {
-              body: e.distance === null ? "At or past its liquidation price." : `${e.metric === "buffer" ? "Health buffer" : e.metric === "sol" ? "SOL move to liquidation" : "Distance to liquidation"}: ${fmtPct(e.distance)} (alert below ${s.pct}%).`,
-              tag: `lg:${s.key}:${e.id}:${e.kind}`,
-            });
+            const n = tabNotification(e);
+            new Notification(n.title, { body: n.body, tag: `lg:${s.key}:${e.id}:${e.kind}:${e.tier}` });
           } catch {}
         }
     }

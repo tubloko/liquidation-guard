@@ -272,7 +272,7 @@ describe("GMTrade loader", () => {
 // ---- cockpit integration: rows, what-if, alerts, links, worker ---------------------------------------------------
 import { gmtradeRow, gmtradeRows, gmtradeWatched, gmtradeWhatIf } from "../lib/gmtrade/rows";
 import { evaluate } from "../lib/risk-core/whatIf";
-import { detectCrossings } from "../lib/alerts/crossing";
+import { stepTiers } from "../lib/alerts/tiers";
 import { alertLink, highlightCard, isPositionId, parseAlertParams, venueOfPosition } from "../lib/alerts/deeplink";
 import { readWatched, statusText } from "../lib/alerts/readWallet";
 import type { GmtradeWallet } from "../lib/gmtrade/wallet";
@@ -302,9 +302,9 @@ describe("GMTrade in the cockpit", () => {
   it("alerts: labelled unverified, stable id, fire below the line and recover through an unverified (far) state", () => {
     const near = gmtradeRow(W, { ...long, distance: 0.03, state: "risk", riskUnverified: false }, false);
     const back = gmtradeRow(W, { ...long, distance: 0.3, state: "unknown", riskUnverified: true }, false);
-    const a = detectCrossings([gmtradeWatched(near)], 0.05, new Set());
-    expect(a.events).toEqual([{ id: near.id, label: "GMTrade SOL/USD long (unverified)", kind: "below", distance: 0.03 }]);
-    const b = detectCrossings([gmtradeWatched(back)], 0.05, a.next);
+    const a = stepTiers([gmtradeWatched(near)], 0.05, {}, 0);
+    expect(a.events).toEqual([{ id: near.id, label: "GMTrade SOL/USD long (unverified)", kind: "below", tier: "watch", distance: 0.03, line: 0.05 }]);
+    const b = stepTiers([gmtradeWatched(back)], 0.05, a.next, 1);
     expect(b.events.map((e) => e.kind)).toEqual(["recovered"]);
     const liq = gmtradeWatched(gmtradeRow(W, { ...long, distance: -0.001, state: "liquidated" }, false));
     expect(liq).toMatchObject({ liquidated: true, distance: null });

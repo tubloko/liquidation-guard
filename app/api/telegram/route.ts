@@ -24,7 +24,7 @@ export async function POST(req: Request): Promise<Response> {
     // Plain text to the bot is feedback (lib/feedback/feedback.ts botFeedback), forwarded when FEEDBACK_CHAT_ID is set.
     const fb = feedbackEnv(process.env).telegram;
     if (fb && (await botFeedback(update, { forward: feedbackSender(fb.botToken, fb.chatId), reply: send, store, ownerChatId: fb.chatId }))) return Response.json({ ok: true });
-    await handleUpdate(update, { store, send, status: statusText });
+    await handleUpdate(update, { store, send, status: (w, t) => statusText(w, undefined, t) });
   } catch {
     // Reply 200 so Telegram does not retry forever; the user can resend the command.
   }

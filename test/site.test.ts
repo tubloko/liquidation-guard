@@ -62,9 +62,9 @@ describe("Telegram links", () => {
   it("alert links use the configured site, else the legacy host", () => {
     expect(alertLink(NEW, W, POS)!.startsWith(`${NEW}/w/${W}?pos=`)).toBe(true);
     expect(alertLink("", W, POS)!.startsWith(`${LEGACY_SITE}/w/${W}?pos=`)).toBe(true);
-    const e = { id: POS, label: "Jupiter SOL long", distance: 0.02, metric: "distance" as const };
-    expect(belowMessage(e as never, { wallet: W, threshold: 0.05 }, NEW)).toContain(`${NEW}/w/${W}`);
-    expect(belowMessage(e as never, { wallet: W, threshold: 0.05 })).toContain(`${LEGACY_SITE}/w/${W}`);
+    const e = { id: POS, label: "Jupiter SOL long", distance: 0.02, tier: "danger" as const };
+    expect(belowMessage(e, { wallet: W }, NEW)).toContain(`${NEW}/w/${W}`);
+    expect(belowMessage(e, { wallet: W })).toContain(`${LEGACY_SITE}/w/${W}`);
   });
 });
 

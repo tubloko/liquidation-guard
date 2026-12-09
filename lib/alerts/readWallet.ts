@@ -8,7 +8,8 @@ import { readJupiterWalletChain } from "../jupiter/positions";
 import { fetchMarks } from "../jupiter/prices";
 import { fetchPhoenixAccount, PhoenixHttpError, type PhoenixAccount } from "../phoenix/client";
 import { unifyJupiter, unifyPhoenix } from "../risk-core/unify";
-import { distanceText, type ReadResult, type Watched } from "./crossing";
+import { distanceText, type PriceContext, type ReadResult, type Watched } from "./crossing";
+import { linesFor, TIER_NAME, tierOf, watchLine } from "./tiers";
 import { LENDING_PROTOCOLS } from "../data/lendingSchema";
 import { rpcLendingIo } from "../lending/io";
 import { lendingRows, lendingWatched } from "../lending/rows";
@@ -94,31 +95,46 @@ export async function readWatched(wallet: string, deps: ReadDeps = DEFAULT_DEPS)
   const m = marks.status === "fulfilled" ? (marks.value as Record<string, number>) : {};
   for (const p of jup.status === "fulfilled" ? jup.value.positions : []) {
     const u = unifyJupiter(p, m[p.market] ?? null);
-    items.push({ id: u.id, label: `Jupiter ${u.market} ${u.side}`, distance: u.distance, liquidated: u.state === "liquidated", unknown: u.state === "unknown" });
+    items.push({ id: u.id, label: `Jupiter ${u.market} ${u.side}`, distance: u.distance, liquidated: u.state === "liquidated", unknown: u.state === "unknown", ...priceCtx(u.market, u.markPrice, u.liquidationPrice) });
   }
   for (const p of phx.status === "fulfilled" ? phx.value?.positions ?? [] : []) {
     const u = unifyPhoenix(p, null);
-    items.push({ id: u.id, label: `Phoenix ${u.market} ${u.side}`, distance: u.distance, liquidated: u.state === "liquidated", unknown: u.state === "unknown" });
+    items.push({ id: u.id, label: `Phoenix ${u.market} ${u.side}`, distance: u.distance, liquidated: u.state === "liquidated", unknown: u.state === "unknown", ...priceCtx(u.market, u.markPrice, u.liquidationPrice) });
   }
   // GMTrade: ids "gmt:<position account>" (the same in the alert link and in the cockpit); labelled unverified.
   if (gmt.status === "fulfilled" && gmt.value)
     for (const r of gmtradeRows(wallet, { data: gmt.value, at: Date.now() }, Date.now()))
-      items.push({ ...gmtradeWatched(r, r.venueId), detail: r.state === "liquidated" ? "at or past its liquidation price" : r.liquidationPrice !== null ? `liquidates at ${fmtPrice(r.liquidationPrice)}` : "no liquidation price" });
+      items.push({ ...gmtradeWatched(r, r.venueId), detail: r.state === "liquidated" ? "at or past its liquidation price" : r.liquidationPrice !== null ? `liquidates at ${fmtPrice(r.liquidationPrice)}` : "no liquidation price", ...priceCtx(r.market, r.markPrice, r.liquidationPrice) });
   // Borrow positions, ids as the protocol position ("kamino:<obligation>", ...), the same in the alert link.
   if (lend.status === "fulfilled" && lend.value)
-    for (const r of lendingRows(wallet, { data: lend.value, at: Date.now() }, Date.now())) items.push({ ...lendingWatched(r), id: r.id, detail: lendingDetail(r) });
+    for (const r of lendingRows(wallet, { data: lend.value, at: Date.now() }, Date.now()))
+      items.push({ ...lendingWatched(r), id: r.id, detail: lendingDetail(r), ...(r.trigger === "sol-down" || r.trigger === "sol-up" ? priceCtx("SOL", r.solPrice, r.liqPrice) : null) });
   return { items, errors };
 }
 
-export async function statusText(wallet: string, deps: ReadDeps = DEFAULT_DEPS): Promise<string> {
+/** The alert's price line ("SOL $61.20 · liq. $58.40"): only when at least one of the two prices is known. */
+function priceCtx(asset: string, mark: number | null | undefined, liq: number | null | undefined): { price?: PriceContext } {
+  const ok = (x: number | null | undefined): number | null => (typeof x === "number" && Number.isFinite(x) && x > 0 ? x : null);
+  const m = ok(mark), l = ok(liq);
+  return m === null && l === null ? {} : { price: { asset, mark: m, liq: l } };
+}
+
+/** /status: each position with its alert tier against the subscription's lines (`line`: the user's own watch line,
+ *  or null for each protocol's default), then what could not be read. */
+export async function statusText(wallet: string, deps: ReadDeps = DEFAULT_DEPS, line: number | null = null): Promise<string> {
   const { items, errors } = await readWatched(wallet, deps);
   const head = `${wallet.slice(0, 4)}…${wallet.slice(-4)}`;
   const errLines = errors.map((e) => `• could not read ${e}`);
   if (!items.length && !errors.length) return `${head}: no open Jupiter Perps${deps.gmtrade ? ", GMTrade" : ""} or Phoenix positions${deps.lending ? " and no borrow positions on Kamino, marginfi or Jupiter Lend" : ""}.`;
+  const tier = (i: Watched) => {
+    if (i.unknown) return "";
+    const t = tierOf(i.distance, i.liquidated, linesFor(watchLine(i.id, line)));
+    return t === null || t === "liquidated" ? "" : `${TIER_NAME[t]} · `;
+  };
   const lines = items.map((i) =>
     i.detail !== undefined
-      ? `• ${i.label}: ${i.unknown ? `unknown (${i.detail})` : i.distance !== null ? `${distanceText(i)} (${i.detail})` : i.detail}`
-      : `• ${i.label}: ${i.liquidated ? "liquidated" : i.unknown || (i.distance === null && i.id.startsWith("jup:")) ? "unknown (could not compute the distance)" : i.distance === null ? "no liquidation price" : `${(i.distance * 100).toFixed(1)}% to liquidation`}`,
+      ? `• ${tier(i)}${i.label}: ${i.unknown ? `unknown (${i.detail})` : i.distance !== null ? `${distanceText(i)} (${i.detail})` : i.detail}`
+      : `• ${tier(i)}${i.label}: ${i.liquidated ? "liquidated" : i.unknown || (i.distance === null && i.id.startsWith("jup:")) ? "unknown (could not compute the distance)" : i.distance === null ? "no liquidation price" : `${(i.distance * 100).toFixed(1)}% to liquidation`}`,
   );
   return [head, ...lines, ...errLines, ...(errors.length ? ["Positions on a venue that could not be read are not listed; this is not \"no positions\"."] : [])].join("\n");
 }

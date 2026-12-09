@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PROTOCOL_NAME, RULE } from "@/lib/lending/labels";
 import { LENDING_PROTOCOLS } from "@/lib/data/lendingSchema";
+import { ALERT_PROTOCOLS, DEFAULT_LINE, DEFAULT_WHY, PROTOCOL_LABEL } from "@/lib/alerts/tiers";
 
 export const metadata: Metadata = {
   title: "How this is computed",
@@ -57,6 +58,15 @@ export default function MethodPage() {
 
       <h2 id="alerts">Alerts</h2>
       <p><b>Tab alerts</b> are checked on every refresh, only while the tab is open and in front: browsers pause hidden tabs, so nothing is checked on another tab or with the window minimised. Coming back re-checks at once. <b>Telegram alerts</b> are checked every 5–15 minutes by a scheduled job: an early warning, not a guarantee.</p>
+      <p>Each position has a watch line: your own %, or by default its protocol&apos;s line below. <b>Watch</b> starts at the line, <b>Danger</b> at half of it, <b>Imminent</b> at a quarter; each is sent once per crossing, and Imminent again if the distance halves (at most every 15 minutes). The same or a lower level comes back after 30 minutes at the earliest. Back above the line sends one Recovered line. Telegram sends at most one message per wallet per check and 6 per chat per hour (12 when one says Imminent or Liquidated); what is held back is checked again next time. A Kamino or marginfi alert says when the network&apos;s fees on that protocol are above what the app&apos;s own repay pays.</p>
+      <p>Why the lines sit where they do: on Solana a liquidation lands the moment the price crosses. In our measurement of Sep–Nov 2026, Kamino winners that posted their own fresh price did so in the liquidation&apos;s own slot in 798 of 802 cases; marginfi winners that push their own price did so in the same slot in 52 of 52; Jupiter Lend liquidations land in the same block as the oracle update in 53% of cases. So an alert helps only before the line. Over the year to 9 Dec 2026, SOL moved against a position by more than 4.6% within 30 minutes in 1 of 1,000 windows (ETH 4.7%, BTC 3.5%; exchange candles), so Danger at 5% leaves room for a late check and time to act.</p>
+      <ul>
+        {ALERT_PROTOCOLS.map((p) => (
+          <li key={p}>
+            <b>{PROTOCOL_LABEL[p]}: {Math.round(DEFAULT_LINE[p] * 100)}%.</b> {DEFAULT_WHY[p]}
+          </li>
+        ))}
+      </ul>
 
       <h2 id="add-collateral">Add collateral</h2>
       <p>One Jupiter Perps instruction that deposits into an existing position (size unchanged). It is checked instruction by instruction, simulated and shown in plain words before your wallet opens; after signing, the app checks that the signed bytes are exactly those (same instructions, accounts and blockhash) and broadcasts them itself. Jupiter&apos;s keeper executes the request seconds later.</p>

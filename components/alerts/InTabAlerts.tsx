@@ -1,6 +1,7 @@
 "use client";
-// M6 in-tab alerts, the UI: on / off and the threshold of one scope ("all" or a wallet address; localStorage
-// "lg:alerts:<scope>") and the banners raised for it, as ONE row (scope · below [10] % · switch). The check itself is headless and runs for every scope at once
+// M6 in-tab alerts, the UI: on / off and the watch line of one scope ("all" or a wallet address; localStorage
+// "lg:alerts:<scope>"; empty = Auto, each protocol's default line, lib/alerts/tiers.ts) and the banners raised for it,
+// as ONE row (scope · below [Auto] % · switch). The check itself is headless and runs for every scope at once
 // (components/alerts/AlertRunner.tsx, lib/alerts/engine.ts), so this panel can be closed, re-scoped or absent
 // without stopping or re-firing an alert. Works only while the tab is open AND visible (browsers pause hidden tabs;
 // the UI says so); a return to the tab re-checks at once (visibilitychange in useMultiWallet).
@@ -8,11 +9,17 @@ import { useEffect, useId, useState } from "react";
 import { clampThreshold } from "@/lib/alerts/crossing";
 import { dismissBanner, useAlertSetting, useBanners } from "@/lib/hooks/useAlerts";
 import { fmtPct } from "@/lib/format";
+import { tierHeading } from "@/lib/alerts/tiers";
+import type { RiskLevel } from "@/components/ui/risk";
 import { Alert, CheckCircle, Close } from "@/components/ui/icons";
 import { WarnLine } from "@/components/ui/InfoPopover";
 import { Button } from "@/components/ui/Button";
 import { Field, LevelBox } from "@/components/ui/primitives";
 import { Surface } from "@/components/ui/Surface";
+
+/** Banner colour: the tier's own risk level (Imminent shares Danger's). */
+const bannerLevel = (b: { kind: string; tier: string }): RiskLevel =>
+  b.kind !== "below" ? "safe" : b.tier === "watch" ? "watch" : b.tier === "liquidated" ? "liquidated" : "danger";
 
 /** The one line every tab-alert control needs (safety: must be read). */
 export const TAB_ALERT_LIMIT = "Tab alerts work only while this tab is open and in front.";
@@ -47,7 +54,7 @@ export default function InTabAlerts({ address, bare = false, title = "Tab alerts
       <div className="alert-row">
         <span className="min-w-0 truncate font-medium">{title}</span>
         <label className="ml-auto text-muted" htmlFor={inputId}>
-          below<span className="sr-only"> this distance to liquidation, in percent</span>
+          below<span className="sr-only"> this distance to liquidation, in percent; empty for each protocol&apos;s default</span>
         </label>
         <span className="relative">
           <Field
@@ -57,11 +64,12 @@ export default function InTabAlerts({ address, bare = false, title = "Tab alerts
             min={0.5}
             max={50}
             step={0.5}
-            className="num !min-h-9 w-[5.2rem] pr-7 text-[13px]"
-            value={cfg.pct}
-            onChange={(e) => setCfg({ pct: clampThreshold(Number(e.target.value)) })}
+            className={`num !min-h-9 w-[5.2rem] text-[13px] ${cfg.pct === null ? "" : "pr-7"}`}
+            placeholder="Auto"
+            value={cfg.pct ?? ""}
+            onChange={(e) => setCfg({ pct: e.target.value === "" ? null : clampThreshold(Number(e.target.value)) })}
           />
-          <span className="num pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted">%</span>
+          {cfg.pct !== null && <span className="num pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted">%</span>}
         </span>
         <button type="button" role="switch" aria-checked={cfg.on} aria-label={`Tab alerts for ${title}`} className="switch-btn" onClick={() => (cfg.on ? setCfg({ on: false }) : void enable())} data-testid="tab-alert-switch">
           <span className="switch" aria-hidden />
@@ -77,13 +85,14 @@ export default function InTabAlerts({ address, bare = false, title = "Tab alerts
               as="li"
               key={`${b.id}:${b.at}`}
               data-state={b.kind === "below" ? "risk" : "safe"}
-              level={b.kind === "below" ? "danger" : "safe"}
+              data-tier={b.kind === "below" ? b.tier : "safe"}
+              level={bannerLevel(b)}
               className="rise flex items-start justify-between gap-2 rounded-lg p-2.5"
             >
               <span className="flex items-start gap-2">
                 <span className="lvl-text mt-0.5">{b.kind === "below" ? <Alert size={15} /> : <CheckCircle size={15} />}</span>
                 <span>
-                  <span className="lvl-text font-semibold">{b.kind === "below" ? "Liquidation risk" : "Recovered"}</span> · {b.label} ·{" "}
+                  <span className="lvl-text font-semibold">{tierHeading(b)}</span> · {b.label} ·{" "}
                   <span className="num">{b.distance === null ? "at/past liquidation" : b.metric === "buffer" ? `health buffer ${fmtPct(b.distance)}` : `${fmtPct(b.distance)} ${b.metric === "sol" ? "SOL move " : ""}to liquidation`}</span>{" "}
                   <span className="num text-[13px] text-faint">{new Date(b.at).toLocaleTimeString()}</span>
                 </span>

@@ -69,6 +69,8 @@ visible paragraph ≤ 2 sentences. Longer explanations belong on the Method or P
 | Full map | Open full map · Open the full map |
 | Preview (watch-only) / the action name (owner) | Preview add · connect to add collateral |
 | Tab alerts | in-tab · in this tab |
+| Watch · Danger · Imminent (alert tiers) | Liquidation risk · critical · liquidation close |
+| Auto (default alert line per protocol) | default threshold · smart |
 | Retrying. | It retries on its own |
 
 ## Visuals

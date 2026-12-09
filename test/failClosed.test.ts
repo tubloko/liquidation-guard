@@ -125,8 +125,8 @@ describe("Telegram path: borrow positions (lib/lending)", () => {
     const lending = async () => ({ positions: [pos({})], depositOnly: 0, failed: {} });
     const r = await readWatched("W", { ...ok, lending });
     expect(r.errors).toEqual([]);
-    expect(r.items).toEqual([expect.objectContaining({ id: `kamino:${OBL}`, label: "Kamino JitoSOL / USDC", distance: 0.05, liquidated: false })]);
-    expect(await statusText("WalletAAAA1111", { ...ok, lending })).toContain("• Kamino JitoSOL / USDC: 5.0% SOL move to liquidation (liquidated if SOL falls to $57.00)");
+    expect(r.items).toEqual([expect.objectContaining({ id: `kamino:${OBL}`, label: "Kamino JitoSOL / USDC", distance: 0.05, liquidated: false, price: { asset: "SOL", mark: 60, liq: 57 } })]);
+    expect(await statusText("WalletAAAA1111", { ...ok, lending })).toContain("• Danger · Kamino JitoSOL / USDC: 5.0% SOL move to liquidation (liquidated if SOL falls to $57.00)");
   });
   it("past the threshold alerts as liquidated; no SOL trigger is watched on its health buffer", async () => {
     const lending = async () => ({ positions: [pos({ trigger: "past", distance: 0, state: "liquidated", liqPrice: null }), pos({ id: `marginfi:${OBL}`, protocol: "marginfi", trigger: "hedged", distance: null, liqPrice: null, state: "risk" })], depositOnly: 0, failed: {} });

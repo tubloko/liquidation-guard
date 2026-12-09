@@ -37,20 +37,21 @@ describe("alert link", () => {
 });
 
 describe("Telegram below message", () => {
-  const sub = { wallet: W, threshold: 0.1 };
-  it("keeps the alert line and adds the link on its own line", () => {
-    const t = belowMessage({ id: POS, label: "Jupiter SOL long", distance: 0.042 }, sub, "https://example.org");
-    const [head, link] = t.split("\n");
-    expect(head).toBe(`⚠️ Jupiter SOL long (${W.slice(0, 4)}…${W.slice(-4)}): 4.2% to liquidation (alert at 10.0%)`);
+  const sub = { wallet: W };
+  it("tier line, distance line, then the link on its own line", () => {
+    const t = belowMessage({ id: POS, label: "Jupiter SOL long", distance: 0.042, tier: "danger" }, sub, "https://example.org");
+    const [head, body, link] = t.split("\n");
+    expect(head).toBe(`🟠 Danger: Jupiter SOL long (${W.slice(0, 4)}…${W.slice(-4)})`);
+    expect(body).toBe("4.2% to liquidation");
     expect(link).toBe(`https://example.org/w/${W}?pos=${encodeURIComponent(POS)}&act=add`);
-    expect(t.split("\n")).toHaveLength(2);
+    expect(t.split("\n")).toHaveLength(3);
   });
   it("a Phoenix position links without the add hint; a liquidated one says so; a bad id sends no link", () => {
-    const phx = belowMessage({ id: PHX, label: "Phoenix SOL long", distance: null }, sub, "https://example.org");
+    const phx = belowMessage({ id: PHX, label: "Phoenix SOL long", distance: null, tier: "liquidated" }, sub, "https://example.org");
     expect(phx).toContain("at or past its liquidation price");
-    expect(phx.split("\n")[1]).toBe(`https://example.org/w/${W}?pos=${encodeURIComponent(PHX)}`);
+    expect(phx.split("\n")[2]).toBe(`https://example.org/w/${W}?pos=${encodeURIComponent(PHX)}`);
     expect(phx).not.toContain("act=add");
-    expect(belowMessage({ id: "jup:x", label: "Jupiter SOL long", distance: 0.05 }, sub)).not.toContain("http");
+    expect(belowMessage({ id: "jup:x", label: "Jupiter SOL long", distance: 0.05, tier: "watch" }, sub)).not.toContain("http");
   });
   it("the worker sends it for a crossing, the recovered message has no link, and link previews stay off", async () => {
     const m = new Map<string, string>(), sets = new Map<string, Set<string>>();
@@ -72,7 +73,7 @@ describe("Telegram below message", () => {
     expect(sent[0]).toContain(`https://example.org/w/${W}?pos=${encodeURIComponent(POS)}&act=add`);
     d = 0.3;
     await runAlerts({ store, send, read: readPositions, site: "https://example.org" });
-    expect(sent.at(-1)).toMatch(/back above/);
+    expect(sent.at(-1)).toMatch(/Back above 10%/);
     expect(sent.at(-1)).not.toContain("http");
     expect(read("lib/alerts/telegram.ts")).toContain("disable_web_page_preview: true");
     expect(read("app/api/alerts/run/route.ts")).toContain("site: process.env.NEXT_PUBLIC_SITE_URL");

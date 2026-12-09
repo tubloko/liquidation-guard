@@ -5,16 +5,21 @@
 //   - going all -> wallet A -> all does not alert again for positions that were already below;
 //   - an alert does not depend on any card being on the board.
 // A scope's memory is cleared only when its setting changes (a new threshold re-evaluates from scratch) or it is off.
-import { detectCrossings, type AlertEvent, type Watched } from "./crossing";
+// Tiers (Watch, Danger, Imminent, Liquidated), cool-downs and per-protocol default lines: lib/alerts/tiers.ts, the same
+// rules as the Telegram worker.
+import type { AlertEvent, Watched } from "./crossing";
+import { stepTiers, TIER_RANK, type TierState } from "./tiers";
 
 export const ALL_SCOPE = "all";
-export interface AlertSetting { on: boolean; pct: number }
-export const DEFAULT_ALERT_SETTING: AlertSetting = { on: false, pct: 10 };
+/** `pct`: the user's own watch line in %, or null = each protocol's default line (lib/alerts/tiers.ts DEFAULT_LINE). */
+export interface AlertSetting { on: boolean; pct: number | null }
+export const DEFAULT_ALERT_SETTING: AlertSetting = { on: false, pct: null };
 export interface ScopeInput { key: string; setting: AlertSetting; items: Watched[] }
-export interface ScopeEvents { key: string; pct: number; events: AlertEvent[] }
+export interface ScopeEvents { key: string; pct: number | null; events: AlertEvent[] }
 
 export class AlertEngine {
-  private armed = new Map<string, { sig: string; ids: Set<string> }>();
+  private armed = new Map<string, { sig: string; state: TierState }>();
+  constructor(private readonly now: () => number = Date.now) {}
 
   /** Evaluate every scope against the latest rows. Returns only scopes with new events. */
   step(scopes: ScopeInput[]): ScopeEvents[] {
@@ -24,12 +29,13 @@ export class AlertEngine {
         this.armed.delete(s.key);
         continue;
       }
-      const sig = String(s.setting.pct);
+      const sig = String(s.setting.pct ?? "auto");
       const prev = this.armed.get(s.key);
       // No rows at all (wallets still loading, a failed read): keep the memory, alert nothing.
       if (s.items.length === 0) continue;
-      const { events, next } = detectCrossings(s.items, s.setting.pct / 100, prev && prev.sig === sig ? prev.ids : new Set());
-      this.armed.set(s.key, { sig, ids: next });
+      const pct = s.setting.pct;
+      const { events, next } = stepTiers(s.items, pct === null ? null : pct / 100, prev && prev.sig === sig ? prev.state : {}, this.now());
+      this.armed.set(s.key, { sig, state: next });
       if (events.length) out.push({ key: s.key, pct: s.setting.pct, events });
     }
     return out;
@@ -37,7 +43,9 @@ export class AlertEngine {
 
   /** Ids currently below the line in a scope (tests, debugging). */
   below(key: string): string[] {
-    return [...(this.armed.get(key)?.ids ?? [])];
+    return Object.entries(this.armed.get(key)?.state ?? {})
+      .filter(([, p]) => TIER_RANK[p.c] > 0)
+      .map(([id]) => id);
   }
 }
 
