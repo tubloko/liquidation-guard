@@ -1,7 +1,9 @@
 // POST /api/telegram — Telegram bot webhook (S1, optional). Disabled (404) unless all alert env vars are set.
-// Verifies X-Telegram-Bot-Api-Secret-Token. Never logs tokens or message bodies.
+// Verifies X-Telegram-Bot-Api-Secret-Token. Never logs tokens or message bodies. Plain text (not a command) in a
+// private chat is forwarded to the owner as feedback when FEEDBACK_CHAT_ID is set (lib/feedback/feedback.ts).
 import { handleUpdate, safeEqual, telegramEnv, telegramSender, upstashStore } from "@/lib/alerts/telegram";
 import { statusText } from "@/lib/alerts/readWallet";
+import { botFeedback, feedbackEnv, feedbackSender } from "@/lib/feedback/feedback";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,7 +19,12 @@ export async function POST(req: Request): Promise<Response> {
     return Response.json({ ok: true });
   }
   try {
-    await handleUpdate(update, { store: upstashStore(env.redisUrl, env.redisToken), send: telegramSender(env.botToken), status: statusText });
+    const store = upstashStore(env.redisUrl, env.redisToken);
+    const send = telegramSender(env.botToken);
+    // Plain text to the bot is feedback (lib/feedback/feedback.ts botFeedback), forwarded when FEEDBACK_CHAT_ID is set.
+    const fb = feedbackEnv(process.env).telegram;
+    if (fb && (await botFeedback(update, { forward: feedbackSender(fb.botToken, fb.chatId), reply: send, store, ownerChatId: fb.chatId }))) return Response.json({ ok: true });
+    await handleUpdate(update, { store, send, status: statusText });
   } catch {
     // Reply 200 so Telegram does not retry forever; the user can resend the command.
   }

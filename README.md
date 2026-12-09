@@ -38,6 +38,8 @@ SOL, BTC and ETH gets liquidated, rebuilt from chain by GitHub Actions about eve
   [`docs/lending-levels.md`](docs/lending-levels.md).
 - **Link cards**: `/map/<symbol>` shares as an image with the current ladder (open interest, 5% / 10% numbers, lending
   on SOL, a small histogram) from the latest snapshot.
+- **Feedback**: a floating button on every page opens a short form (message, quick tags, optional contact); it reaches
+  the developer's Telegram chat. The wallet address is sent only when you tick the box. See [Privacy](app/privacy/page.tsx).
 - **Pro alerts waitlist** (coming soon, no billing): a Telegram username or e-mail with explicit consent, stored only
   when Upstash is configured; the block explains what is stored and lets you delete it.
 
@@ -238,6 +240,7 @@ No environment variables are required. Optional (see `.env.example`):
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `CRON_SECRET`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | server env | Telegram alerts. All five or the feature stays off (routes answer 404). |
 | `NEXT_PUBLIC_TELEGRAM_BOT` | build env | Bot username for the subscribe link (hidden when empty). |
 | `WAITLIST_REDIS_REST_URL`, `WAITLIST_REDIS_REST_TOKEN` | server env (recommended for the waitlist) | Enable the Pro alerts waitlist (`/api/waitlist`) on **an Upstash database of its own**, so sign-up spam can never use up the Telegram alerts' quota. Without them the waitlist falls back to `UPSTASH_REDIS_REST_URL` / `_TOKEN` (shared with alerts); with neither pair the block shows no form and the route answers 404. Limits: 5 requests per IP (IPv6: per /64) per hour, 300 per hour in total, 20,000 entries; each entry expires after 12 months. |
+| `FEEDBACK_CHAT_ID` | server env (optional) | Feedback (`/api/feedback`, the floating Feedback button on every page): the Telegram chat that receives messages, sent by the bot in `TELEGRAM_BOT_TOKEN` (press Start in your bot once; get the id from @userinfobot). A copy is pushed to `feedback:v1` in the waitlist's Redis when configured (newest 500, list expires 180 days after the latest). With neither Telegram nor Redis the route answers 503 `unconfigured` and the dialog offers the bot link (`NEXT_PUBLIC_TELEGRAM_BOT`) or a new issue. Limits: 5 per IP (IPv6: per /64) per hour, 100 per hour in total. Plain text written to the bot is forwarded to the same chat (5 per chat per hour). |
 | `WAITLIST_SALT` | server env (optional) | Salt for the hourly per-IP rate-limit key (default: derived from the waitlist's Redis token). |
 | `LENDING_RPC_URL` | GitHub secret (optional) | An RPC key used for nothing else, read only by the lending step of `snapshot.yml` when the public endpoint refuses a call. |
 
