@@ -5,6 +5,21 @@ Read this before you add or change any text or styling in the app. The rules com
 about three quarters of them repeating something already on screen. Follow them as you write;
 then a whole-site review is not needed again. `test/uiCopy.test.ts` enforces the checkable part.
 
+## Product: simple first
+
+The product will keep growing; the screen must not. A new feature ships as an opt-in card,
+a preset, or a step inside an existing flow — never as one more block on every default view.
+
+1. **The default view answers one question:** how close is each position to liquidation, and
+   what can I do about it. Anything else is a card the user adds or a preset that includes it.
+2. **One job per screen.** The cockpit watches, a sheet acts, the map explores, Method explains.
+   Do not mix them.
+3. **A new feature names its user and its trigger** (which preset, which moment) before it is
+   built. If it has neither, it goes behind "More cards".
+4. **Hide what does not apply.** No empty cards for venues the wallet does not use; no controls
+   for actions the viewer cannot take.
+5. **When in doubt, leave it out of the default** and watch the feedback.
+
 ## Text
 
 1. **Numbers first.** A label is 1–3 words; the number is the content.
