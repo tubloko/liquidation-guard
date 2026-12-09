@@ -170,6 +170,21 @@ describe("primitives render the classes they own", () => {
   });
 });
 
+describe("modal shells keep focus inside and return it", () => {
+  const src = fs.readFileSync(path.join(ROOT, "components/ui/Sheet.tsx"), "utf8");
+  it("both shells use the focus hook on their panel; Tab wraps, focus goes back to the opener on close", () => {
+    expect(src.match(/useFocusContain\(panel\);/g)).toHaveLength(2);
+    expect(src.match(/<div ref=\{panel\} role="dialog" aria-modal="true"/g)).toHaveLength(2);
+    expect(src).toContain("else if (!e.shiftKey && at === last) (e.preventDefault(), first.focus());");
+    expect(src).toContain("else if (e.shiftKey && at === first) (e.preventDefault(), last.focus());");
+    expect(src).toContain("opener.focus({ preventScroll: true })");
+  });
+  it("the RPC dialog and both sheets are built on the shells", () => {
+    expect(fs.readFileSync(path.join(ROOT, "components/settings/RpcSettings.tsx"), "utf8")).toContain("<Dialog");
+    for (const f of ["components/collateral/AddCollateralSheet.tsx", "components/collateral/KaminoActionSheet.tsx"]) expect(fs.readFileSync(path.join(ROOT, f), "utf8")).toContain("<Sheet");
+  });
+});
+
 describe("card surfaces get the spotlight via the primitive", () => {
   const css = fs.readFileSync(path.join(ROOT, "app/globals.css"), "utf8");
   it("Surface renders the card (.wcard) or panel (.card.spot) surface; plain renders none", () => {
