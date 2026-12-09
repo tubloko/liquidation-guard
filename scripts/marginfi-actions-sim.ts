@@ -1,9 +1,10 @@
 // Read-only check of the marginfi repay / add-collateral transactions against real mainnet accounts of the main group
 // (docs/marginfi-actions.md).
 //
-//   npx tsx scripts/marginfi-actions-sim.ts [--n 16] [--pages 6]
+//   npx tsx scripts/marginfi-actions-sim.ts [--n 16] [--pages 6] [--from <bank address>]
 //
-// 1. Collects marginfi accounts from recent lending_account_repay / _deposit / _borrow transactions of the main group.
+// 1. Collects marginfi accounts from recent lending_account_repay / _deposit / _borrow transactions of the main group
+//    (signatures of the marginfi program, or of one bank with --from, e.g. the SOL bank for SOL debts).
 // 2. Reads each like the app (lib/marginfi/read.ts) and the authority's balances; picks a repay and / or a deposit the
 //    authority can fund from its wallet (30 % of a debt, all of it when the wallet covers it, 20 % of a wallet balance).
 // 3. Builds the app's transaction (lib/marginfi/build.ts), runs the guard, simulates it with the authority as fee payer
@@ -35,6 +36,7 @@ const arg = (k: string, d: string) => {
 };
 const N = Number(arg("n", "16"));
 const PAGES = Number(arg("pages", "6"));
+const FROM = arg("from", MARGINFI_PROGRAM_ID);
 const tag = (s: string) => createHash("sha256").update(s).digest("hex").slice(0, 6);
 const gmo: Gmo = async (keys) => {
   const out: ({ data: Uint8Array; owner: string } | null)[] = [];
@@ -51,7 +53,7 @@ async function accountsFromTxs(): Promise<string[]> {
   const out = new Set<string>();
   let before: string | undefined;
   for (let p = 0; p < PAGES && out.size < N * 3; p++) {
-    const sigs = await rpc<{ signature: string; err: unknown }[]>("getSignaturesForAddress", [MARGINFI_PROGRAM_ID, { limit: 100, before }], o);
+    const sigs = await rpc<{ signature: string; err: unknown }[]>("getSignaturesForAddress", [FROM, { limit: 100, before }], o);
     before = sigs.at(-1)?.signature;
     for (const s of sigs) {
       if (s.err) continue;
@@ -148,7 +150,7 @@ async function main() {
     const owner = f.account.authority;
     const bh = await rpc<{ value: { blockhash: string } }>("getLatestBlockhash", [{ commitment: "confirmed" }], o);
     const before = metrics(f.state);
-    const pb = await programBefore(f, bh.value.blockhash);
+    const pb = await programBefore(f, bh.value.blockhash).catch(() => ({ hc: null }));
     const progBefore = pb.hc?.buffer ?? null;
     if (pb.hc && !(pb.hc.engineOk && pb.hc.oracleOk)) console.error(`${tag(addr)} pulse before: internal err ${pb.hc.internalErr}, mrgn err ${pb.hc.mrgnErr}; price ages ${ages(f)}`);
     const read = (k: string) => f.oracleBytes.get(k);
@@ -215,7 +217,8 @@ async function main() {
       const at = msg.instructions.findIndex((ix) => ix.programId.toBase58() === MARGINFI_PROGRAM_ID);
       msg.instructions.splice(at + 1, 0, pulseIx(f.account, healthAccounts(afterBanks, read)));
       msg.instructions[0] = ComputeBudgetProgram.setComputeUnitLimit({ units: 1_000_000 });
-      const sim2 = sim.err ? null : await simulate(new VersionedTransaction(msg.compileToV0Message()), addr);
+      // (with many balances the pulse variant can exceed 1,232 B: then there is no program value for that row)
+      const sim2 = sim.err ? null : await simulate(new VersionedTransaction(msg.compileToV0Message()), addr).catch(() => null);
       const prog = sim2?.hc?.buffer ?? null;
       const progNote = sim2?.hc && !(sim2.hc.engineOk && sim2.hc.oracleOk) ? `n/a (${sim2.hc.internalErr || sim2.hc.mrgnErr})` : null;
       const status = sim.err ? `FAIL ${JSON.stringify(sim.err).slice(0, 80)} ${sim.logs.filter((l) => /Error|failed/i.test(l)).slice(-2).join(" / ").slice(0, 200)}` : `OK ${sim.cu} / ${built.cuLimit} CU, ${size} B${closed}`;

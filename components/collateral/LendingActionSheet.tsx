@@ -314,7 +314,10 @@ export default function LendingActionSheet({ row, onClose, onDone, ownerTag, onS
                 value={kind}
                 options={(["repay", "deposit"] as const).map((k) => ({ value: k, label: k === "repay" ? "Repay" : "Add collateral" }))}
                 disabled={busy}
-                onChange={(k) => choose(k, (k === "repay" ? fresh.state.debt : fresh.state.collateral)[0]?.reserve ?? "")}
+                onChange={(k) => {
+                  const ls = k === "repay" ? fresh.state.debt : fresh.state.collateral;
+                  choose(k, (ls.find((l) => !ad.unsupported?.(fresh, k, l.reserve)) ?? ls[0])?.reserve ?? "");
+                }}
               />
               {legs.length > 1 && (
                 <Select className="!w-auto py-1 text-[13px]" aria-label="Token" value={reserve ?? ""} disabled={busy} onChange={(e) => choose(kind, e.target.value)}>
