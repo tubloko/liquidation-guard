@@ -159,7 +159,7 @@ describe("route transitions", () => {
 
 describe("map page in the card shell", () => {
   const html = renderToStaticMarkup(h(MapBody, { symbol: "SOL", map: perps, mark: perps.mark, liveOk: true, lending: null, series: "perps", win: 0.25, nowMs: NOW }));
-  it("a plain stat strip (four tiles), then the chart and the clusters as cards on a board, no provenance footers", () => {
+  it("a plain stat strip (four tiles), then the chart card with the biggest walls under the chart, no provenance footers", () => {
     const strip = /<section class="[^"]*" aria-label="SOL market numbers" data-testid="map-stats">(.*?)<\/section>/s.exec(html)![1];
     expect([...strip.matchAll(/<h2[^>]*>([^<]+)<\/h2>/g)].map((m) => m[1])).toEqual(["Live mark", "Open interest", "5% move", "10% move"]);
     expect(strip.match(/class="tile /g)).toHaveLength(4);
@@ -167,7 +167,8 @@ describe("map page in the card shell", () => {
     expect(strip).toContain("Powered by Jupiter");
     expect(html).toMatch(/<div class="board" role="region"/);
     const titles = [...html.matchAll(/<article class="wcard[^>]*>.*?<h2[^>]*>([^<]+)<\/h2>/gs)].map((m) => m[1]);
-    expect(titles).toEqual(["Position size by liquidation price", "Largest long clusters", "Largest short clusters"]);
+    expect(titles).toEqual(["Position size by liquidation price"]);
+    expect(html).toMatch(/<\/figure>.*data-testid="map-walls"/s);
     expect(html).not.toContain('class="wcard-f"');
     expect(html).toContain('data-testid="info-button"');
     expect(html).toContain('data-testid="move-5"');

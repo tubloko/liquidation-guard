@@ -131,6 +131,9 @@ Recommendation, evidence and numbers: "Map data: options compared" at the end. F
 - [ ] **agent** — `ops/kroklabs-data/bootstrap.sh git@github.com:<owner>/kroklabs-data.git` from the app repo
       checkout. Pushes `main` (README + `.github/workflows/snapshot.yml`) and the current `data` branch with its full
       history; refuses a non-empty target. (Tested 2026-12-09 against a local bare repo: 1,191 commits, `history/` kept.)
+- [ ] **agent** — map history (docs/map-history.md), once `feat/map-history` is in `main`: with the owner's go, run
+      `scripts/history-backfill.ts` on a clone of the `data` branch and push `history/maps/` + `history/days.json`
+      (fills the hours before the collector started writing them). Check `/map/SOL/at/<a past hour>` and its link card.
 - [ ] **agent** — make a read-only deploy key: `ssh-keygen -t ed25519 -N "" -C kroklabs-data-collector -f <tmp>/key`.
 - [ ] **owner** — app repo → Settings → Deploy keys → Add: title `kroklabs-data collector`, the `.pub` content,
       **Allow write access OFF**.

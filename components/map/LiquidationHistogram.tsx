@@ -27,6 +27,10 @@ interface Props {
   /** Lending levels on the same price axis (SOL). Ignored unless `mode` is "lending" or "both". */
   lending?: BucketMap | null;
   mode?: SeriesMode;
+  /** Centre of the price window when it is not the mark (map history: a replay keeps the window on its start). */
+  center?: number;
+  /** Cascade replay (lib/data/replay.ts): the path's running low / high from `start`. Bars passed are faded. */
+  swept?: { start: number; lo: number; hi: number } | null;
 }
 
 export type SeriesMode = "perps" | "lending" | "both";
@@ -43,13 +47,14 @@ export const crossed = (b: { p0: number; p1: number }, mark: number) => {
 };
 const FADE = 0.3;
 
-export default function LiquidationHistogram({ map, mark, windowPct = 0.25, height = 320, compact = false, markers = [], lending = null, mode: modeProp = "perps" }: Props) {
+export default function LiquidationHistogram({ map, mark, windowPct = 0.25, height = 320, compact = false, markers = [], lending = null, mode: modeProp = "perps", center, swept = null }: Props) {
   const [ref, W] = useWidth<HTMLDivElement>(800);
   const [hover, setHover] = useState<number | null>(null);
   const small = W < 520;
   const PAD = { l: compact || small ? 4 : 52, r: 4, t: 30, b: 26 };
-  const lo = mark * (1 - windowPct);
-  const hi = mark * (1 + windowPct);
+  const c0 = center ?? mark;
+  const lo = c0 * (1 - windowPct);
+  const hi = c0 * (1 + windowPct);
   const plotW = W - PAD.l - PAD.r;
   const base = height - PAD.b;
   const mode: SeriesMode = lending ? modeProp : "perps";
@@ -84,7 +89,7 @@ export default function LiquidationHistogram({ map, mark, windowPct = 0.25, heig
   const y = (v: number) => base - (Math.min(v, maxY) / maxY) * (base - PAD.t);
   const clipped = mode === "both" && lendPeak > maxY;
   const anyCrossed = showLend && bins.some((b) => (b.down > 0 && crossed(b, mark).down) || (b.up > 0 && crossed(b, mark).up));
-  const ticks = (small ? [-1, 0, 1] : [-1, -0.5, 0, 0.5, 1]).map((k) => mark * (1 + k * windowPct));
+  const ticks = (small ? [-1, 0, 1] : [-1, -0.5, 0, 0.5, 1]).map((k) => c0 * (1 + k * windowPct));
   const bands = [0.05, 0.1].filter((b) => b < windowPct);
   const active: Row | null = hover !== null ? bins[hover] ?? null : null;
 
@@ -109,7 +114,12 @@ export default function LiquidationHistogram({ map, mark, windowPct = 0.25, heig
   const tipLeft = Math.max(4, Math.min(W - 196, ax - 96));
   const gid = `g-${map.market}`;
   // Band of a bin for the grow wave: 0 at the mark, WAVE.length - 1 at the edge of the window.
-  const bandOf = (b: { p0: number; p1: number }) => Math.min(WAVE.length - 1, Math.floor((Math.abs((b.p0 + b.p1) / 2 / mark - 1) / windowPct) * WAVE.length));
+  const bandOf = (b: { p0: number; p1: number }) => Math.min(WAVE.length - 1, Math.floor((Math.abs((b.p0 + b.p1) / 2 / c0 - 1) / windowPct) * WAVE.length));
+  /** Replay: this bin's longs (shorts) were passed by the path's low (high). */
+  const gone = (b: { p0: number; p1: number }) => {
+    const mid = (b.p0 + b.p1) / 2;
+    return { long: !!swept && mid >= swept.lo && mid < swept.start, short: !!swept && mid <= swept.hi && mid > swept.start };
+  };
   const [figRef, seen] = useSeen<HTMLElement>();
 
   return (
@@ -166,12 +176,12 @@ export default function LiquidationHistogram({ map, mark, windowPct = 0.25, heig
           {/* ±5% / ±10% move bands */}
           {bands.map((b) => (
             <g key={b}>
-              <rect x={x(mark * (1 - b))} y={PAD.t} width={x(mark * (1 + b)) - x(mark * (1 - b))} height={base - PAD.t} fill="var(--text)" opacity={0.022} />
+              <rect x={x(c0 * (1 - b))} y={PAD.t} width={x(c0 * (1 + b)) - x(c0 * (1 - b))} height={base - PAD.t} fill="var(--text)" opacity={0.022} />
               {[-b, b].map((s) => (
                 <g key={s}>
-                  <line x1={x(mark * (1 + s))} x2={x(mark * (1 + s))} y1={PAD.t} y2={base} stroke="var(--border-strong)" strokeDasharray="2 4" />
+                  <line x1={x(c0 * (1 + s))} x2={x(c0 * (1 + s))} y1={PAD.t} y2={base} stroke="var(--border-strong)" strokeDasharray="2 4" />
                   {!compact && (W >= 520 || b === 0.1) && (
-                    <text x={x(mark * (1 + s))} y={PAD.t - 6} fontSize={10} textAnchor="middle" fill="var(--faint)" className="num">
+                    <text x={x(c0 * (1 + s))} y={PAD.t - 6} fontSize={10} textAnchor="middle" fill="var(--faint)" className="num">
                       {pct(s).replace(".0", "")}
                     </text>
                   )}
@@ -179,6 +189,19 @@ export default function LiquidationHistogram({ map, mark, windowPct = 0.25, heig
               ))}
             </g>
           ))}
+
+          {/* replay: the stretch of price the path has covered, each side in its colour */}
+          {swept && (
+            <g aria-hidden data-testid="replay-swept">
+              {swept.lo < swept.start && (
+                <rect x={x(Math.max(lo, swept.lo))} y={PAD.t} width={Math.max(0, x(Math.min(hi, swept.start)) - x(Math.max(lo, swept.lo)))} height={base - PAD.t} fill="var(--long)" opacity={0.08} />
+              )}
+              {swept.hi > swept.start && (
+                <rect x={x(Math.max(lo, swept.start))} y={PAD.t} width={Math.max(0, x(Math.min(hi, swept.hi)) - x(Math.max(lo, swept.start)))} height={base - PAD.t} fill="var(--short)" opacity={0.08} />
+              )}
+              <line x1={x(swept.start)} x2={x(swept.start)} y1={PAD.t} y2={base} stroke="var(--muted)" strokeWidth={1.25} strokeDasharray="2 3" />
+            </g>
+          )}
 
           {/* lending behind the perps bars ("both"): translucent steps with a top edge */}
           {mode === "both" && (
@@ -225,8 +248,8 @@ export default function LiquidationHistogram({ map, mark, windowPct = 0.25, heig
               const cx = crossed(b, mark);
               return (
                 <g key={b.p0} opacity={dim}>
-                  {showPerps && b.long > 0 && <rect x={bx} y={y(b.long)} width={bw} height={Math.max(1, base - y(b.long))} rx={r} fill={`url(#${gid}-l)`} />}
-                  {showPerps && b.short > 0 && <rect x={bx} y={y(b.short)} width={bw} height={Math.max(1, base - y(b.short))} rx={r} fill={`url(#${gid}-s)`} />}
+                  {showPerps && b.long > 0 && <rect x={bx} y={y(b.long)} width={bw} height={Math.max(1, base - y(b.long))} rx={r} fill={`url(#${gid}-l)`} opacity={gone(b).long ? FADE : 1} />}
+                  {showPerps && b.short > 0 && <rect x={bx} y={y(b.short)} width={bw} height={Math.max(1, base - y(b.short))} rx={r} fill={`url(#${gid}-s)`} opacity={gone(b).short ? FADE : 1} />}
                   {mode === "lending" && b.down > 0 && <rect x={bx} y={y(b.down)} width={bw} height={Math.max(1, base - y(b.down))} rx={r} fill={`url(#${gid}-d)`} opacity={cx.down ? FADE : 1} />}
                   {mode === "lending" && b.up > 0 && <rect x={bx} y={y(b.up)} width={bw} height={Math.max(1, base - y(b.up))} rx={r} fill={`url(#${gid}-u)`} opacity={cx.up ? FADE : 1} />}
                 </g>
@@ -245,7 +268,7 @@ export default function LiquidationHistogram({ map, mark, windowPct = 0.25, heig
               y={height - 8}
               fontSize={11}
               className="num"
-              fill={t === mark ? "var(--text)" : "var(--muted)"}
+              fill={t === c0 ? "var(--text)" : "var(--muted)"}
               textAnchor={i === 0 ? "start" : i === ticks.length - 1 ? "end" : "middle"}
             >
               {fmtPrice(t)}
@@ -283,6 +306,7 @@ export default function LiquidationHistogram({ map, mark, windowPct = 0.25, heig
               {fmtPrice(active.p0)} – {fmtPrice(active.p1)}
             </div>
             <div className="num text-faint">{pct((active.p0 + active.p1) / 2 / mark - 1)} from mark</div>
+            {swept && (gone(active).long || gone(active).short) && <div className="text-faint">Liquidated on the way</div>}
             {showPerps && (
               <>
                 <div className="mt-1.5 flex items-center justify-between gap-2">
@@ -352,10 +376,11 @@ export default function LiquidationHistogram({ map, mark, windowPct = 0.25, heig
             </span>
           </>
         )}
-        {(anyCrossed || !compact) && (
+        {(anyCrossed || swept || !compact) && (
           <span className="num sm:ml-auto">
             {[
               anyCrossed ? "faded = already passed" : null,
+              swept ? "faded = liquidated on the way" : null,
               compact ? null : clipped ? `▲ clipped at ${fmtUsd(maxY, { compact: true })} (tallest ${fmtUsd(lendPeak, { compact: true })})` : `tallest bar ${fmtUsd(peak, { compact: true })}`,
             ]
               .filter(Boolean)

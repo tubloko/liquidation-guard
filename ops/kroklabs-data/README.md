@@ -7,6 +7,8 @@ Market liquidation map snapshots for [Krok Labs](https://kroklabs.com), written 
   liquidation-price buckets.
 - `lending-SOL.json`: Kamino, marginfi and Jupiter Lend borrowers' SOL liquidation levels, aggregated the same way.
 - `history/<MARKET>-<YYYY-MM-DD>.json`: one row per snapshot (time, slot, mark, long/short totals).
+- `history/maps/<MARKET>-<YYYY-MM-DD>.json`: the full bucket map once per UTC hour (map history and replay on /map).
+- `history/days.json`: which days have row and hourly-map files, per market.
 
 Only sums and counts per price bucket. No wallet, position, obligation or account address is ever published; the
 workflow refuses to commit a file that contains an address-like string.

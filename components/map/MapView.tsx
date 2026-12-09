@@ -1,6 +1,7 @@
 "use client";
 import { TLink } from "@/components/ui/RouteTransition";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { usePolling } from "@/lib/hooks/usePolling";
 import { fetchLendingMap, fetchMarketMap, type Origin } from "@/lib/data/fetchMap";
 import { liquidatedWithin } from "@/lib/data/queries";
@@ -11,7 +12,7 @@ import type { MarketSymbol } from "@/lib/jupiter/constants";
 import type { MarketMap } from "@/lib/data/mapSchema";
 import { fmtAge, fmtPrice, fmtUsd } from "@/lib/format";
 import type { ReactNode } from "react";
-import { Alert, ArrowDown, ArrowUp, Bank, Reset } from "@/components/ui/icons";
+import { Alert, ArrowDown, ArrowUp, Bank, Clock, Reset } from "@/components/ui/icons";
 import InfoPopover, { WarnLine } from "@/components/ui/InfoPopover";
 import { MoveBody } from "@/components/cards/bodies";
 import LiquidationHistogram, { type SeriesMode } from "./LiquidationHistogram";
@@ -20,6 +21,15 @@ import ProAlertsWaitlist from "@/components/waitlist/ProAlertsWaitlist";
 import { Badge, Segmented, Tile, Well } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/Button";
 import { Surface } from "@/components/ui/Surface";
+import { walls } from "@/lib/data/walls";
+import type { HistoryView } from "@/lib/data/historyUrl";
+import type { HistoryFrame } from "./MapHistory";
+
+// The history bar (scrubber, replay, share) is its own chunk, loaded when opened.
+const MapHistory = dynamic(() => import("./MapHistory"), {
+  ssr: false,
+  loading: () => <div className="skeleton h-[92px] rounded-lg" aria-busy="true" aria-label="Loading the map history" />,
+});
 
 const SYMBOLS: MarketSymbol[] = ["SOL", "BTC", "ETH"];
 const WINDOWS = [0.1, 0.25, 0.5];
@@ -34,7 +44,7 @@ const SERIES: { id: SeriesMode; label: string }[] = [
 
 type WithOrigin<T> = T & { origin?: Origin };
 
-export default function MapView({ symbol, waitlistEnabled = false }: { symbol: MarketSymbol; waitlistEnabled?: boolean }) {
+export default function MapView({ symbol, waitlistEnabled = false, initial }: { symbol: MarketSymbol; waitlistEnabled?: boolean; /** A shared /at or /replay URL. */ initial?: HistoryView }) {
   const map = usePolling(`map:${symbol}`, (s) => fetchMarketMap(symbol, s), 120_000);
   const live = useLiveMark(symbol);
   const lendingPoll = usePolling(LENDING_SYMBOLS.includes(symbol) ? `lending:${symbol}` : null, (s) => fetchLendingMap(symbol, s), 300_000);
@@ -47,9 +57,21 @@ export default function MapView({ symbol, waitlistEnabled = false }: { symbol: M
     const q = new URLSearchParams(window.location.search).get("series");
     if (q === "lending" || q === "both") setSeries(q);
   }, []);
-  const m = map.data;
-  const mark = live.data ?? m?.mark ?? null;
-  const lending = lendingPoll.data && lendingPoll.data !== broken ? lendingPoll.data : null;
+  const [historyOpen, setHistoryOpen] = useState(!!initial && initial.kind !== "live");
+  // What the history bar puts on the chart (a stored hour or a replay frame); null = the live map.
+  const [frame, setFrame] = useState<HistoryFrame | null>(null);
+  const onFrame = useCallback((f: HistoryFrame | null) => setFrame(f), []);
+  // The view the bar opens on: the shared URL's the first time, then the latest hour.
+  const [startView, setStartView] = useState<HistoryView>(initial ?? { kind: "live" });
+  const closeHistory = useCallback(() => {
+    setHistoryOpen(false);
+    setFrame(null);
+    setStartView({ kind: "live" });
+  }, []);
+  const m = frame?.map ?? map.data;
+  const mark = frame ? frame.mark : (live.data ?? map.data?.mark ?? null);
+  const lending = !frame && lendingPoll.data && lendingPoll.data !== broken ? lendingPoll.data : null;
+  const historyBar = historyOpen ? <MapHistory symbol={symbol} initial={startView} onFrame={onFrame} onWin={setWin} onClose={closeHistory} /> : null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -86,6 +108,10 @@ export default function MapView({ symbol, waitlistEnabled = false }: { symbol: M
           onLendingError={() => setBroken(lendingPoll.data ?? null)}
           waitlistEnabled={waitlistEnabled}
           nowMs={Date.now()}
+          history={frame}
+          historyBar={historyBar}
+          historyOpen={historyOpen}
+          onHistory={() => (historyOpen ? closeHistory() : setHistoryOpen(true))}
         />
       )}
     </div>
@@ -108,6 +134,12 @@ export interface MapBodyProps {
   onLendingError?: () => void;
   waitlistEnabled?: boolean;
   nowMs: number;
+  /** A stored hour or a replay frame is shown instead of the live map (components/map/MapHistory.tsx). */
+  history?: Pick<HistoryFrame, "label" | "center" | "swept"> | null;
+  /** The history bar, shown inside the chart card above the chart. */
+  historyBar?: ReactNode;
+  historyOpen?: boolean;
+  onHistory?: () => void;
 }
 
 /**
@@ -117,34 +149,40 @@ export interface MapBodyProps {
  * Copy review 2026-12-08: a plain stat strip instead of four cards, the chart card has no header of its own (the
  * chart title is its header), method prose lives on /method (info popovers link there).
  */
-export function MapBody({ symbol, map: m, mark, liveOk, liveFailed, lending: raw, series, onSeries, win, onWin, onLendingError, waitlistEnabled = false, nowMs }: MapBodyProps) {
+export function MapBody({ symbol, map: m, mark, liveOk, liveFailed, lending: raw, series, onSeries, win, onWin, onLendingError, waitlistEnabled = false, nowMs, history = null, historyBar = null, historyOpen = false, onHistory }: MapBodyProps) {
   const at = Date.parse(m.generatedAt);
   const age = Number.isFinite(at) ? Math.max(0, nowMs - at) : null;
-  const stale = age !== null && age > STALE_MS;
+  const stale = !history && age !== null && age > STALE_MS;
   const lf = lendingFreshness(raw ? oldestPartAt(raw) : null, nowMs);
   const lending = raw && (lf.level === "fresh" || lf.level === "stale") ? raw : null;
   const mode: SeriesMode = lending ? series : "perps";
   const showLending = lending !== null && mode !== "perps";
   // keyed by the window so the grow wave replays when it changes (M14)
-  const perpsChart = <LiquidationHistogram key={`perps:${win}`} map={m} mark={mark} windowPct={win} height={360} />;
+  const perpsChart = <LiquidationHistogram key={`perps:${win}`} map={m} mark={mark} windowPct={win} height={360} center={history?.center} swept={history?.swept} />;
   const notDrawn = m.overflow.below.longN + m.overflow.above.shortN;
 
   return (
     <>
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted" data-state={stale ? "stale" : undefined}>
         <span className="flex items-center gap-2">
-          <span className="live-dot" data-level={stale ? "watch" : "safe"} data-live={!stale} />
+          <span className="live-dot" data-level={stale || history ? "watch" : "safe"} data-live={!stale && !history} />
           <span>
             <span className="num font-medium text-ink">{(m.totals.long.n + m.totals.short.n).toLocaleString("en-US")}</span> positions
           </span>
         </span>
-        <span className="num">· {age !== null ? fmtAge(age) : "?"} old</span>
+        {history ? (
+          <span className="num font-medium text-ink" data-testid="map-time">
+            · {history.label}
+          </span>
+        ) : (
+          <span className="num">· {age !== null ? fmtAge(age) : "?"} old</span>
+        )}
         {stale && (
           <Badge level="watch">
             <Alert size={13} /> older than 30 min
           </Badge>
         )}
-        {liveFailed && <span>live price unavailable: snapshot mark shown</span>}
+        {liveFailed && !history && <span>live price unavailable: snapshot mark shown</span>}
         {showLending && lf.ageMs !== null && (
           <LendingBoundary resetKey={lending} onError={onLendingError}>
             <span className="num">
@@ -161,9 +199,9 @@ export function MapBody({ symbol, map: m, mark, liveOk, liveFailed, lending: raw
 
       <section className="grid grid-cols-2 gap-2 lg:grid-cols-4" aria-label={`${symbol} market numbers`} data-testid="map-stats">
         <Tile className="min-w-0 p-3 sm:p-4">
-          <h2 className="text-[13px] font-normal text-muted">Live mark</h2>
+          <h2 className="text-[13px] font-normal text-muted">{history ? "Mark" : "Live mark"}</h2>
           <div className="num mt-1 text-[20px] font-semibold leading-tight tracking-tight">{fmtPrice(mark)}</div>
-          {!liveOk && <div className="mt-0.5 text-[13px] text-muted">Snapshot mark: live price unavailable.</div>}
+          {!liveOk && !history && <div className="mt-0.5 text-[13px] text-muted">Snapshot mark: live price unavailable.</div>}
           <div className="mt-0.5 text-[13px] text-muted">Powered by Jupiter</div>
         </Tile>
         <Tile className="min-w-0 p-3 sm:p-4">
@@ -194,6 +232,11 @@ export function MapBody({ symbol, map: m, mark, liveOk, liveFailed, lending: raw
                 </InfoPopover>
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                {onHistory && (
+                  <Button size="sm" variant={historyOpen ? "secondary" : "ghost"} aria-expanded={historyOpen} aria-controls="map-history" onClick={onHistory}>
+                    <Clock size={14} /> History
+                  </Button>
+                )}
                 {lending && (
                   <Segmented mode="pressed" label="Series" value={mode} options={SERIES.map((x) => ({ value: x.id, label: x.label }))} onChange={(v) => onSeries?.(v)} />
                 )}
@@ -207,6 +250,7 @@ export function MapBody({ symbol, map: m, mark, liveOk, liveFailed, lending: raw
                 />
               </div>
             </div>
+            {historyBar && <div id="map-history">{historyBar}</div>}
             <Well>
               {showLending ? (
                 <LendingBoundary resetKey={lending} onError={onLendingError} fallback={perpsChart}>
@@ -216,6 +260,7 @@ export function MapBody({ symbol, map: m, mark, liveOk, liveFailed, lending: raw
                 perpsChart
               )}
             </Well>
+            <Walls map={m} mark={history?.swept ? history.swept.start : mark} />
             <p className="text-[13px] text-muted" data-testid="map-coverage">
               {notDrawn > 0 && (
                 <>
@@ -252,8 +297,6 @@ export function MapBody({ symbol, map: m, mark, liveOk, liveFailed, lending: raw
             </Panel>
           </LendingBoundary>
         )}
-
-        <Clusters map={m} mark={mark} />
 
         {showLending && (
           <LendingBoundary resetKey={lending} onError={onLendingError}>
@@ -392,56 +435,31 @@ function ByProtocol({ lending, nowMs }: { lending: LendingMap; nowMs: number }) 
   );
 }
 
-/** The largest price buckets on each side: the table view of the chart. */
-function Clusters({ map, mark }: { map: MarketMap; mark: number }) {
-  const top = useMemo(() => {
-    const rows = map.buckets.map(([i, lu, ln, su, sn]) => ({ p0: map.start + i * map.step, p1: map.start + (i + 1) * map.step, lu, ln, su, sn }));
-    return {
-      long: rows.filter((r) => r.lu > 0 && r.p1 <= mark).sort((a, b) => b.lu - a.lu).slice(0, 5).map((r) => ({ p0: r.p0, p1: r.p1, usd: r.lu, n: r.ln })),
-      short: rows.filter((r) => r.su > 0 && r.p0 >= mark).sort((a, b) => b.su - a.su).slice(0, 5).map((r) => ({ p0: r.p0, p1: r.p1, usd: r.su, n: r.sn })),
-    };
-  }, [map, mark]);
-  const side = (title: string, cls: string, rows: { p0: number; p1: number; usd: number; n: number }[]) => {
-    const max = Math.max(1, ...rows.map((r) => r.usd));
-    return (
-      <Panel title={title} icon={<i className={`h-2.5 w-2.5 rounded-sm ${cls}`} />} size="m">
-        {rows.length === 0 ? (
-          <p className="text-[13px] text-muted">None on this side of the mark.</p>
-        ) : (
-          <table className="w-full text-[13px]">
-            <thead>
-              <tr className="text-left text-[13px] text-muted">
-                <th className="py-1 font-normal">Price bucket</th>
-                <th className="py-1 text-right font-normal">From mark</th>
-                <th className="py-1 text-right font-normal">Size</th>
-                <th className="hidden py-1 text-right font-normal sm:table-cell">Positions</th>
-              </tr>
-            </thead>
-            <tbody className="num">
-              {rows.map((r) => (
-                <tr key={r.p0} className="border-t border-line">
-                  <td className="relative py-1.5">
-                    <span className={`absolute inset-y-1 left-0 rounded-sm opacity-15 ${cls}`} style={{ width: `${(r.usd / max) * 100}%` }} aria-hidden />
-                    <span className="relative pl-1.5">
-                      {fmtPrice(r.p0)} – {fmtPrice(r.p1)}
-                    </span>
-                  </td>
-                  <td className="py-1.5 text-right text-muted">{(((r.p0 + r.p1) / 2 / mark - 1) * 100).toFixed(1).replace("-", "−")}%</td>
-                  <td className="py-1.5 text-right font-medium">{fmtUsd(r.usd, { compact: true })}</td>
-                  <td className="hidden py-1.5 text-right text-muted sm:table-cell">{r.n}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </Panel>
-    );
-  };
+/** Biggest walls: the largest clusters of levels still ahead of the mark, both sides, under the chart. */
+function Walls({ map, mark }: { map: MarketMap; mark: number }) {
+  const top = walls(map, mark, 5);
+  if (!top.length) return null;
+  const max = Math.max(...top.map((w) => w.usd));
   return (
-    <>
-      {side("Largest long clusters", "bg-long", top.long)}
-      {side("Largest short clusters", "bg-short", top.short)}
-    </>
+    <section aria-labelledby="walls-title" data-testid="map-walls">
+      <h3 id="walls-title" className="text-[13px] font-semibold">
+        Biggest walls
+      </h3>
+      <ol className="num mt-1 grid gap-x-6 text-[13px] sm:grid-cols-2">
+        {top.map((w) => (
+          <li key={`${w.side}${w.lo}`} className="relative flex items-center gap-2 py-1">
+            <span className={`absolute inset-y-0.5 left-0 rounded-sm opacity-15 ${w.side === "long" ? "bg-long" : "bg-short"}`} style={{ width: `${(w.usd / max) * 100}%` }} aria-hidden />
+            {w.side === "long" ? <ArrowDown size={13} className="relative ml-1 text-long" aria-hidden /> : <ArrowUp size={13} className="relative ml-1 text-short" aria-hidden />}
+            <span className="sr-only">{w.side === "long" ? "Longs" : "Shorts"} at</span>
+            <span className="relative font-medium">{fmtPrice(w.price)}</span>
+            <span className="relative">{fmtUsd(w.usd, { compact: true })}</span>
+            <span className="relative ml-auto text-muted">
+              {w.n.toLocaleString("en-US")} pos. · {(w.dist * 100).toFixed(1).replace("-", "−")}%
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 
