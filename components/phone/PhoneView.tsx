@@ -21,6 +21,7 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { WarnLine } from "@/components/ui/InfoPopover";
 import { Bell, Expand, Eye, Plus, Reset, Spinner, Wallet } from "@/components/ui/icons";
 import { WalletDot, walletName } from "@/components/watchlist/WalletChip";
+import LiqCostLine from "@/components/ui/LiqCostLine";
 
 /** What the alert link resolved to (Cockpit: resolveAlertFocus). `id` is the row id when the position is open. */
 export interface PhoneAlert {
@@ -200,6 +201,7 @@ function Top({ item, fromAlert, head, noWallet, links, onAdd, onLend }: { item: 
             <Tile label={item.kind === "lending" ? "SOL" : "Mark"} value={fmtPrice(item.mark)} />
           </div>
         )}
+        <LiqCostLine cost={item.liqCost} />
         {act?.kind === "sheet" && (
           <Button variant="primary" size="lg" className="w-full" onClick={open} data-testid="phone-action">
             {act.preview ? <Eye size={15} /> : <Plus size={15} />} {act.label}

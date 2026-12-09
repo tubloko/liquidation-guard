@@ -135,7 +135,7 @@ export function kaminoLiqCost(
     repaid = Math.min(debtUsd * cf, largestBorrow, m.maxAtOnceUsd, largestColl / (1 + bonus));
     partial = repaid < debtUsd * 0.999;
     note = insolvent
-      ? `At this threshold the LTV is above Kamino's insolvency level (${Math.round(m.insolvencyLtv * 100)}%): one liquidation may repay all of it.`
+      ? `At this threshold the LTV reaches Kamino's insolvency level (${Math.round(m.insolvencyLtv * 100)}%), so one liquidation may repay all of it.`
       : `Each liquidation repays up to ${Math.round(m.closeFactor * 100)}% of the debt; it repeats while the position stays past the threshold.`;
   }
   return { venue: "kamino", liquidatedValueUsd: repaid, penaltyUsd: repaid * bonus, penaltyRate: bonus, partial, upTo, totalUsd: debtUsd, note };
@@ -160,7 +160,7 @@ export function restoreLiqCost(
   return {
     venue, liquidatedValueUsd: repaid, penaltyUsd: repaid * p.rate, penaltyRate: p.rate, partial: !full, perPct: !full, upTo: p.upTo, totalUsd: p.debtUsd,
     note: full
-      ? `With these weights a ${who} liquidation cannot bring the position back: all of the debt can be repaid.`
+      ? `With these weights a ${who} liquidation cannot bring the position back, so all of the debt can be repaid.`
       : `${who} liquidates only enough to bring the position back to its threshold; the amount grows with every 1% past the liquidation price.`,
   };
 }

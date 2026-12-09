@@ -206,7 +206,7 @@ describe("against recorded liquidations (test/fixtures/liq-cost/events.json)", (
     expect(atMax).toBeGreaterThanOrEqual(53);
   });
 
-  it("Jupiter Perps, 24 events: nothing returned; the fee kept is at most size / max leverage (median 97.6%)", () => {
+  it("Jupiter Perps, 24 events: nothing returned; the fee kept is at most size / max leverage (median 97.3%)", () => {
     const f = jupiterFixtures().find((x) => x.api.length > 0)!;
     const sol = decodeCustody(fixtureData(f)[12]!); // the 12 position PDAs, then the custodies in CUSTODY_SYMBOLS order (SOL first)
     expect(sol.pool).toBe(decodeCustody(fixtureData(f)[13]!).pool);

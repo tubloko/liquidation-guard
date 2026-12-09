@@ -70,6 +70,7 @@ visible paragraph ≤ 2 sentences. Longer explanations belong on the Method or P
 | Preview (watch-only) / the action name (owner) | Preview add · connect to add collateral |
 | Tab alerts | in-tab · in this tab |
 | Retrying. | It retries on its own |
+| If liquidated · penalty | Liquidation cost · bonus · premium · liquidation fee (GMTrade's own name, "fee", is kept) |
 
 ## Visuals
 

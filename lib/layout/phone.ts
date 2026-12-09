@@ -6,6 +6,7 @@
 import type { CockpitRow } from "../multi/merge";
 import type { LendingRow } from "../lending/rows";
 import type { RiskState, Side } from "../risk-core/types";
+import type { LiqCost } from "../risk-core/liqCost";
 import type { WalletAccess } from "../watchlist/types";
 import { positionPair, PROTOCOL_NAME } from "../lending/labels";
 
@@ -53,6 +54,8 @@ export interface PhoneItem {
   /** Which sheet acts on it here: add collateral (Jupiter), repay or add (Kamino, marginfi), or none. */
   action: "add" | "lend" | null;
   access?: WalletAccess;
+  /** What a liquidation would cost at the liquidation price (lib/risk-core/liqCost.ts). */
+  liqCost?: LiqCost | null;
 }
 
 export function perpsItem(r: CockpitRow, canAdd: (r: CockpitRow) => boolean): PhoneItem {
@@ -69,6 +72,7 @@ export function perpsItem(r: CockpitRow, canAdd: (r: CockpitRow) => boolean): Ph
     state: r.state,
     action: r.venue === "jupiter" && canAdd(r) ? "add" : null,
     access: r.wallet?.access,
+    liqCost: r.liqCost ?? null,
   };
 }
 
@@ -88,6 +92,7 @@ export function lendingItem(r: LendingRow, canAct: (r: LendingRow) => boolean): 
     state: r.state,
     trigger: r.trigger,
     action: canAct(r) ? "lend" : null,
+    liqCost: r.liqCost ?? null,
     access: r.wallet?.access,
   };
 }

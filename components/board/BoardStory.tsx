@@ -24,6 +24,7 @@ import { riskLevel } from "@/components/ui/risk";
 import AlertRunner, { type AlertRow } from "@/components/alerts/AlertRunner";
 import { closestLending, lendingRisk, lendingWatched, type LendingRow } from "@/lib/lending/rows";
 import type { LendingLeg, LendingPosition } from "@/lib/lending/wallet";
+import { jupiterLiqCost, kaminoLiqCost, phoenixLiqCost, restoreLiqCost } from "@/lib/risk-core/liqCost";
 
 const ALPHA = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 /** Not a real address: a fixed pattern of base58 characters. */
@@ -64,9 +65,12 @@ function storyLending(sol: number): LendingRow[] {
     };
   };
   return [
-    mk(0, { protocol: "kamino", market: "Main market", collateral: [leg("JitoSOL", 820, sol * 1.27, true)], debt: [leg("USDC", 52_400, 1, false)], collateralUsd: 820 * sol * 1.27, debtUsd: 52_400, health: 1.081, ltv: 0.73, liqLtv: 0.79, trigger: "sol-down", liqPrice: sol * 0.925, distance: 0.075 }, 0.075, 0.075),
-    mk(1, { protocol: "marginfi", market: "Main group", collateral: [leg("SOL", 310, sol, true)], debt: [leg("USDC", 9_800, 1, false), leg("USDT", 2_100, 1, false)], collateralUsd: 310 * sol, debtUsd: 11_900, health: 1.6, ltv: null, liqLtv: null, trigger: "sol-down", liqPrice: sol * 0.62, distance: 0.38 }, 0.38, 0.375),
-    mk(2, { protocol: "jlend", market: "Vault 4", collateral: [leg("JupSOL", 1_900, sol * 1.22, true)], debt: [leg("SOL", 2_080, sol, true)], collateralUsd: 1_900 * sol * 1.22, debtUsd: 2_080 * sol, health: 1.042, ltv: 0.897, liqLtv: 0.935, trigger: "hedged", liqPrice: null, distance: null }, null, 0.04),
+    mk(0, { protocol: "kamino", market: "Main market", collateral: [leg("JitoSOL", 820, sol * 1.27, true)], debt: [leg("USDC", 52_400, 1, false)], collateralUsd: 820 * sol * 1.27, debtUsd: 52_400, health: 1.081, ltv: 0.73, liqLtv: 0.79, trigger: "sol-down", liqPrice: sol * 0.925, distance: 0.075,
+      liqCost: kaminoLiqCost({ collateral: [{ usd: 820 * sol * 1.27, sol: true }], debt: [{ usd: 52_400, sol: false }], liqLtv: 0.79, debtUsd: 52_400, bfDebtUsd: 52_400, k: 0.925 }, { closeFactor: 0.1, insolvencyLtv: 0.95, minFullUsd: 2, maxAtOnceUsd: 2_500_000, collBonusBps: [100], debtBonusBps: [100], emodeMaxBonusBps: null }) }, 0.075, 0.075),
+    mk(1, { protocol: "marginfi", market: "Main group", collateral: [leg("SOL", 310, sol, true)], debt: [leg("USDC", 9_800, 1, false), leg("USDT", 2_100, 1, false)], collateralUsd: 310 * sol, debtUsd: 11_900, health: 1.6, ltv: null, liqLtv: null, trigger: "sol-down", liqPrice: sol * 0.62, distance: 0.38,
+      liqCost: restoreLiqCost("marginfi", { debtUsd: 11_900, wA: 0.8, wL: 1, rate: 0.06, upTo: true }) }, 0.38, 0.375),
+    mk(2, { protocol: "jlend", market: "Vault 4", collateral: [leg("JupSOL", 1_900, sol * 1.22, true)], debt: [leg("SOL", 2_080, sol, true)], collateralUsd: 1_900 * sol * 1.22, debtUsd: 2_080 * sol, health: 1.042, ltv: 0.897, liqLtv: 0.935, trigger: "hedged", liqPrice: null, distance: null,
+      liqCost: restoreLiqCost("jlend", { debtUsd: 2_080 * sol, wA: 0.935, wL: 1, rate: 0.01 }) }, null, 0.04),
   ];
 }
 
@@ -100,6 +104,7 @@ export default function BoardStory({ rows: n, technique }: { rows: number; techn
         state: riskState(distance), burnPerHourUsd: s.size * 0.0000115, burnMethod: s.venue === "jupiter" ? "measured" : "last-hour", notes: ["Synthetic position (design preview)."],
         account: s.venue === "jupiter" ? (s.side === "long" ? s.market : "USDC") : "cross",
         ahead: s.venue === "jupiter" && map ? aheadInQueue(map, s.side, mark, s.liq) : null, aheadAt: s.venue === "jupiter" && map ? map.generatedAt : undefined,
+        liqCost: s.venue === "jupiter" ? jupiterLiqCost({ sizeUsd: s.size, maxLossUsd: s.size * 0.0026, closeFeeUsd: s.size * 0.0006, borrowFeeUsd: 0 }) : phoenixLiqCost(),
       });
       const maxLoss = s.collateral + s.size * ((s.liq - s.entry) / s.entry) * (s.side === "long" ? 1 : -1);
       whatIf.push({ id, venue: s.venue, underlying: s.market, label: `${s.venue === "jupiter" ? "Jupiter" : "Phoenix"} ${s.market} ${s.side === "long" ? "Long" : "Short"}`, side: s.side, sizeUsd: s.size, entry: s.entry, mark, liq: s.liq, model: { kind: "jupiter", collateralUsd: s.collateral, maxLossUsd: maxLoss, feesUsd: s.size * 0.0006 } });
