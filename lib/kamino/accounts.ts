@@ -25,6 +25,8 @@ export interface ReserveRefs {
   scope: string | null;
   /** Reserve.config.status: 0 = active. */
   status: number;
+  /** Reserve.config.debt_term_seconds: > 0 = fixed-term debt (early repay may cost remaining interest; not supported). */
+  debtTermSeconds: number;
 }
 
 export const RESERVE_AT = {
@@ -38,6 +40,7 @@ export const RESERVE_AT = {
   collateralMint: 2560,
   collateralSupplyVault: 2600,
   status: 4856,
+  debtTermSeconds: 5784,
   scope: 5112,
   switchboardPrice: 5160,
   switchboardTwap: 5192,
@@ -64,6 +67,7 @@ export function parseReserveRefs(address: string, bytes: Uint8Array): ReserveRef
     switchboardTwap: r.pubkeyOrNull(A.switchboardTwap),
     scope: r.pubkeyOrNull(A.scope),
     status: r.u8(A.status),
+    debtTermSeconds: r.u64(A.debtTermSeconds),
   };
 }
 

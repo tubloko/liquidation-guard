@@ -24,6 +24,9 @@ export function addLabel(access: "active" | "mine" | "watch" | undefined, connec
   return access === "active" || access === "mine" ? { text: "Add collateral", preview: false } : { text: "Preview", preview: true };
 }
 
+/** The Kamino shortcut: the owner repays or adds; anyone else previews. */
+export const lendLabel = (access: "active" | "mine" | "watch" | undefined) => (access === "active" || access === "mine" ? "Repay or add" : "Preview");
+
 export default function ClosestCard(slot: CardSlot) {
   const b = useBoard();
   const lend = b.closestLending ?? null;
@@ -115,6 +118,12 @@ export default function ClosestCard(slot: CardSlot) {
           <button className="btn btn-sm" onClick={() => b.addCollateral(c.id)}>
             {addLabel(c.wallet?.access, b.connected).preview ? <Eye size={13} /> : <Plus size={13} />}
             {addLabel(c.wallet?.access, b.connected).text}
+          </button>
+        )}
+        {lend && b.lendingAction && b.canActLending?.(lend) && (
+          <button className="btn btn-sm" onClick={() => b.lendingAction!(lend.rowId)}>
+            {lendLabel(lend.wallet?.access) === "Preview" ? <Eye size={13} /> : <Plus size={13} />}
+            {lendLabel(lend.wallet?.access)}
           </button>
         )}
         {lend && (

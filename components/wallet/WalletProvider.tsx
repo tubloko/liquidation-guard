@@ -1,6 +1,7 @@
 "use client";
 // Wallet Standard auto-detection (Solflare, Phantom, ...). Connect asks for the public key only. The only signature
-// the app ever requests is wallet.signTransaction for the add-collateral transaction (components/collateral), after
+// the app ever requests is wallet.signTransaction for the Jupiter add-collateral or the Kamino repay / add-collateral
+// transaction (components/collateral), after
 // the guard and a simulation passed; the app re-checks the signed bytes and broadcasts them itself. Never signMessage / signAllTransactions. Connection goes through /api/rpc, or
 // straight to the user's own RPC when one is saved in this browser (settings; localStorage only).
 // <MineRecorder/> remembers every account the adapter exposes here as "mine" (no signature) and watches it.

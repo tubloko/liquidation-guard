@@ -1,6 +1,7 @@
 // Alert -> action. A Telegram "below" alert carries a link back to the site:
 //   <site>/w/<wallet>?pos=<positionId>[&act=add]
-// The wallet cockpit scrolls to that position, highlights it and offers the add-collateral PREVIEW behind a button.
+// The wallet cockpit scrolls to that position, highlights it and offers the add-collateral (Jupiter) or repay / add
+// collateral (Kamino) sheet behind a button.
 // Nothing is opened, built, simulated or signed from the link itself: `act` is only a hint for which button to show,
 // and the sheet opens on a user click like everywhere else. Query strings never reach analytics
 // (components/SiteAnalytics.tsx drops them). Pure: used by the worker (lib/alerts/telegram.ts) and by the page.
@@ -12,6 +13,7 @@ export const DEFAULT_SITE = "https://solana-liquidation-guard.vercel.app";
 const POSITION_ID = /^((jup|gmt):[1-9A-HJ-NP-Za-km-z]{32,44}|phx:\d{1,4}:[A-Za-z0-9_-]{1,24}|(kamino|marginfi|jlend):[1-9A-HJ-NP-Za-km-z]{32,44})$/;
 const WALLET = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 export const isPositionId = (s: unknown): s is string => typeof s === "string" && POSITION_ID.test(s);
+const actionable = (pos: string) => pos.startsWith("jup:") || pos.startsWith("kamino:");
 
 /** Site origin for links in messages: an https origin (http only for localhost), else the default. No path, no trailing slash. */
 export function siteOrigin(raw: string | undefined | null): string {
@@ -24,13 +26,13 @@ export function siteOrigin(raw: string | undefined | null): string {
 
 /**
  * Link for an alert about `positionId` of `wallet`, or null when either is not a well-formed id (the message is then
- * sent without a link rather than with a broken one). `act=add` only for Jupiter positions: adding collateral is a
- * Jupiter Perps action.
+ * sent without a link rather than with a broken one). `act=add` only for the positions the app can act on: Jupiter
+ * Perps (add collateral) and Kamino obligations (repay or add collateral).
  */
 export function alertLink(site: string | undefined | null, wallet: string, positionId: string): string | null {
   if (!WALLET.test(wallet) || !isPositionId(positionId)) return null;
   const q = new URLSearchParams({ pos: positionId });
-  if (positionId.startsWith("jup:")) q.set("act", "add");
+  if (actionable(positionId)) q.set("act", "add");
   return `${siteOrigin(site)}/w/${wallet}?${q.toString()}`;
 }
 
@@ -51,7 +53,7 @@ export function parseAlertParams(search: string): AlertParams {
   }
   const pos = q.get("pos");
   if (!isPositionId(pos)) return { pos: null, add: false };
-  return { pos, add: q.get("act") === "add" && pos.startsWith("jup:") };
+  return { pos, add: q.get("act") === "add" && actionable(pos) };
 }
 
 /** State of the linked position's OWN venue for this wallet (Jupiter for "jup:", Phoenix for "phx:"). */

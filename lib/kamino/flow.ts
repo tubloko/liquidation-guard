@@ -92,6 +92,7 @@ export async function prepareKaminoAction(a: {
   const r = fresh.reserves.get(a.reserve);
   if (!r) throw new Error("Reserve not part of this obligation");
   if (r.status !== 0) throw new Error("This reserve is not active");
+  if (a.kind === "repay" && r.debtTermSeconds > 0) throw new Error("Fixed-term debt: an early repay can cost the remaining interest. Not supported here; use Kamino's app.");
   const farm = actionFarm(a.kind, r);
   if (farm && !fresh.farmStates.get(obligationFarmState(farm, ob.address)))
     throw new Error("This reserve has a rewards farm your obligation is not set up in yet. Not supported here; use Kamino's app.");

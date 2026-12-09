@@ -26,9 +26,9 @@ export const CARD_META: Record<CardId, CardMeta> = {
   alerts: { title: "Alerts", icon: <Bell size={14} />, provenance: "Tab alerts are checked on every refresh (20 s) while this tab is open and in front; browsers pause hidden tabs. Telegram alerts are checked by a scheduled job.", anchor: "alerts" },
   wallets: { title: "Wallets", icon: <Wallet size={14} /> },
   lendlvl: { title: "Lending levels", venue: "SOL", icon: <Bank size={14} />, provenance: "Every borrower on Kamino, marginfi and Jupiter Lend decoded from chain with each protocol's own liquidation rule. Buckets only.", anchor: "lending" },
-  borrow: { title: "Borrow positions", icon: <Bank size={14} />, provenance: "Each protocol's own liquidation rule on its own prices, decoded from chain; distance = the SOL move to that threshold. New positions appear within ~5 min (Retry lists them now).", anchor: "borrow" },
+  borrow: { title: "Borrow positions", icon: <Bank size={14} />, provenance: "Each protocol's own liquidation rule on its own prices, decoded from chain; distance = the SOL move to that threshold. New positions appear within ~5 min (Retry lists them now). Kamino rows: repay or add collateral, simulated before you sign.", anchor: "borrow" },
   pro: { title: "Pro alerts", icon: <Bell size={14} /> },
-  collateral: { title: "Add collateral", venue: "Jupiter Perps", icon: <Shield size={14} />, provenance: "The only transaction this app can build. Checked, simulated and shown before your wallet opens; you sign it in your own wallet.", anchor: "add-collateral" },
+  collateral: { title: "Add collateral", venue: "Jupiter Perps", icon: <Shield size={14} />, provenance: "Checked, simulated and shown before your wallet opens; you sign it in your own wallet. Kamino repay / add collateral: on each Kamino row.", anchor: "add-collateral" },
   trust: { title: "How this is computed", icon: <Shield size={14} /> },
 };
 

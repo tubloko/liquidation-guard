@@ -9,7 +9,11 @@ SOL, BTC and ETH gets liquidated, rebuilt from chain by GitHub Actions about eve
   update locally; markers show where you are liquidated, and the map says how much real Jupiter open interest
   liquidates between the slider and your liquidation price.
 - **Add collateral on Jupiter**: amount → new liquidation price preview → build → guard → simulate → "what you sign"
-  review → sign in your own wallet → keeper fill tracked. The only transaction the app can build.
+  review → sign in your own wallet → keeper fill tracked.
+- **Kamino: repay or add collateral**: for a Kamino obligation, what repaying or depositing takes to reach a chosen
+  health buffer, the new buffer and SOL liquidation price, then build → guard → simulate (Kamino's program computes
+  the new buffer in the simulation) → review → sign in your own wallet. Own builder from the klend IDL; checks and
+  mainnet simulations: [`docs/kamino-actions.md`](docs/kamino-actions.md).
 - **GMTrade positions** (unverified): every watched wallet's open GMTrade (GMX-Solana) positions, decoded from chain
   with a clean-room implementation of GMX v2's public rules and GMTrade's keeper prices: liquidation price, distance,
   PnL and borrow + funding per hour; they count in "Closest to liquidation", the summary, the what-if slider and the
@@ -37,8 +41,8 @@ SOL, BTC and ETH gets liquidated, rebuilt from chain by GitHub Actions about eve
 - **Pro alerts waitlist** (coming soon, no billing): a Telegram username or e-mail with explicit consent, stored only
   when Upstash is configured; the block explains what is stored and lets you delete it.
 
-No keys, no accounts, no custody. The only signature ever requested is the add-collateral transaction you review
-(never `signMessage`).
+No keys, no accounts, no custody. The only signatures ever requested are the add-collateral and Kamino repay /
+add-collateral transactions you review (never `signMessage`).
 
 Page views are counted with Vercel Web Analytics (no cookies). Before a view is counted, `/w/<address>` becomes
 `/w/[address]` and query strings are dropped, so wallet addresses never reach analytics (`components/SiteAnalytics.tsx`).
@@ -46,6 +50,8 @@ Page views are counted with Vercel Web Analytics (no cookies). Before a view is 
 > Status: work in progress for the Solana perps hackathon (December 2026). The add-collateral path is **not yet proven
 > on mainnet by our build**: it is byte-identical to real mainnet transactions of the same instruction and passes
 > simulation for real positions, but no transaction from this app has landed yet.
+> The same holds for the Kamino repay / add-collateral path: it passes simulation on real obligations in four klend
+> markets with Kamino's computed buffer matching ours, and has not been sent from this app yet.
 
 ## How each number is computed
 

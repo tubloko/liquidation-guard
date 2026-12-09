@@ -59,7 +59,10 @@ export default function MethodPage() {
       <p><b>Tab alerts</b> are checked on every refresh, only while the tab is open and in front: browsers pause hidden tabs, so nothing is checked on another tab or with the window minimised. Coming back re-checks at once. <b>Telegram alerts</b> are checked every 5–15 minutes by a scheduled job: an early warning, not a guarantee.</p>
 
       <h2 id="add-collateral">Add collateral</h2>
-      <p>The only transaction this app can build: one Jupiter Perps instruction that deposits into an existing position (size unchanged). It is checked instruction by instruction, simulated and shown in plain words before your wallet opens; after signing, the app checks that the signed bytes are exactly those (same instructions, accounts and blockhash) and broadcasts them itself. Jupiter&apos;s keeper executes the request seconds later.</p>
+      <p>One Jupiter Perps instruction that deposits into an existing position (size unchanged). It is checked instruction by instruction, simulated and shown in plain words before your wallet opens; after signing, the app checks that the signed bytes are exactly those (same instructions, accounts and blockhash) and broadcasts them itself. Jupiter&apos;s keeper executes the request seconds later.</p>
+
+      <h2 id="kamino-actions">Kamino: repay or add collateral</h2>
+      <p>Repay part of a debt, or deposit more of a token the obligation already holds, from your wallet. The sheet shows what each option needs to reach the buffer you pick, and the new buffer and SOL liquidation price, with the rule above. The transaction refreshes the obligation&apos;s reserves, calls Kamino&apos;s repay or deposit instruction, then refreshes again, so the simulation returns the buffer Kamino itself computes; it is shown next to ours. Same checks as add collateral: allow-list, simulation, byte-identical signed transaction. “Repay all” uses Kamino&apos;s own full-repay amount, so nothing beyond the debt is taken. Not offered: obligations with a referrer, fixed-term debt, a rewards farm the obligation is not set up in. <a href="https://github.com/tubloko/liquidation-guard/blob/main/docs/kamino-actions.md" target="_blank" rel="noreferrer">Checks</a>.</p>
 
       <p><Link href="/privacy">Privacy</Link></p>
     </article>

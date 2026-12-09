@@ -80,7 +80,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 <Logo size={18} /> Liquidation Guard
               </span>
               <span>
-                No keys, no account, no custody. One optional transaction (add collateral), signed in your wallet.{" "}
+                No keys, no account, no custody. Optional actions (add collateral, Kamino repay), signed in your wallet.{" "}
                 <TLink className="underline underline-offset-2" href="/privacy">Privacy</TLink> · <TLink className="underline underline-offset-2" href="/method">Method</TLink>
               </span>
               <span className="flex items-center gap-1 sm:ml-auto">

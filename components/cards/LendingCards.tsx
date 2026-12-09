@@ -7,7 +7,8 @@ import Card, { type CardState } from "@/components/card/Card";
 import { frame, type CardSlot } from "@/components/card/meta";
 import LiquidationHistogram from "@/components/map/LiquidationHistogram";
 import LendingBoundary from "@/components/map/LendingBoundary";
-import { ArrowDown, ArrowUp, Reset } from "@/components/ui/icons";
+import { ArrowDown, ArrowUp, Eye, Plus, Reset } from "@/components/ui/icons";
+import { lendLabel } from "./ClosestCard";
 import { usePolling } from "@/lib/hooks/usePolling";
 import { fetchLendingMap } from "@/lib/data/fetchMap";
 import { lendingFreshness } from "@/lib/data/freshness";
@@ -119,7 +120,7 @@ export function BorrowPositionsCard(slot: CardSlot) {
       }
       onRetry={L.retryAll}
     >
-      <BorrowTable rows={rows} showWallet={!b.only} highlightId={b.highlight ?? null} />
+      <BorrowTable rows={rows} showWallet={!b.only} highlightId={b.highlight ?? null} onAct={b.lendingAction} canAct={b.canActLending} />
     </Card>
   );
 }
@@ -144,7 +145,7 @@ const legsText = (legs: LendingLeg[]) =>
     .join(" + ") + (legs.length > 2 ? ` + ${legs.length - 2} more` : "");
 
 /** Lending rows in the positions-table shell (.pos: columns from 640 px of card width, stacked rows below). */
-export function BorrowTable({ rows, showWallet, highlightId }: { rows: LendingRow[]; showWallet: boolean; highlightId: string | null }) {
+export function BorrowTable({ rows, showWallet, highlightId, onAct, canAct }: { rows: LendingRow[]; showWallet: boolean; highlightId: string | null; onAct?: (rowId: string) => void; canAct?: (r: LendingRow) => boolean }) {
   if (!rows.length) return null;
   return (
     <section aria-label="Borrow positions" className="pos-wrap" data-testid="borrow-positions">
@@ -161,7 +162,7 @@ export function BorrowTable({ rows, showWallet, highlightId }: { rows: LendingRo
         </thead>
         <tbody role="rowgroup">
           {rows.map((r) => (
-            <BorrowRow key={r.rowId} r={r} showWallet={showWallet} focused={r.rowId === highlightId} />
+            <BorrowRow key={r.rowId} r={r} showWallet={showWallet} focused={r.rowId === highlightId} onAct={onAct && canAct?.(r) ? onAct : undefined} />
           ))}
         </tbody>
       </table>
@@ -169,7 +170,7 @@ export function BorrowTable({ rows, showWallet, highlightId }: { rows: LendingRo
   );
 }
 
-function BorrowRow({ r, showWallet, focused }: { r: LendingRow; showWallet: boolean; focused: boolean }) {
+function BorrowRow({ r, showWallet, focused, onAct }: { r: LendingRow; showWallet: boolean; focused: boolean; onAct?: (rowId: string) => void }) {
   const sol = r.trigger === "sol-down" || r.trigger === "sol-up";
   // SOL distance where a SOL price triggers it; otherwise the health buffer (labelled as such), never a guess.
   const shown = r.state === "unknown" ? null : sol || r.trigger === "past" ? r.distance : r.buffer;
@@ -198,6 +199,12 @@ function BorrowRow({ r, showWallet, focused }: { r: LendingRow; showWallet: bool
           )}
         </div>
         {r.protocol === "jlend" && <div className="mt-0.5 whitespace-normal text-[11px] text-ink" data-pricing-note>Kamino oracle prices (±0.3%)</div>}
+        {onAct && (
+          <button className={`btn btn-sm mt-1.5 ${lendLabel(r.wallet?.access) === "Preview" ? "" : "btn-primary"}`} onClick={() => onAct(r.rowId)} data-testid="kamino-act" aria-label={`${lendLabel(r.wallet?.access)}: ${positionPair(r)}`}>
+            {lendLabel(r.wallet?.access) === "Preview" ? <Eye size={13} /> : <Plus size={13} />}
+            {lendLabel(r.wallet?.access)}
+          </button>
+        )}
       </td>
       <td role="cell" className="num" data-l="Collateral">
         {fmtUsd(r.collateralUsd, { compact: true })}

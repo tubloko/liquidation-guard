@@ -149,9 +149,11 @@ describe("Telegram path: borrow positions (lib/lending)", () => {
     expect(thrown.errors[0]).toMatch(/Lending .*rpc 429/);
     expect(await statusText("WalletAAAA1111", { ...ok, lending: async () => ({ positions: [], depositOnly: 0, failed: {} }) })).toMatch(/no open Jupiter Perps or Phoenix positions and no borrow positions/);
   });
-  it("the alert link of a borrow position opens its wallet with the position (no add-collateral hint)", () => {
+  it("the alert link of a borrow position opens its wallet with the position; only Kamino gets the action hint", () => {
     const W = "11111111111111111111111111111112";
-    expect(alertLink("https://example.org", W, `kamino:${OBL}`)).toBe(`https://example.org/w/${W}?pos=kamino%3A${OBL}`);
+    expect(alertLink("https://example.org", W, `kamino:${OBL}`)).toBe(`https://example.org/w/${W}?pos=kamino%3A${OBL}&act=add`);
+    expect(alertLink("https://example.org", W, `marginfi:${OBL}`)).toBe(`https://example.org/w/${W}?pos=marginfi%3A${OBL}`);
+    expect(parseAlertParams(`?pos=kamino:${OBL}&act=add`)).toEqual({ pos: `kamino:${OBL}`, add: true });
     expect(parseAlertParams(`?pos=jlend:${OBL}&act=add`)).toEqual({ pos: `jlend:${OBL}`, add: false });
     expect(venueOfPosition(`marginfi:${OBL}`)).toBe("lending");
     expect(highlightCard(["closest", "borrow"], "lending")).toBe("borrow");

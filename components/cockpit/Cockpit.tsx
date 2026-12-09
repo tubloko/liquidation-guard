@@ -12,6 +12,7 @@
 // flow continues when the adapter reports that account. Watch-only wallets connect from the header.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import dynamic from "next/dynamic";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useMultiWallet, POSITIONS_MS } from "@/lib/hooks/useMultiWallet";
 import { useLending } from "@/lib/hooks/useLending";
@@ -37,6 +38,8 @@ import type { WalletSummary, WalletTag } from "@/lib/watchlist/types";
 import { SUPPORTED_COLLATERAL } from "@/lib/tx/flow";
 import { fmtPct, fmtPrice, shortAddr } from "@/lib/format";
 import AddCollateralSheet from "../collateral/AddCollateralSheet";
+// The Kamino sheet (builder, guard, math) is fetched only when a user opens it.
+const KaminoActionSheet = dynamic(() => import("../collateral/KaminoActionSheet"), { ssr: false });
 import Board from "@/components/board/Board";
 import PresetSwitch from "@/components/board/PresetSwitch";
 import TrustBar from "@/components/board/TrustBar";
@@ -55,7 +58,7 @@ import { useCopy } from "@/components/ui/hooks";
 import { riskLevel } from "@/components/ui/risk";
 import { Alert, Bell, Check, Copy, External, Plus, Swap } from "@/components/ui/icons";
 import { TLink } from "@/components/ui/RouteTransition";
-import { addLabel } from "@/components/cards/ClosestCard";
+import { addLabel, lendLabel } from "@/components/cards/ClosestCard";
 import { highlightCard, parseAlertParams, resolveAlertFocus, venueOfPosition, venueRead, type AlertParams } from "@/lib/alerts/deeplink";
 import { PRESETS } from "@/lib/layout/presets";
 import { isReducedMotion } from "@/lib/ui/motion";
@@ -321,6 +324,24 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
     />
   ) : null;
 
+  // Kamino repay / add collateral (any wallet; the sheet decides who can sign). The open sheet keeps the row it was
+  // opened with if a refresh drops it (repaid in full, or a failed read) while the wallet is open or a tx is tracked.
+  const [kamId, setKamId] = useState<string | null>(null);
+  const canActLending = useCallback((r: LendingRow) => r.protocol === "kamino", []);
+  const lastKam = useRef<LendingRow | null>(null);
+  const kamRow = kamId ? lendAll.find((r) => r.rowId === kamId) ?? (lastKam.current?.rowId === kamId ? lastKam.current : null) : null;
+  lastKam.current = kamRow;
+  const kamSheet = kamRow ? (
+    <KaminoActionSheet
+      key={kamRow.rowId}
+      row={kamRow}
+      ownerTag={tags[kamRow.owner]}
+      onSwitchWallet={stepFor(kamRow.owner) === "switch-wallet" && tags[kamRow.owner]?.via ? () => void ext.use(tags[kamRow.owner].via!) : undefined}
+      onClose={() => setKamId(null)}
+      onDone={() => lend.retry(kamRow.owner)}
+    />
+  ) : null;
+
   // Alert -> action: /w/<wallet>?pos=<position>&act=add (the link in a Telegram alert, lib/alerts/deeplink.ts).
   // The position is scrolled to and highlighted and a banner offers the add-collateral PREVIEW behind a button.
   // Nothing opens by itself: the sheet is opened only by a click, as everywhere else on this page.
@@ -344,8 +365,8 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
     const st = lend.state[initial];
     const vr = venueRead(st);
     const protocol = alertParams.pos.slice(0, alertParams.pos.indexOf(":")) as LendingProtocol;
-    return resolveAlertFocus(alertParams, initial, rowsById, { settled: vr.settled, failed: vr.failed || (vr.settled && !!st?.data?.failed[protocol]) }, () => false);
-  }, [initial, alertParams, lendAll, lend.state]);
+    return resolveAlertFocus(alertParams, initial, rowsById, { settled: vr.settled, failed: vr.failed || (vr.settled && !!st?.data?.failed[protocol]) }, canActLending);
+  }, [initial, alertParams, lendAll, lend.state, canActLending]);
   const focusedId = alertFocus?.row?.id ?? lendFocus?.row?.id ?? null;
   const dismissAlert = useCallback(() => {
     setAlertParams({ pos: null, add: false });
@@ -477,6 +498,8 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
     select,
     addCollateral: setAddId,
     canAdd,
+    lendingAction: setKamId,
+    canActLending,
     onRowAlert,
     retry: multi.retry,
     retryAll,
@@ -637,6 +660,11 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
               </span>
             )}
             <span className="flex items-center gap-1.5">
+              {lendFocus.offerAdd && lendFocus.row && (
+                <button className="btn btn-sm btn-primary" onClick={() => setKamId(lendFocus.row!.rowId)}>
+                  {lendLabel(lendFocus.row.wallet?.access)}
+                </button>
+              )}
               {lendFocus.row && !focusCardId && (
                 <button className="btn btn-sm" onClick={() => changePreset("borrower")}>
                   Show Borrow positions
@@ -672,6 +700,7 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
 
       {/* Portal to <body>: any ancestor with transform/filter/backdrop-filter would otherwise clip a fixed sheet. */}
       {addSheet && typeof document !== "undefined" ? createPortal(addSheet, document.body) : null}
+      {kamSheet && typeof document !== "undefined" ? createPortal(kamSheet, document.body) : null}
 
     </div>
   );
