@@ -1,4 +1,7 @@
-# Liquidation Guard
+# Krok Labs
+
+Liquidation risk cockpit for Solana. **Liquidation Guard** is its protect feature: alerts (in-tab and Telegram) and
+the add-collateral / Kamino repay sheets you sign in your own wallet.
 
 A risk cockpit for Solana perps traders. Paste a wallet (or connect Solflare / Phantom, public key only) and see
 every **Jupiter Perps** and **Phoenix** position in one table: exact liquidation price, distance from the mark, PnL, and
