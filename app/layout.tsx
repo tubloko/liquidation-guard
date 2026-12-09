@@ -14,6 +14,8 @@ import { MOTION_SCRIPT } from "@/lib/ui/motion";
 import { Github, Layers, Logo } from "@/components/ui/icons";
 import SiteAnalytics from "@/components/SiteAnalytics";
 import { ButtonLink } from "@/components/ui/Button";
+import Feedback from "@/components/feedback/Feedback";
+import FeedbackLink from "@/components/feedback/FeedbackLink";
 
 const sans = Geist({ subsets: ["latin"], variable: "--font-sans-loaded", display: "swap" });
 const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-mono-loaded", display: "swap" });
@@ -65,6 +67,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               </ButtonLink>
               <WalletsLink />
               <div className="ml-auto flex items-center gap-1">
+                <FeedbackLink place="header" />
                 <MarkTicker className="mr-1" />
                 <RpcSettingsButton header />
                 <ThemeToggle className="hidden sm:inline-flex" />
@@ -75,14 +78,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <main id="main" className="mx-auto max-w-6xl px-4 py-6 sm:py-8">
             {children}
           </main>
-          <footer className="mx-auto mt-8 max-w-6xl px-4 py-6 text-[13px] text-muted">
+          {/* pb-24: room under the last line for the floating Feedback button */}
+          <footer className="mx-auto mt-8 max-w-6xl px-4 pt-6 pb-24 text-[13px] text-muted">
             <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
               <span className="flex items-center gap-2">
                 <Logo size={18} /> Liquidation Guard
               </span>
               <span>
                 No keys, no account, no custody. Optional actions (add collateral, Kamino repay), signed in your wallet.{" "}
-                <TLink className="underline underline-offset-2" href="/privacy">Privacy</TLink> · <TLink className="underline underline-offset-2" href="/method">Method</TLink>
+                <TLink className="underline underline-offset-2" href="/privacy">Privacy</TLink> · <TLink className="underline underline-offset-2" href="/method">Method</TLink> · <FeedbackLink place="footer" />
               </span>
               <span className="flex items-center gap-1 sm:ml-auto">
                 <MotionToggle />
@@ -94,6 +98,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </div>
             <p className="mt-3 max-w-3xl">Data: Solana mainnet · Powered by Jupiter · Phoenix. Not financial advice.</p>
           </footer>
+          <Feedback />
         </WalletProvider>
         <SiteAnalytics />
       </body>

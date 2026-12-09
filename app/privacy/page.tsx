@@ -36,6 +36,9 @@ export default function PrivacyPage() {
       <h2 id="waitlist">Pro alerts waitlist</h2>
       <p>If you leave a contact, we store the Telegram username or e-mail address, the time and version of your consent and the page it came from, for up to 12 months, to tell you once when Pro alerts open. No IP address, user agent or cookie is stored with it; a salted hash of your IP address is counted for one hour as abuse protection, then expires. You can delete it at any time from the same form.</p>
 
+      <h2 id="feedback">Feedback</h2>
+      <p>What you write in the Feedback form is sent to the developer&apos;s Telegram chat, together with the tags you pick, the contact you leave (optional), the page, the theme, a screen-size group (phone, tablet or desktop), the browser family and the app version. On a wallet page the address is sent only if you tick &ldquo;Attach the wallet on this page&rdquo;; otherwise the page is sent as <span className="num">/w/[address]</span>. A copy is kept in this site&apos;s Upstash Redis database: at most the 500 newest messages, all deleted 180 days after the latest one. No IP address, user agent or cookie is stored; a salted hash of your IP address is counted for one hour as abuse protection, then expires. Messages you write to the bot directly are forwarded to the same chat. To have yours deleted, ask in the same chat or form.</p>
+
       <p><Link href="/method">How this is computed</Link></p>
     </article>
   );
