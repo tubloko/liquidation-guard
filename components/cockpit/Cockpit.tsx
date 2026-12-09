@@ -41,6 +41,8 @@ import AddCollateralSheet from "../collateral/AddCollateralSheet";
 // The Kamino / marginfi sheets (builder, guard, math) are fetched only when a user opens one.
 const KaminoActionSheet = dynamic(() => import("../collateral/KaminoActionSheet"), { ssr: false });
 const MarginfiActionSheet = dynamic(() => import("../collateral/MarginfiActionSheet"), { ssr: false });
+// Phones get a focused view of /w/<wallet> instead of the board (lib/layout/phone.ts); fetched only there.
+const PhoneView = dynamic(() => import("../phone/PhoneView"), { ssr: false, loading: () => <PhoneLoading /> });
 import Board from "@/components/board/Board";
 import PresetSwitch from "@/components/board/PresetSwitch";
 import TrustBar from "@/components/board/TrustBar";
@@ -57,13 +59,15 @@ import { useExtensionSwitch } from "@/components/wallet/useExtensionSwitch";
 import { RpcSettingsButton, useCustomRpc } from "@/components/settings/RpcSettings";
 import { useCopy } from "@/components/ui/hooks";
 import { riskLevel } from "@/components/ui/risk";
-import { Alert, Bell, Check, Copy, External, Plus, Swap } from "@/components/ui/icons";
+import { Alert, Bell, Check, Copy, External, Plus, Spinner, Swap } from "@/components/ui/icons";
 import { addLabel, lendLabel } from "@/components/cards/ClosestCard";
 import { highlightCard, parseAlertParams, resolveAlertFocus, venueOfPosition, venueRead, type AlertParams } from "@/lib/alerts/deeplink";
 import { PRESETS } from "@/lib/layout/presets";
 import { isReducedMotion } from "@/lib/ui/motion";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Tile } from "@/components/ui/primitives";
+import { usePhoneView } from "@/lib/hooks/usePhoneView";
+import type { PhoneAlert } from "@/components/phone/PhoneView";
 import { trackWallets } from "@/lib/metrics/client";
 import { BASE58_ADDRESS, type WalletVenue } from "@/lib/metrics/shared";
 
@@ -421,6 +425,13 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusedId, focusCardId, hydrated]);
+  // Phone view (/w/<wallet> only): after hydration, on a phone, unless this device chose the full board.
+  // Before that (server HTML, hydration) phone widths hide the desktop head and board skeleton in CSS and show the
+  // phone's one loading line, so a phone never flashes the board first.
+  const phoneView = usePhoneView();
+  const onWalletPage = !!initial && !manager;
+  const showPhone = onWalletPage && hydrated && phoneView.phone && phoneView.choice === "phone";
+  const phonePending = onWalletPage && !hydrated;
   const customRpc = useCustomRpc() !== null;
   const sel = only ? tags[only] : null;
   const [copied, copy] = useCopy();
@@ -475,6 +486,13 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
   );
   const retryAll = useCallback(() => shown.forEach((a) => (multi.retry(a), gmt.retry(a))), [shownKey, multi.retry, gmt.retry]); // eslint-disable-line react-hooks/exhaustive-deps
   const retryLending = useCallback(() => shown.forEach((a) => lend.retry(a)), [shownKey, lend.retry]); // eslint-disable-line react-hooks/exhaustive-deps
+  const retryEverything = useCallback(() => (retryAll(), retryLending()), [retryAll, retryLending]);
+  // The alert link as the phone view needs it: the open row's id, or why it is missing.
+  const phoneAlert = useMemo<PhoneAlert | null>(() => {
+    if (alertFocus) return { id: alertFocus.row?.id ?? null, missing: alertFocus.missing, venue: { jupiter: "Jupiter Perps", phoenix: "Phoenix", gmtrade: "GMTrade", lending: "Lending" }[venueOfPosition(alertParams.pos!)] };
+    if (lendFocus) return { id: lendFocus.row?.rowId ?? null, missing: lendFocus.missing, venue: "Lending" };
+    return null;
+  }, [alertFocus, lendFocus, alertParams.pos]);
   const lendLoading = lendRows.length === 0 && (lendState.pending > 0 || shown.some((a) => !lend.state[a]?.data && !lend.state[a]?.error));
   const depositOnly = shown.reduce((s, a) => s + (lend.state[a]?.data?.depositOnly ?? 0), 0);
   const select = useCallback((a: string | "all") => setFilter(a), []);
@@ -539,7 +557,31 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
   if (watchlist.loaded && addresses.length === 0) return <EmptyWatchlist />;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4" data-phone-pending={phonePending || undefined}>
+      {phonePending && (
+        <p className="phone-pending min-h-11 items-center gap-2 text-[13px] text-muted">
+          <Spinner size={14} /> Reading positions…
+        </p>
+      )}
+      {showPhone ? (
+        <PhoneView
+          wallet={sel ?? undefined}
+          rows={rows}
+          lending={lendRows}
+          canAdd={canAdd}
+          canActLending={canActLending}
+          onAdd={setAddId}
+          onLend={setKamId}
+          alert={phoneAlert}
+          loadingFirst={loadingFirst}
+          lendLoading={lendLoading}
+          incomplete={incomplete}
+          marksError={marks.error}
+          onRetry={retryEverything}
+          onFullView={() => phoneView.setChoice("full")}
+        />
+      ) : (
+      <>
       <section className="pagehead">
         <div className="min-w-0">
           {sel ? (
@@ -717,15 +759,27 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
           <Alert size={14} /> Jupiter mark prices unavailable: distances are not shown.
         </Tile>
       )}
+      </>
+      )}
 
       {/* Headless: alerts run for every scope whatever the board shows (even a layout without the Alerts card). */}
       <AlertRunner rows={alertRows} wallets={addresses} />
-      <BoardProvider value={board}>
-        <Board ref={boardRef} layout={waitlistEnabled ? visible : { ...visible, order: visible.order.filter((id) => id !== "pro") }} more={waitlistEnabled ? more : more?.filter((id) => id !== "pro")} onReveal={reveal} hydrated={hydrated} />
-      </BoardProvider>
-      <p className="sr-only" aria-live="polite">
-        {said}
-      </p>
+      {!showPhone && (
+        <>
+          <BoardProvider value={board}>
+            <Board ref={boardRef} layout={waitlistEnabled ? visible : { ...visible, order: visible.order.filter((id) => id !== "pro") }} more={waitlistEnabled ? more : more?.filter((id) => id !== "pro")} onReveal={reveal} hydrated={hydrated} />
+          </BoardProvider>
+          <p className="sr-only" aria-live="polite">
+            {said}
+          </p>
+          {/* A phone that chose the full board can go back to the phone view (the choice is kept per device). */}
+          {onWalletPage && hydrated && phoneView.phone && (
+            <Button variant="ghost" size="lg" className="self-center" onClick={() => phoneView.setChoice("phone")} data-testid="phone-view-toggle">
+              Phone view
+            </Button>
+          )}
+        </>
+      )}
 
       {/* Portal to <body>: any ancestor with transform/filter/backdrop-filter would otherwise clip a fixed sheet. */}
       {addSheet && typeof document !== "undefined" ? createPortal(addSheet, document.body) : null}
@@ -742,5 +796,14 @@ function EmptyWatchlist() {
       <p className="text-[15px] text-muted">Paste an address or connect a wallet. The list stays in this browser.</p>
       <AddressInput />
     </section>
+  );
+}
+
+/** While the phone view's code arrives: its one loading line. */
+function PhoneLoading() {
+  return (
+    <p role="status" className="flex min-h-11 items-center gap-2 text-[13px] text-muted">
+      <Spinner size={14} /> Reading positions…
+    </p>
   );
 }

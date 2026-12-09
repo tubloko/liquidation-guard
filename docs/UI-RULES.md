@@ -19,6 +19,9 @@ a preset, or a step inside an existing flow — never as one more block on every
 4. **Hide what does not apply.** No empty cards for venues the wallet does not use; no controls
    for actions the viewer cannot take.
 5. **When in doubt, leave it out of the default** and watch the feedback.
+6. **Phones get the phone view** of `/w/<wallet>` (`components/phone/PhoneView.tsx`, rules in `lib/layout/phone.ts`):
+   the closest position (or the one an alert named) with its one action, one row per other position, "Full view" for
+   the board. Nothing else goes into it; a new card lives on the board.
 
 ## Text
 

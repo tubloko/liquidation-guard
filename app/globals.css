@@ -965,6 +965,14 @@ body:has([role="dialog"][aria-modal="true"]) .fab { display: none; }
   align-items: flex-end;
   gap: 14px 18px;
 }
+/* Phone view of /w/<wallet> (lib/layout/phone.ts): until the client has decided between the phone view and the board
+   (server HTML, hydration), phone widths show one loading line instead of the desktop head and the board skeleton. */
+.phone-pending { display: none; }
+@media (max-width: 640px) {
+  [data-phone-pending] > .pagehead,
+  [data-phone-pending] > .board { display: none; }
+  [data-phone-pending] > .phone-pending { display: flex; }
+}
 .trustbar {
   display: flex;
   flex-wrap: wrap;

@@ -38,6 +38,12 @@ export function RiskBadge({ level, label }: { level: RiskLevel; label?: string }
   );
 }
 
+/** The level's icon alone (decorative: the level is also given as text next to it). */
+export function RiskIcon({ level, size = 14, className }: { level: RiskLevel; size?: number; className?: string }) {
+  const { Icon } = META[level];
+  return <Icon size={size} strokeWidth={2.2} className={className} />;
+}
+
 /** Sparkline-style distance bar: left edge = liquidation, ticks at 5% and 10%, full at 40%+. Decorative (text is beside it).
  *  The fill is scaled with a transform (--v), never resized: a tick costs no layout. */
 export function DistanceBar({ distance, level, className = "" }: { distance: number | null; level: RiskLevel; className?: string }) {

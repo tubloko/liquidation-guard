@@ -78,7 +78,8 @@ describe("alert wiring", () => {
   const read = (f: string) => fs.readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
   it("the check lives in the cockpit, outside the board; cards are only UI", () => {
     const cockpit = read("components/cockpit/Cockpit.tsx");
-    expect(cockpit).toMatch(/<AlertRunner rows=\{alertRows\} wallets=\{addresses\} \/>\s*<BoardProvider/);
+    // outside the board and outside the phone view switch: tab alerts run in both views
+    expect(cockpit).toMatch(/<AlertRunner rows=\{alertRows\} wallets=\{addresses\} \/>\s*\{!showPhone && \(\s*<>\s*<BoardProvider/);
     // every wallet's rows, not the selected wallet's
     expect(cockpit).toMatch(/const alertRows = useMemo<AlertRow\[\]>\(\s*\(\) => \[\s*\.\.\.all\.rows\.map/);
     // and every wallet's borrow positions (lib/lending/rows.ts lendingWatched), not the selected wallet's
