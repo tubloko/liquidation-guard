@@ -62,9 +62,9 @@ export interface BoardData {
   select: (address: string | "all") => void;
   addCollateral: (id: string) => void;
   canAdd: (r: { id: string }) => boolean;
-  /** Open the Kamino repay / add-collateral sheet for a borrow row (rowId); absent where acting is not possible. */
+  /** Open the Kamino / marginfi repay / add-collateral sheet for a borrow row (rowId); absent where acting is not possible. */
   lendingAction?: (rowId: string) => void;
-  /** The borrow row can be acted on here (Kamino obligations). */
+  /** The borrow row can be acted on here (Kamino obligations, marginfi main-group accounts). */
   canActLending?: (r: LendingRow) => boolean;
   /** Bell on a position row: opens the alert settings of that position's wallet. */
   onRowAlert?: (id: string) => void;

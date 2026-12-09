@@ -86,7 +86,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 <BrandIcon size={16} /> Krok Labs
               </span>
               <span>
-                No keys, no account, no custody. Optional actions (add collateral, Kamino repay), signed in your wallet.{" "}
+                No keys, no account, no custody. Optional actions (add collateral, Kamino and marginfi repay), signed in your wallet.{" "}
                 <TLink className="underline underline-offset-2" href="/privacy">Privacy</TLink> · <TLink className="underline underline-offset-2" href="/method">Method</TLink> · <FeedbackLink place="footer" />
               </span>
               <span className="flex items-center gap-1 sm:ml-auto">

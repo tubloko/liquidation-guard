@@ -202,7 +202,7 @@ function BorrowRow({ r, showWallet, focused, onAct }: { r: LendingRow; showWalle
         </div>
         {r.protocol === "jlend" && <div className="mt-0.5 whitespace-normal text-[11px] text-ink" data-pricing-note>Kamino oracle prices (±0.3%)</div>}
         {onAct && (
-          <Button variant={lendLabel(r.wallet?.access) === "Preview" ? "secondary" : "primary"} size="sm" className="mt-1.5" onClick={() => onAct(r.rowId)} data-testid="kamino-act" aria-label={`${lendLabel(r.wallet?.access)}: ${positionPair(r)}`}>
+          <Button variant={lendLabel(r.wallet?.access) === "Preview" ? "secondary" : "primary"} size="sm" className="mt-1.5" onClick={() => onAct(r.rowId)} data-testid="lending-act" aria-label={`${lendLabel(r.wallet?.access)}: ${positionPair(r)}`}>
             {lendLabel(r.wallet?.access) === "Preview" ? <Eye size={13} /> : <Plus size={13} />}
             {lendLabel(r.wallet?.access)}
           </Button>

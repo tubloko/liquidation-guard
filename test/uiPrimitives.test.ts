@@ -31,7 +31,7 @@ const ALLOW: Allow[] = [
   { file: "components/map/MapView.tsx", kind: "stroke", token: "border-t", count: 2, reason: "row separators of the clusters and lending tables (4+ columns)" },
   { file: "components/whatif/WhatIfPanel.tsx", kind: "stroke", token: "border-b", count: 1, reason: "row separators of the positions-at-this-price table (6 columns)" },
   { file: "components/collateral/AddCollateralSheet.tsx", kind: "stroke", token: "border", count: 1, reason: "state outline: simulation / send error (danger)" },
-  { file: "components/collateral/KaminoActionSheet.tsx", kind: "stroke", token: "border", count: 1, reason: "state outline: simulation / send error (danger)" },
+  { file: "components/collateral/LendingActionSheet.tsx", kind: "stroke", token: "border", count: 1, reason: "state outline: simulation / send error (danger)" },
   { file: "components/watchlist/WatchlistPanel.tsx", kind: "stroke", token: "ring-1", count: 3, reason: "state outline: the selected wallet (row, chip link, chip button)" },
   { file: "components/watchlist/WatchlistPanel.tsx", kind: "stroke", token: "ring-2", count: 1, reason: "state outline: the chosen colour in the label editor" },
   // classes
@@ -186,7 +186,7 @@ describe("modal shells keep focus inside and return it", () => {
   });
   it("the RPC dialog and both sheets are built on the shells", () => {
     expect(fs.readFileSync(path.join(ROOT, "components/settings/RpcSettings.tsx"), "utf8")).toContain("<Dialog");
-    for (const f of ["components/collateral/AddCollateralSheet.tsx", "components/collateral/KaminoActionSheet.tsx"]) expect(fs.readFileSync(path.join(ROOT, f), "utf8")).toContain("<Sheet");
+    for (const f of ["components/collateral/AddCollateralSheet.tsx", "components/collateral/LendingActionSheet.tsx"]) expect(fs.readFileSync(path.join(ROOT, f), "utf8")).toContain("<Sheet");
   });
 });
 
