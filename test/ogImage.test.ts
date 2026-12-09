@@ -147,3 +147,11 @@ describe("opengraph-image route", () => {
     expect(b).toEqual(a);
   }, 30_000);
 });
+
+describe("home card (app/opengraph-image.tsx)", () => {
+  it("names no venue: the tagline covers perps and lending", () => {
+    const src = fs.readFileSync(path.join(dataDir, "..", "..", "app", "opengraph-image.tsx"), "utf8");
+    expect(src).not.toMatch(/Jupiter Perps \+ Phoenix/);
+    expect(src).toContain("<OgTagline />");
+  });
+});

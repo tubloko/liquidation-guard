@@ -1,6 +1,6 @@
 // Static Open Graph / Twitter card (1200×630), rendered at build time. Brand block top-left and tagline bottom-left
 // with the chains line under it (lib/og/brand.tsx, the brand's OG template); the headline and the bars between them. The bars are a decorative
-// motif, not data.
+// motif, not data. No venue chip: the product covers perps and lending, which the tagline already says.
 import { ImageResponse } from "next/og";
 import { OG, OgLockup, OgTagline, TAGLINE_BLOCK_TOP } from "@/lib/og/brand";
 
@@ -19,7 +19,6 @@ export default function OgImage() {
         <div style={{ position: "absolute", left: 72, top: 64, display: "flex" }}>
           <OgLockup />
         </div>
-        <div style={{ position: "absolute", right: 72, top: 84, fontSize: 22, color: OG.muted, display: "flex" }}>Jupiter Perps + Phoenix</div>
         <div style={{ position: "absolute", left: 72, right: 72, top: 190, display: "flex", flexDirection: "column" }}>
           <div style={{ fontSize: 70, fontWeight: 700, letterSpacing: -3, lineHeight: 1.04, display: "flex", flexDirection: "column" }}>
             <span>Know your liquidation price</span>
