@@ -151,7 +151,7 @@ export default function PhoneView(p: PhoneViewProps) {
         </section>
       )}
 
-      <Button variant="ghost" size="lg" className="mt-2 self-center" onClick={p.onFullView} data-testid="full-view">
+      <Button variant="ghost" size="lg" className="mt-2 mb-16 self-center" onClick={p.onFullView} data-testid="full-view">
         <Expand size={15} /> Full view
       </Button>
     </div>
