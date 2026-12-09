@@ -20,7 +20,7 @@ const BUNDLED: Record<string, () => Promise<unknown>> = {
   "lending-SOL.json": () => import("../../public/data/lending-SOL.json").then((m) => m.default),
 };
 
-async function newest<T extends { generatedAt: string }>(
+export async function newest<T extends { generatedAt: string }>(
   file: string,
   read: ((x: unknown) => x is T) | ((x: unknown) => T | null),
   fetchImpl: Fetch,
