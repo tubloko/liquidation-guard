@@ -1216,6 +1216,21 @@ table.pos {
 ::view-transition-old(topbar),
 ::view-transition-new(topbar) { animation: none; }
 
+/* ---- Krok Labs brand (components/ui/Brand.tsx) -------------------------------------------------------------------
+   Inline SVG mapped to the app tokens. Ambient 10 s loop on the two treads: the accent tread steps up-forward, the
+   first follows half a cycle later; rest pose = the static lockup. A hidden tab pauses it (--kl-play, set by
+   LOGO_PLAY_SCRIPT); Reduce motion stops it (below). .kl-m comes after .kl-t1/.kl-t2: the animation shorthand resets
+   the play state, so the pause hook must win by order. */
+.kl-logo { --kl-ink: var(--text); --kl-accent: var(--accent); --kl-muted: var(--muted); display: block; flex: none; overflow: visible; }
+.kl-i { fill: var(--kl-ink); }
+.kl-a { fill: var(--kl-accent); }
+.kl-u { fill: var(--kl-muted); }
+.kl-t1 { animation: kl-t1 10s ease-in-out infinite; }
+.kl-t2 { animation: kl-t2 10s ease-in-out infinite; }
+.kl-m { animation-play-state: var(--kl-play, running); }
+@keyframes kl-t1 { 0%, 50%, 100% { transform: translate(0, 0); } 75% { transform: translate(3px, -3px); } }
+@keyframes kl-t2 { 0%, 50%, 100% { transform: translate(0, 0); } 25% { transform: translate(3px, -3px); } }
+
 /* ---- Waterline: landing (components/home) ----------------------------------------------------------------------
    Display serif only here and only for headlines; italic --muted is the second voice inside a headline. */
 .landing .display {
@@ -1591,6 +1606,7 @@ html:not([data-motion="full"]) .rv {
 [data-motion="reduce"] .card.spot::before { display: none; }
 [data-motion="reduce"] .tick-up,
 [data-motion="reduce"] .tick-down { animation: none; }
+[data-motion="reduce"] .kl-m { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   html:not([data-motion]) *,
   html:not([data-motion]) *::before,
@@ -1603,6 +1619,7 @@ html:not([data-motion="full"]) .rv {
   }
   html:not([data-motion]) .role.in:hover,
   html:not([data-motion]) .role.in:active { transform: none; }
+  html:not([data-motion]) .kl-m { animation: none; }
 }
 
 @media (forced-colors: active) {

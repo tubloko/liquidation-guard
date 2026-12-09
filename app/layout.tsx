@@ -10,8 +10,9 @@ import { RpcSettingsButton } from "@/components/settings/RpcSettings";
 import MotionToggle from "@/components/ui/MotionToggle";
 import RouteTransition, { TLink } from "@/components/ui/RouteTransition";
 import MarkTicker from "@/components/ui/MarkTicker";
-import { MOTION_SCRIPT } from "@/lib/ui/motion";
-import { Github, Layers, Logo } from "@/components/ui/icons";
+import { LOGO_PLAY_SCRIPT, MOTION_SCRIPT } from "@/lib/ui/motion";
+import { Github, Layers } from "@/components/ui/icons";
+import { BrandIcon, BrandLockup, BrandMark } from "@/components/ui/Brand";
 import SiteAnalytics from "@/components/SiteAnalytics";
 import { ButtonLink } from "@/components/ui/Button";
 import Feedback from "@/components/feedback/Feedback";
@@ -20,17 +21,20 @@ import FeedbackLink from "@/components/feedback/FeedbackLink";
 const sans = Geist({ subsets: ["latin"], variable: "--font-sans-loaded", display: "swap" });
 const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-mono-loaded", display: "swap" });
 
+const BRAND = "Krok Labs";
+const TAGLINE = "Liquidation risk cockpit for Solana";
+// Domain stays until the release (docs/release-checklist.md): kroklabs.com replaces it there.
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://solana-liquidation-guard.vercel.app";
 const DESCRIPTION =
   "Every Jupiter Perps and Phoenix position of a wallet on one screen: exact liquidation price, distance, carry per hour, and the real on-chain positions that get liquidated before you. No keys or accounts; reads only, except adding collateral, which you sign in your own wallet.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
-  title: { default: "Liquidation Guard — Solana perps liquidation cockpit", template: "%s · Liquidation Guard" },
+  title: { default: `${BRAND} — ${TAGLINE}`, template: `%s · ${BRAND}` },
   description: DESCRIPTION,
-  applicationName: "Liquidation Guard",
-  openGraph: { title: "Liquidation Guard", description: DESCRIPTION, type: "website", siteName: "Liquidation Guard" },
-  twitter: { card: "summary_large_image", title: "Liquidation Guard", description: DESCRIPTION },
+  applicationName: BRAND,
+  openGraph: { title: BRAND, description: DESCRIPTION, type: "website", siteName: BRAND },
+  twitter: { card: "summary_large_image", title: BRAND, description: DESCRIPTION },
 };
 
 export const viewport: Viewport = {
@@ -44,7 +48,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" data-theme="dark" className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: `${THEME_SCRIPT};${MOTION_SCRIPT}` }} />
+        <script dangerouslySetInnerHTML={{ __html: `${THEME_SCRIPT};${MOTION_SCRIPT};${LOGO_PLAY_SCRIPT}` }} />
       </head>
       <body className="min-h-screen">
         <div className="backdrop" aria-hidden />
@@ -55,11 +59,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <WalletProvider>
           <header className="topbar sticky top-0 z-30 bg-[color-mix(in_srgb,var(--bg)_82%,transparent)] backdrop-blur-md">
             <nav className="mx-auto flex h-14 max-w-6xl items-center gap-1 px-4 sm:gap-2" aria-label="Main">
-              <TLink href="/" aria-label="Liquidation Guard, home" className="mr-1 flex items-center gap-2 rounded-lg py-1 pr-2 font-semibold tracking-tight sm:mr-3">
-                <Logo size={26} />
-                <span className="hidden whitespace-nowrap text-[15px] min-[480px]:inline">
-                  Liquidation<span className="text-muted"> Guard</span>
-                </span>
+              <TLink href="/" aria-label="Krok Labs, home" className="mr-1 flex items-center rounded-lg p-1 sm:mr-3">
+                <BrandMark className="h-7 w-7 min-[480px]:hidden" />
+                <BrandLockup className="hidden h-7 w-[107px] min-[480px]:block" />
               </TLink>
               <ButtonLink href="/map/SOL" variant="ghost" size="sm">
                 <Layers size={15} className="hidden min-[400px]:block" />
@@ -82,7 +84,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <footer className="mx-auto mt-8 max-w-6xl px-4 pt-6 pb-24 text-[13px] text-muted">
             <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
               <span className="flex items-center gap-2">
-                <Logo size={18} /> Liquidation Guard
+                <BrandIcon size={16} /> Krok Labs
               </span>
               <span>
                 No keys, no account, no custody. Optional actions (add collateral, Kamino repay), signed in your wallet.{" "}

@@ -13,6 +13,12 @@ export function resolveMotion(stored: string | null | undefined, systemReduce: b
 /** Runs in <head> before first paint (same rule as resolveMotion; tested against it). */
 export const MOTION_SCRIPT = `(function(){var m=null;try{m=localStorage.getItem("${MOTION_KEY}")}catch(e){}var s=false;try{s=!!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches)}catch(e){}document.documentElement.dataset.motion=m==="reduce"||m==="full"?m:s?"reduce":"full"})()`;
 
+/**
+ * Pauses the header logo loop while the tab is hidden (CPU): --kl-play on <html>, read by .kl-m in app/globals.css.
+ * Runs in <head> with the scripts above; a page that opens in a background tab starts paused.
+ */
+export const LOGO_PLAY_SCRIPT = `(function(){var d=document,r=d.documentElement;function s(){r.style.setProperty("--kl-play",d.hidden?"paused":"running")}s();d.addEventListener("visibilitychange",s)})()`;
+
 /** Effective setting on the client. Without the attribute (script did not run) the system setting applies. */
 export function isReducedMotion(): boolean {
   if (typeof document === "undefined") return false;

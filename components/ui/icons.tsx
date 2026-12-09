@@ -16,17 +16,6 @@ const base = ({ size = 16, ...p }: P) => ({
   ...p,
 });
 
-/** Brand mark: a shield whose lower part is cut by the liquidation line. */
-export function Logo({ size = 24, ...p }: P) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden focusable={false} {...p}>
-      <rect width="32" height="32" rx="8" fill="var(--accent)" />
-      <path d="M16 5.5 7.5 8.8v6.7c0 5.2 3.5 9.2 8.5 11 5-1.800 8.500-5.800 8.500-11V8.800L16 5.500Z" fill="var(--accent-ink)" />
-      <path d="M9.500 18.500h4l2-5 2.500 7 1.500-2h3" stroke="var(--accent)" strokeWidth="1.900" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
 export const Check = (p: P) => <svg {...base(p)}><path d="m5 12.500 4.500 4.500L19 7.500" /></svg>;
 export const CheckCircle = (p: P) => <svg {...base(p)}><circle cx="12" cy="12" r="9" /><path d="m8.500 12.300 2.500 2.500 4.500-5" /></svg>;
 export const Eye = (p: P) => <svg {...base(p)}><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12Z" /><circle cx="12" cy="12" r="2.800" /></svg>;
