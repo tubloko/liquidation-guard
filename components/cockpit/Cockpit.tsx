@@ -63,6 +63,8 @@ import { PRESETS } from "@/lib/layout/presets";
 import { isReducedMotion } from "@/lib/ui/motion";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Tile } from "@/components/ui/primitives";
+import { trackWallets } from "@/lib/metrics/client";
+import { BASE58_ADDRESS, type WalletVenue } from "@/lib/metrics/shared";
 
 const EMPTY = {};
 const VENUE_LABEL = { jupiter: "Jupiter", phoenix: "Phoenix", gmtrade: "GMTrade" } as const;
@@ -198,6 +200,29 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
     for (const a of addresses) out.push(...lendingRows(a, lend.state[a], clock, tags[a]));
     return out.sort(byLendingRisk);
   }, [addresses, lend.state, tags, clock]);
+  // Usage counts (lib/metrics): each wallet shown and the venues it has positions on, once per page load, after the
+  // first reads settle. The server keeps only a weekly-salted hash of the address in a HyperLogLog.
+  const walletVenues = useMemo(
+    () =>
+      addresses
+        .filter((a) => BASE58_ADDRESS.test(a))
+        .map((a) => {
+          const v = new Set<WalletVenue>();
+          for (const r of rowsBy.get(a) ?? []) v.add(r.venue);
+          for (const r of lendAll) if (r.owner === a) v.add(r.protocol);
+          return `${a}:${[...v].sort().join(",")}`;
+        })
+        .join(" "),
+    [addresses, rowsBy, lendAll],
+  );
+  useEffect(() => {
+    if (!walletVenues) return;
+    const t = setTimeout(() => trackWallets(walletVenues.split(" ").map((s) => {
+      const [a, v] = s.split(":");
+      return { a, v: v ? (v.split(",") as WalletVenue[]) : [] };
+    })), 5000);
+    return () => clearTimeout(t);
+  }, [walletVenues]);
   const summaries = useMemo(() => {
     const out: Record<string, WalletSummary> = {};
     for (const a of addresses) {

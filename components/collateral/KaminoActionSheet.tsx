@@ -4,6 +4,7 @@
 // sign in the connected wallet -> confirmed. Loaded only when opened (next/dynamic in the cockpit).
 // The sign button exists only when the connected wallet owns the obligation AND the guard and simulation passed.
 import { useEffect, useMemo, useRef, useState } from "react";
+import { trackAction } from "@/lib/metrics/client";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { fmtPct, fmtPrice, fmtUsd, shortAddr } from "@/lib/format";
 import { formatUnits, parseAmount } from "@/lib/tx/flow";
@@ -81,6 +82,8 @@ export default function KaminoActionSheet({ row, onClose, onDone, ownerTag, onSw
       })
       .catch((e) => setLoadErr(e instanceof Error ? e.message : String(e)));
   };
+  // Usage counts (lib/metrics): the sheet opened, a simulation finished, a signed transaction was sent. Counts only.
+  useEffect(() => trackAction("kamino.preview"), []);
   useEffect(() => {
     load();
     const rec = loadKPending(obligation);
@@ -170,6 +173,7 @@ export default function KaminoActionSheet({ row, onClose, onDone, ownerTag, onSw
       setFresh(f);
       setNow(Date.now());
       setPhase({ k: "ready", p: prepared });
+      trackAction("kamino.simulate");
     } catch (e) {
       if (!ctrl.current.signal.aborted) setPhase({ k: "error", msg: e instanceof Error ? e.message : String(e) });
     }
@@ -203,6 +207,7 @@ export default function KaminoActionSheet({ row, onClose, onDone, ownerTag, onSw
       setPhase({ k: "error", msg: "This browser blocks local storage, so the app cannot remember the transaction across a reload and cannot guarantee it will not send a second one. Nothing was sent." });
       return;
     }
+    trackAction("kamino.sign");
     watch(rec, v.base64, p);
   };
 

@@ -30,6 +30,9 @@ export default function PrivacyPage() {
       <h2 id="analytics">Analytics</h2>
       <p>Page views are counted with Vercel Web Analytics: no cookies, and wallet addresses are removed from the page address before it is counted.</p>
 
+      <h2 id="usage">Usage counts</h2>
+      <p>We count, in this site&apos;s Upstash Redis database: page views by section (such as <span className="num">/w</span> or <span className="num">/map</span>, never the full address), how often the add-collateral and Kamino sheets are opened, simulated and signed, and how many distinct wallets the cockpit shows per day and week, in total and per venue. For that, the address goes to our server, which counts only a hash of it keyed with a random salt that changes every week and is deleted after it. The counter keeps no list of wallets, so no address can be read back or matched across weeks. No cookie, IP address or user agent is stored; a salted hash of your IP address is counted for one hour as abuse protection. Counts are kept for 10 weeks. With Do Not Track or Global Privacy Control on in your browser, nothing is sent.</p>
+
       <h2 id="telegram">Telegram alerts</h2>
       <p>Subscribing stores the chat id, the wallet address and your threshold, so the bot can message you. <span className="num">/stop</span> in the chat deletes them.</p>
 

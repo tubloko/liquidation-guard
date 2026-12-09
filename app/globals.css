@@ -1626,3 +1626,14 @@ html:not([data-motion="full"]) .rv {
   .gauge > i { background: CanvasText; }
   .badge { border: 1px solid CanvasText; }
 }
+
+/* ---- Long-form code samples (/developers) ------------------------------------------------------------------------- */
+.prose-page pre {
+  overflow-x: auto;
+  max-height: 32rem;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--surface); /* --surface-2 equals the page background in light */
+  color: var(--text);
+  font: 13px/1.5 var(--font-mono);
+}
