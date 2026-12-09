@@ -12,7 +12,7 @@ export function WalletDot({ color, size = 8 }: { color: string; size?: number })
 export function WalletChip({ wallet, className = "" }: { wallet: Pick<WalletTag, "address" | "label" | "color">; className?: string }) {
   return (
     <span
-      className={`inline-flex h-[22px] max-w-[11rem] items-center gap-1.5 rounded-md border border-line bg-surface-2 px-1.5 text-[11px] font-medium ${className}`}
+      className={`inline-flex h-[22px] max-w-[11rem] items-center gap-1.5 rounded-md bg-surface-2 px-1.5 text-[11px] font-medium ${className}`}
       title={wallet.address}
     >
       <WalletDot color={wallet.color} />

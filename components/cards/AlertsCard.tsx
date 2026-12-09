@@ -20,7 +20,7 @@ export default function AlertsCard(slot: CardSlot) {
     <Card {...frame("alerts", slot)} state="idle">
       <InTabAlerts bare address={ALL_SCOPE} title={n > 1 ? "All wallets" : "Tab alerts"} caveat={!(sel && n > 1)} />
       {sel && n > 1 && <InTabAlerts bare address={sel.address} title={walletName(sel)} />}
-      {sel ? <TelegramSubscribe bare address={sel.address} /> : HAS_BOT ? <p className="border-t border-line pt-3 text-[13px] text-muted">Telegram: per wallet, via the bell in Wallets.</p> : null}
+      {sel ? <TelegramSubscribe bare address={sel.address} /> : HAS_BOT ? <p className="pt-1 text-[13px] text-muted">Telegram: per wallet, via the bell in Wallets.</p> : null}
     </Card>
   );
 }

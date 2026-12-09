@@ -117,7 +117,7 @@ export default function WalletsCard(slot: CardSlot) {
               )}
               {ctl?.notice && <div className="w-full">{ctl.notice}</div>}
               {alerts && (
-                <div id={`alerts-${a}`} className="flex w-full flex-col gap-3 border-t border-line pt-3">
+                <div id={`alerts-${a}`} className="flex w-full flex-col gap-3 pt-2">
                   <InTabAlerts bare address={a} title={walletName(tag)} />
                   <TelegramSubscribe bare address={a} />
                 </div>

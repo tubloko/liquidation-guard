@@ -73,7 +73,7 @@ export default function HeroMap({ sol }: { sol?: PollState<MarketMap> }) {
         {m && mark !== null ? (
           <LiquidationHistogram key={symbol} map={m} mark={mark} windowPct={0.25} height={220} compact />
         ) : map.error && !map.loading ? (
-          <div className="grid h-[220px] place-items-center rounded-lg border border-dashed border-line-strong text-center text-[13px] text-muted">
+          <div className="grid h-[220px] place-items-center rounded-lg bg-surface-2 text-center text-[13px] text-muted">
             <div>
               <p className="font-medium text-ink">Map unavailable.</p>
               <p className="mt-1">Wallet lookups still work.</p>
@@ -84,7 +84,7 @@ export default function HeroMap({ sol }: { sol?: PollState<MarketMap> }) {
         )}
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-[13px] text-muted">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 pt-1 text-[13px] text-muted">
         <span className="num">
           {m && mark !== null ? (
             <>{age !== null ? fmtAge(age) : "?"} old</>

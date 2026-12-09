@@ -314,7 +314,7 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
                   <ArrowRight size={18} className={preview ? "text-accent" : "text-faint"} />
                   <Side title="After (≈)" liq={preview?.liqAfter ?? null} dist={preview?.distAfter ?? null} strong />
                 </div>
-                <dl className="num mt-3 grid grid-cols-[1fr_auto_auto] gap-x-4 gap-y-1 border-t border-line pt-3 text-[13px]">
+                <dl className="num mt-3 grid grid-cols-[1fr_auto_auto] gap-x-4 gap-y-1 pt-1 text-[13px]">
                   <dt className="font-sans text-muted">Collateral</dt>
                   <dd className="text-right text-muted">{fmtUsd(position.collateralUsd)}</dd>
                   <dd className="text-right">{preview ? fmtUsd(preview.collateralAfterUsd) : "—"}</dd>
@@ -354,7 +354,7 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
         </div>
 
         {(phase.k === "ready" || phase.k === "signing") && (
-          <div className="shrink-0 border-t border-line bg-surface px-4 py-3 sm:px-5">
+          <div className="shrink-0 bg-surface px-4 py-3 sm:px-5">
             {phase.k === "signing" ? (
               <p className="flex items-center gap-2 text-[13px]">
                 <Spinner size={15} /> Waiting for your wallet… Nothing is sent until the signed bytes are checked.
@@ -423,7 +423,7 @@ function Review({ p, position, symbol, decimals, title, liqAfter }: { p: Prepare
   const lamports = (v: bigint) => `${formatUnits(v, 9)} SOL`;
   const amount = `${formatUnits(g.params.collateralTokenDelta, decimals)} ${symbol}`;
   return (
-    <section aria-label="What you sign" className="mt-4 overflow-hidden rounded-xl border border-line">
+    <section aria-label="What you sign" className="mt-4 overflow-hidden rounded-xl bg-surface-2">
       <div className="p-3.5 text-[13px]">
         <h3 className="flex items-center gap-2 font-semibold">
           <Shield size={15} className="text-accent" /> What you sign
@@ -449,7 +449,7 @@ function Review({ p, position, symbol, decimals, title, liqAfter }: { p: Prepare
             {p.sim.ok ? "Simulation succeeded" : "Simulation failed"}
           </li>
         </ul>
-        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 border-t border-line pt-3 text-[13px]">
+        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 pt-1 text-[13px]">
           <dt className="text-muted">Program</dt>
           <dd className="min-w-0">
             Jupiter Perps <span className="num block break-all text-[11px] text-faint">{PERPS_PROGRAM_ID}</span>

@@ -57,7 +57,7 @@ function WhatIfPanel({ positions, maps, marks, tags, bare = false }: Props) {
       <div className={`flex flex-wrap items-center justify-between gap-3 ${bare && markets.length < 2 ? "hidden" : ""}`}>
         <div className={bare ? "text-[13px] text-muted" : "hidden"}>Drag the chart.</div>
         <div className={bare ? "hidden" : "flex items-center gap-3"}>
-          <span className="grid h-9 w-9 place-items-center rounded-lg bg-surface-2 text-accent ring-1 ring-line">
+          <span className="grid h-9 w-9 place-items-center rounded-lg bg-surface-2 text-accent">
             <Sliders size={18} />
           </span>
           <div>
@@ -282,8 +282,8 @@ function MarketSlider({ market, positions, map, refMark, tags }: { market: strin
 
       {/* Positions at this price. One position: the readout, the badge and the tiles show the same numbers, so the table
           is kept for screen readers only. */}
-      <div role="table" aria-label={`Positions at ${fmtPrice(price)}`} className={single ? "sr-only" : "overflow-hidden rounded-xl border border-line"}>
-        <div role="row" className="hidden grid-cols-[minmax(0,2.2fr)_1fr_1fr_1fr_1fr_minmax(150px,1.3fr)] gap-3 border-b border-line bg-surface-2 px-4 py-2 text-[11px] uppercase tracking-wider text-faint md:grid">
+      <div role="table" aria-label={`Positions at ${fmtPrice(price)}`} className={single ? "sr-only" : "overflow-hidden rounded-xl bg-surface-2/45"}>
+        <div role="row" className="hidden grid-cols-[minmax(0,2.2fr)_1fr_1fr_1fr_1fr_minmax(150px,1.3fr)] gap-3 bg-surface-2 px-4 py-2 text-[11px] uppercase tracking-wider text-faint md:grid">
           <span role="columnheader">Position</span>
           <span role="columnheader" className="text-right">Price</span>
           <span role="columnheader" className="text-right">PnL</span>
@@ -417,7 +417,7 @@ function Strip({ positions, map, refMark, jupMark, range, move, down, up, hit, t
   const priceHalf = Math.max(34, priceLabel.length * 3.9 + 10);
 
   return (
-    <div ref={ref} className="whatif-chart relative w-full select-none overflow-hidden rounded-xl border border-line bg-bg" style={{ height: H }}>
+    <div ref={ref} className="whatif-chart relative w-full select-none overflow-hidden rounded-xl bg-bg" style={{ height: H }}>
       <svg width={W} height={H} role="img" aria-label={`Liquidation map around ${fmtPrice(refMark)} with your liquidation prices`}>
         <defs>
           <linearGradient id="wi-dz-l" x1="1" y1="0" x2="0" y2="0">

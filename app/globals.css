@@ -3,7 +3,9 @@
 /*
  * Design tokens ("Depth gauge" system). Dark is the default; the light theme is opt-in via <html data-theme="light">
  * (ThemeToggle, persisted in localStorage). Components use the variables only, never raw hex.
- *   surfaces: --bg < --surface < --surface-2 < --raised     lines: --border, --border-strong
+ *   surfaces: --bg < --surface < --surface-2 < --raised     lines: --border, --border-strong (inputs, table rows, states)
+ *   Strokes (docs/UI-RULES.md "Visuals"): cards, tiles, wells and chips have none; they separate by surface tone and
+ *   space. Lines stay on form inputs, focus outlines, state outlines (selected / level colour) and table rows.
  *   ink:      --text, --muted, --faint                       brand: --accent (+ --accent-ink on top of it)
  *   series:   --long, --short (CVD-checked pair; position left/right of the mark is the second encoding)
  *             --lend-down, --lend-up (lending levels; violet / magenta, drawn as a step area behind the perps bars)
@@ -16,9 +18,9 @@
 :root {
   color-scheme: dark;
   --bg: #07090c;
-  --surface: #0c0f14;
-  --surface-2: #12161d;
-  --raised: #161b24;
+  --surface: #0f1319;
+  --surface-2: #161b23;
+  --raised: #1b212b;
   --border: #1c222c;
   --border-strong: #2b3442;
   --text: #edf0f5;
@@ -53,7 +55,7 @@
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #f4f5f7;
+  --bg: #f0f2f5;
   --surface: #ffffff;
   --surface-2: #f0f2f5;
   --raised: #ffffff;
@@ -166,14 +168,12 @@ body {
 
 .card {
   background: var(--surface);
-  border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
 }
 
 .tile {
   background: var(--surface-2);
-  border: 1px solid var(--border);
   border-radius: 10px;
 }
 
@@ -185,8 +185,8 @@ body {
   min-height: 36px;
   padding: 0 12px;
   border-radius: 9px;
-  border: 1px solid var(--border-strong);
-  background: var(--surface-2);
+  border: 1px solid transparent;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
   color: var(--text);
   font-size: 13px;
   font-weight: 500;
@@ -197,8 +197,7 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 .btn:hover:not(:disabled) {
-  background: var(--raised);
-  border-color: var(--faint);
+  background: color-mix(in srgb, var(--text) 13%, transparent);
 }
 .btn:active:not(:disabled) {
   transform: translateY(1px) scale(0.985);
@@ -209,23 +208,19 @@ body {
 }
 .btn-primary {
   background: var(--accent);
-  border-color: transparent;
   color: var(--accent-ink);
   font-weight: 600;
 }
 .btn-primary:hover:not(:disabled) {
   background: color-mix(in srgb, var(--accent) 88%, var(--text));
-  border-color: transparent;
 }
 .btn-ghost {
   background: transparent;
-  border-color: transparent;
   color: var(--muted);
 }
 .btn-ghost:hover:not(:disabled) {
   color: var(--text);
-  background: var(--surface-2);
-  border-color: transparent;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
 }
 .btn-lg {
   min-height: 46px;
@@ -271,8 +266,7 @@ body {
   padding: 3px;
   gap: 2px;
   border-radius: 10px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
 }
 .seg > * {
   min-height: 28px;
@@ -319,13 +313,11 @@ body {
   white-space: nowrap;
   color: var(--lvl, var(--muted));
   background: color-mix(in srgb, var(--lvl, var(--muted)) 13%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lvl, var(--muted)) 28%, transparent);
 }
 [data-level="liquidated"] > .badge,
 .badge[data-level="liquidated"] {
   color: var(--bg);
   background: var(--liquidated);
-  box-shadow: none;
 }
 .lvl-text { color: var(--lvl, inherit); }
 
@@ -584,12 +576,14 @@ body {
   height: 24px;
   padding: 0 9px;
   border-radius: 999px;
-  border: 1px solid var(--border);
+  border: 0;
   background: var(--surface-2);
   font-size: 11px;
   color: var(--muted);
   white-space: nowrap;
 }
+button.chip { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); cursor: pointer; }
+button.chip:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 13%, transparent); }
 
 /* ---- Waterline: switch ------------------------------------------------------------------------------------------ */
 .switch {
@@ -644,7 +638,7 @@ body {
   flex-direction: column;
   min-width: 0;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   border-radius: var(--radius-card);
   box-shadow: var(--shadow);
   container-type: inline-size;
@@ -705,7 +699,6 @@ body {
   border-radius: 8px;
   background: var(--surface-2);
   color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--border);
   flex: none;
 }
 .wcard-venue {
@@ -810,7 +803,6 @@ body {
   gap: 8px;
   padding: 10px 12px;
   border-radius: 12px;
-  border: 1px solid var(--border-strong);
   background: var(--raised);
   box-shadow: var(--shadow-lift);
   font-size: 13px;
@@ -896,8 +888,8 @@ body {
   gap: 8px;
   margin-top: 4px;
   padding: 12px;
-  border: 1px dashed var(--border-strong);
   border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
 }
 .pagehead {
   display: flex;
@@ -1005,7 +997,7 @@ body {
   align-items: center;
   gap: 6px 8px;
   padding: 8px 10px;
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   border-radius: 10px;
   background: var(--surface-2);
   min-width: 0;
@@ -1014,7 +1006,6 @@ body {
 .well {
   position: relative;
   border-radius: 12px;
-  border: 1px solid var(--border);
   background: linear-gradient(var(--surface-2), var(--deep));
   overflow: hidden;
   padding: 8px 8px 4px;
@@ -1022,7 +1013,6 @@ body {
 
 /* positions table: columns from 640 px of CARD width, stacked rows below (container query, not the viewport) */
 .pos-wrap {
-  border: 1px solid var(--border);
   border-radius: 12px;
   overflow: hidden;
   background: color-mix(in srgb, var(--surface-2) 45%, transparent);
@@ -1421,11 +1411,10 @@ html:not([data-motion="full"]) .rv {
   gap: 10px;
   font: inherit;
   color: inherit;
-  transition: transform var(--t-base) var(--ease-out), border-color var(--t-base), opacity var(--t-scene) var(--ease-out);
+  transition: transform var(--t-base) var(--ease-out), opacity var(--t-scene) var(--ease-out);
 }
 .role.in:hover {
   transform: translateY(-4px);
-  border-color: var(--border-strong);
 }
 .role-name {
   font-family: var(--font-display-loaded), "Iowan Old Style", Palatino, Georgia, serif;

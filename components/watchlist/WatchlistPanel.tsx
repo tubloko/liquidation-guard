@@ -203,7 +203,7 @@ export default function WatchlistPanel({
       )}
 
       {open && (
-        <div className="border-t border-line px-3 py-3 sm:px-4">
+        <div className="px-3 py-3 sm:px-4">
           <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
             <label htmlFor="wl-add" className="sr-only">
               Paste addresses
@@ -281,7 +281,7 @@ export default function WatchlistPanel({
             })}
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-[13px] text-muted">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 pt-1 text-[13px] text-muted">
             <span>
               Stored only in this browser.
               {!customRpc && wallets.length > SLOW_FROM && <> Slow with {wallets.length} wallets? Add your own RPC.</>}

@@ -415,7 +415,7 @@ export default function KaminoActionSheet({ row, onClose, onDone, ownerTag, onSw
         </div>
 
         {(phase.k === "ready" || phase.k === "signing") && (
-          <div className="shrink-0 border-t border-line bg-surface px-4 py-3 sm:px-5">
+          <div className="shrink-0 bg-surface px-4 py-3 sm:px-5">
             {phase.k === "signing" ? (
               <p className="flex items-center gap-2 text-[13px]">
                 <Spinner size={15} /> Waiting for your wallet… Nothing is sent until the signed bytes are checked.
@@ -486,7 +486,7 @@ function Review({ p, leg, obligation }: { p: KPrepared; leg: WeightedLeg | null;
   const sim = p.sim;
   const lamports = (v: bigint) => `${formatUnits(v, 9)} SOL`;
   return (
-    <section aria-label="What you sign" className="mt-4 overflow-hidden rounded-xl border border-line">
+    <section aria-label="What you sign" className="mt-4 overflow-hidden rounded-xl bg-surface-2">
       <div className="p-3.5 text-[13px]">
         <h3 className="flex items-center gap-2 font-semibold">
           <Shield size={15} className="text-accent" /> What you sign
@@ -506,7 +506,7 @@ function Review({ p, leg, obligation }: { p: KPrepared; leg: WeightedLeg | null;
             {sim.ok ? "Simulated OK" : "Simulation failed"}
           </li>
         </ul>
-        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 border-t border-line pt-3 text-[13px]">
+        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 pt-1 text-[13px]">
           <dt className="text-muted">Buffer after</dt>
           <dd className="num">
             {sim.debtCleared ? "debt cleared" : sim.kaminoBuffer !== null ? `${fmtPct(sim.kaminoBuffer, 2)} (Kamino, simulated)` : "—"}

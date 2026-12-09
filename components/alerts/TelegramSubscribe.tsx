@@ -13,7 +13,7 @@ export default function TelegramSubscribe({ address, bare = false }: { address: 
   if (!BOT) return null;
   const href = `https://t.me/${encodeURIComponent(BOT)}?start=${startPayload(address, pct)}`;
   return (
-    <section aria-label="Telegram alerts" className={bare ? "flex flex-col gap-2 border-t border-line pt-3 text-[13px]" : "card flex flex-col gap-2 p-4 text-[13px]"}>
+    <section aria-label="Telegram alerts" className={bare ? "flex flex-col gap-2 pt-1 text-[13px]" : "card flex flex-col gap-2 p-4 text-[13px]"}>
       <div className="alert-row">
         <span className="font-medium">Telegram</span>
         <span className="ml-auto text-muted" aria-hidden>
