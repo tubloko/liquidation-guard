@@ -1,7 +1,7 @@
 # Krok Labs
 
 Liquidation risk cockpit for perps and lending, live on Solana. **Liquidation Guard** is its protect feature: alerts (in-tab and Telegram) and
-the add-collateral / Kamino repay sheets you sign in your own wallet.
+the add-collateral / Kamino and marginfi repay sheets you sign in your own wallet.
 
 A risk cockpit for Solana perps traders. Paste a wallet (or connect Solflare / Phantom, public key only) and see
 every **Jupiter Perps** and **Phoenix** position in one table: exact liquidation price, distance from the mark, PnL, and
@@ -17,6 +17,10 @@ SOL, BTC and ETH gets liquidated, rebuilt from chain by GitHub Actions about eve
   health buffer, the new buffer and SOL liquidation price, then build → guard → simulate (Kamino's program computes
   the new buffer in the simulation) → review → sign in your own wallet. Own builder from the klend IDL; checks and
   mainnet simulations: [`docs/kamino-actions.md`](docs/kamino-actions.md).
+- **marginfi: repay or add collateral** (main group): the same sheet for a marginfi account; one
+  `lending_account_repay` / `lending_account_deposit`, the shape marginfi's own app sends; the simulation returns the
+  balances the program writes, valued with the row's rule next to ours. Own builder from the marginfi IDL; checks and
+  mainnet simulations: [`docs/marginfi-actions.md`](docs/marginfi-actions.md).
 - **GMTrade positions** (unverified): every watched wallet's open GMTrade (GMX-Solana) positions, decoded from chain
   with a clean-room implementation of GMX v2's public rules and GMTrade's keeper prices: liquidation price, distance,
   PnL and borrow + funding per hour; they count in "Closest to liquidation", the summary, the what-if slider and the
@@ -46,8 +50,8 @@ SOL, BTC and ETH gets liquidated, rebuilt from chain by GitHub Actions about eve
 - **Pro alerts waitlist** (coming soon, no billing): a Telegram username or e-mail with explicit consent, stored only
   when Upstash is configured; the block explains what is stored and lets you delete it.
 
-No keys, no accounts, no custody. The only signatures ever requested are the add-collateral and Kamino repay /
-add-collateral transactions you review (never `signMessage`).
+No keys, no accounts, no custody. The only signatures ever requested are the add-collateral and the Kamino / marginfi
+repay / add-collateral transactions you review (never `signMessage`).
 
 Page views are counted with Vercel Web Analytics (no cookies). Before a view is counted, `/w/<address>` becomes
 `/w/[address]` and query strings are dropped, so wallet addresses never reach analytics (`components/SiteAnalytics.tsx`).
@@ -56,7 +60,9 @@ Page views are counted with Vercel Web Analytics (no cookies). Before a view is 
 > on mainnet by our build**: it is byte-identical to real mainnet transactions of the same instruction and passes
 > simulation for real positions, but no transaction from this app has landed yet.
 > The same holds for the Kamino repay / add-collateral path: it passes simulation on real obligations in four klend
-> markets with Kamino's computed buffer matching ours, and has not been sent from this app yet.
+> markets with Kamino's computed buffer matching ours, and has not been sent from this app yet. Likewise the marginfi
+> repay / add-collateral path: it passes simulation on main-group accounts (buffer from the simulated balances and from
+> the program's own pulse_health matching ours) and has not been sent from this app yet.
 
 ## How each number is computed
 

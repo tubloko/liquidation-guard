@@ -64,6 +64,9 @@ export default function MethodPage() {
       <h2 id="kamino-actions">Kamino: repay or add collateral</h2>
       <p>Repay part of a debt, or deposit more of a token the obligation already holds, from your wallet. The sheet shows what each option needs to reach the buffer you pick, and the new buffer and SOL liquidation price, with the rule above. The transaction refreshes the obligation&apos;s reserves, calls Kamino&apos;s repay or deposit instruction, then refreshes again, so the simulation returns the buffer Kamino itself computes; it is shown next to ours. Same checks as add collateral: allow-list, simulation, byte-identical signed transaction. “Repay all” uses Kamino&apos;s own full-repay amount, so nothing beyond the debt is taken. Not offered: obligations with a referrer, fixed-term debt, a rewards farm the obligation is not set up in. <a href="https://github.com/tubloko/liquidation-guard/blob/main/docs/kamino-actions.md" target="_blank" rel="noreferrer">Checks</a>.</p>
 
+      <h2 id="marginfi-actions">marginfi: repay or add collateral</h2>
+      <p>The same sheet for marginfi accounts of the main group. The transaction holds one marginfi instruction, lending_account_repay or lending_account_deposit, as marginfi&apos;s own app sends it; for SOL it is wrapped before and unwrapped after. The simulation returns the account as marginfi leaves it: the sheet values those balances with the rule above, next to our prediction. “Repay all” uses marginfi&apos;s repay-all flag, so the program takes exactly what is owed and closes the balance. Same checks as add collateral. Not offered: collateral in Kamino, Drift, Solend or Jupiter Lend banks, tokens with a transfer fee, locked accounts, other groups. <a href="https://github.com/tubloko/liquidation-guard/blob/main/docs/marginfi-actions.md" target="_blank" rel="noreferrer">Checks</a>.</p>
+
       <p><Link href="/privacy">Privacy</Link></p>
     </article>
   );

@@ -25,7 +25,7 @@ import { Surface } from "@/components/ui/Surface";
 export interface ExampleWallet { label: string; venue: string; address: string }
 const SOL_ONLY: MarketSymbol[] = ["SOL"];
 const PROOF = [
-  { Icon: Lock, title: "No keys, no account", body: "Add collateral and Kamino repay are simulated and shown before your wallet opens." },
+  { Icon: Lock, title: "No keys, no account", body: "Add collateral and Kamino or marginfi repay are simulated and shown before your wallet opens." },
   { Icon: Layers, title: "Computed from chain", body: "189 liquidation prices checked against Jupiter's API: all within $0.005." },
   { Icon: Clock, title: "Age is always shown", body: "Map snapshots older than 6 h are not used." },
   { Icon: Code, title: "Open source, MIT", body: "Only aggregates are published, never wallet addresses." },

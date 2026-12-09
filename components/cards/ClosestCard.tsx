@@ -25,7 +25,7 @@ export function addLabel(access: "active" | "mine" | "watch" | undefined, connec
   return access === "active" || access === "mine" ? { text: "Add collateral", preview: false } : { text: "Preview", preview: true };
 }
 
-/** The Kamino shortcut: the owner repays or adds; anyone else previews. */
+/** The Kamino / marginfi shortcut: the owner repays or adds; anyone else previews. */
 export const lendLabel = (access: "active" | "mine" | "watch" | undefined) => (access === "active" || access === "mine" ? "Repay or add" : "Preview");
 
 export default function ClosestCard(slot: CardSlot) {

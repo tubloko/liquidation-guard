@@ -38,8 +38,9 @@ import type { WalletSummary, WalletTag } from "@/lib/watchlist/types";
 import { SUPPORTED_COLLATERAL } from "@/lib/tx/flow";
 import { fmtPct, fmtPrice, shortAddr } from "@/lib/format";
 import AddCollateralSheet from "../collateral/AddCollateralSheet";
-// The Kamino sheet (builder, guard, math) is fetched only when a user opens it.
+// The Kamino / marginfi sheets (builder, guard, math) are fetched only when a user opens one.
 const KaminoActionSheet = dynamic(() => import("../collateral/KaminoActionSheet"), { ssr: false });
+const MarginfiActionSheet = dynamic(() => import("../collateral/MarginfiActionSheet"), { ssr: false });
 import Board from "@/components/board/Board";
 import PresetSwitch from "@/components/board/PresetSwitch";
 import TrustBar from "@/components/board/TrustBar";
@@ -350,15 +351,17 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
     />
   ) : null;
 
-  // Kamino repay / add collateral (any wallet; the sheet decides who can sign). The open sheet keeps the row it was
-  // opened with if a refresh drops it (repaid in full, or a failed read) while the wallet is open or a tx is tracked.
+  // Kamino / marginfi repay / add collateral (any wallet; the sheet decides who can sign). The open sheet keeps the row
+  // it was opened with if a refresh drops it (repaid in full, or a failed read) while the wallet is open or a tx is
+  // tracked. marginfi rows are read for the main group only (lib/lending/wallet.ts), the only group the sheet acts on.
   const [kamId, setKamId] = useState<string | null>(null);
-  const canActLending = useCallback((r: LendingRow) => r.protocol === "kamino", []);
+  const canActLending = useCallback((r: LendingRow) => r.protocol === "kamino" || r.protocol === "marginfi", []);
   const lastKam = useRef<LendingRow | null>(null);
   const kamRow = kamId ? lendAll.find((r) => r.rowId === kamId) ?? (lastKam.current?.rowId === kamId ? lastKam.current : null) : null;
   lastKam.current = kamRow;
+  const LendSheet = kamRow?.protocol === "marginfi" ? MarginfiActionSheet : KaminoActionSheet;
   const kamSheet = kamRow ? (
-    <KaminoActionSheet
+    <LendSheet
       key={kamRow.rowId}
       row={kamRow}
       ownerTag={tags[kamRow.owner]}
