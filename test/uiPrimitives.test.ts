@@ -28,7 +28,7 @@ interface Allow { file: string; kind: Kind; token: string; count: number; reason
 // Documented exceptions. `token` is the class token (variant prefixes and "!" removed) or, for colours, the literal.
 const ALLOW: Allow[] = [
   // strokes UI-RULES allows: table row separators, state outlines
-  { file: "components/map/MapView.tsx", kind: "stroke", token: "border-t", count: 2, reason: "row separators of the clusters and lending tables (4+ columns)" },
+  { file: "components/map/MapView.tsx", kind: "stroke", token: "border-t", count: 1, reason: "row separators of the lending by-protocol table (4+ columns)" },
   { file: "components/whatif/WhatIfPanel.tsx", kind: "stroke", token: "border-b", count: 1, reason: "row separators of the positions-at-this-price table (6 columns)" },
   { file: "components/collateral/AddCollateralSheet.tsx", kind: "stroke", token: "border", count: 1, reason: "state outline: simulation / send error (danger)" },
   { file: "components/collateral/LendingActionSheet.tsx", kind: "stroke", token: "border", count: 1, reason: "state outline: simulation / send error (danger)" },

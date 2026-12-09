@@ -29,13 +29,13 @@ const render = (p: Partial<MapBodyProps>) =>
   renderToStaticMarkup(
     createElement(MapBody, { symbol: "SOL", map: perps, mark: perps.mark, liveOk: true, lending: null, series: "perps", win: 0.25, nowMs: NOW, ...p }),
   );
-/** The perps map is on the page: its chart title, its long / short bars and the clusters table. */
+/** The perps map is on the page: its chart title, its long / short bars and the biggest walls. */
 const expectPerps = (html: string) => {
   expect(html).toContain("5% move");
   expect(html).toContain('data-testid="move-5"');
   expect(html).toContain("url(#g-SOL-l)");
   expect(html).toContain("url(#g-SOL-s)");
-  expect(html).toContain("Largest long clusters");
+  expect(html).toContain("Biggest walls");
   expect(html).not.toContain("below the mark");
   expect(html).toContain("Powered by Jupiter");
 };

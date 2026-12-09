@@ -68,8 +68,7 @@ field and two buttons (40 px, matching each other); some fields use `!min-h-8` /
 inline icon. A size that repeats a third time becomes a variant.
 
 **Spotlight.** Every card-level surface (elevation 1) is a `Surface`, and every `Surface` has the pointer spotlight:
-board cards, landing deck cards, role cards, proof cards, the hero example card, the hero map panel, /map chart and
-cluster cards, the Wallets list panel, the waitlist panel. Not on tiles, wells and rows inside a card, and not on
+board cards, landing deck cards, role cards, proof cards, the hero example card, the hero map panel, /map chart card, the Wallets list panel, the waitlist panel. Not on tiles, wells and rows inside a card, and not on
 dialogs, sheets, popovers or the wallet menu (elevation 3). Mouse only (`pointerType === "mouse"`, CSS
 `@media (hover: hover)`), off under Reduce motion (in-app switch and system setting: the head script sets
 `data-motion`, CSS hides the layer, the hook returns early), one rect read and two custom properties per animation

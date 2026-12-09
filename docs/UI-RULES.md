@@ -66,6 +66,8 @@ visible paragraph ≤ 2 sentences. Longer explanations belong on the Method or P
 | Liquidated | Wiped out · force-sells · no longer exists · unwinds |
 | Before you | Liq. first · Liquidates before you · goes before it |
 | Map | market map · liquidation map · map snapshot |
+| Biggest walls | Largest clusters · liquidation walls · clusters |
+| Replay (a price move over a stored map) | cascade animation · playback · simulation |
 | Full map | Open full map · Open the full map |
 | Preview (watch-only) / the action name (owner) | Preview add · connect to add collateral |
 | Tab alerts | in-tab · in this tab |

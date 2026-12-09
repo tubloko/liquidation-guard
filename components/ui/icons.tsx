@@ -64,4 +64,6 @@ export const Clock = (p: P) => <svg {...base(p)}><circle cx="12" cy="12" r="8.50
 export const Gauge = (p: P) => <svg {...base(p)}><path d="M4.500 17a8.500 8.500 0 1 1 15 0" /><path d="m12 13 4-4.500" /><circle cx="12" cy="13" r="1.300" /></svg>;
 export const Bank = (p: P) => <svg {...base(p)}><path d="M3.500 9.500 12 4l8.500 5.500M5 9.500h14M6.500 10v7M10.300 10v7M13.700 10v7M17.500 10v7M4 19.500h16" /></svg>;
 export const Expand = (p: P) => <svg {...base(p)}><path d="M14 4.500h5.500V10M19.500 4.500 13 11M10 19.500H4.500V14M4.500 19.500 11 13" /></svg>;
+export const Play = (p: P) => <svg {...base(p)}><path d="M8 5.500v13l10.500-6.500L8 5.500Z" /></svg>;
+export const Pause = (p: P) => <svg {...base(p)}><path d="M8.500 5.500v13M15.500 5.500v13" /></svg>;
 export const Hourglass = (p: P) => <svg {...base(p)}><path d="M7 4h10M7 20h10M8 4c0 4 8 4.500 8 8s-8 4-8 8M16 4c0 4-8 4.500-8 8s8 4 8 8" /></svg>;
