@@ -2,6 +2,7 @@
 //   safe (>= 10% away) · watch (5–10%) · danger (< 5%) · liquidated (at or past the liquidation price) · unknown
 import type { RiskState } from "@/lib/risk-core/types";
 import { Alert, CheckCircle, Eye, Help, XOctagon } from "./icons";
+import { Badge, Pill } from "./primitives";
 
 export type RiskLevel = "safe" | "watch" | "danger" | "liquidated" | "unknown";
 export const DANGER_BELOW = 0.05;
@@ -30,10 +31,10 @@ const META: Record<RiskLevel, { label: string; Icon: typeof Alert }> = {
 export function RiskBadge({ level, label }: { level: RiskLevel; label?: string }) {
   const { Icon, label: l } = META[level];
   return (
-    <span className="badge" data-level={level}>
+    <Badge level={level}>
       <Icon size={13} strokeWidth={2.2} />
       {label ?? l}
-    </span>
+    </Badge>
   );
 }
 
@@ -48,5 +49,5 @@ export function DistanceBar({ distance, level, className = "" }: { distance: num
 }
 
 export function SidePill({ side }: { side: "long" | "short" }) {
-  return <span className={`pill ${side === "long" ? "pill-long" : "pill-short"}`}>{side === "long" ? "Long" : "Short"}</span>;
+  return <Pill side={side}>{side === "long" ? "Long" : "Short"}</Pill>;
 }

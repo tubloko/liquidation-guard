@@ -9,6 +9,7 @@ import { WalletReadyState, type WalletName } from "@solana/wallet-adapter-base";
 import { shortAddr } from "@/lib/format";
 import { Lock, Spinner, Wallet } from "@/components/ui/icons";
 import { isMobileBrowser, walletBrowseLinks, type WalletBrowseLink } from "@/lib/wallet/deeplink";
+import { Button, ButtonLink, buttonClass } from "@/components/ui/Button";
 
 const ORDER = ["Solflare", "Phantom"];
 const rank = (n: string) => (ORDER.indexOf(n) === -1 ? ORDER.length : ORDER.indexOf(n));
@@ -77,22 +78,23 @@ export default function ConnectButton({ navigate = true, label = "Connect", shor
   if (connected && publicKey) {
     return (
       <div className={`flex items-center gap-1.5 text-[13px] ${className}`}>
-        <span className="btn btn-sm pointer-events-none gap-2" title={publicKey.toBase58()}>
+        <span className={buttonClass({ size: "sm", className: "pointer-events-none gap-2" })} title={publicKey.toBase58()}>
           <span className="live-dot" data-live="true" />
           {wallet?.adapter.icon && <img src={wallet.adapter.icon} alt="" width={14} height={14} />}
           <span className="num">{shortAddr(publicKey.toBase58())}</span>
         </span>
-        <button className="btn btn-ghost btn-sm" onClick={() => void disconnect()}>
+        <Button variant="ghost" size="sm" onClick={() => void disconnect()}>
           Disconnect
-        </button>
+        </Button>
       </div>
     );
   }
 
   return (
     <div ref={root} className={`relative text-[13px] ${className}`}>
-      <button
-        className={`btn ${variant === "primary" ? "btn-primary" : ""} ${small ? "btn-sm" : ""}`}
+      <Button
+        variant={variant === "primary" ? "primary" : "secondary"}
+        size={small ? "sm" : "md"}
         onClick={() => setOpen((o) => !o)}
         disabled={connecting}
         aria-expanded={open}
@@ -107,7 +109,7 @@ export default function ConnectButton({ navigate = true, label = "Connect", shor
             <span className="hidden sm:inline">{label}</span>
           </>
         )}
-      </button>
+      </Button>
       {open && (
         <div role="menu" className={`card fade-in absolute z-40 mt-2 w-72 p-2 ${align === "right" ? "right-0" : "left-0"}`}>
           <p className="flex items-start gap-2 px-2 pb-2 pt-1 text-[13px] leading-relaxed text-muted">
@@ -119,9 +121,9 @@ export default function ConnectButton({ navigate = true, label = "Connect", shor
               <p>On a phone, open this page in your wallet app&apos;s browser:</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {browseLinks.map((l) => (
-                  <a key={l.name} className="btn btn-sm" href={l.href} rel="noreferrer">
+                  <ButtonLink key={l.name} size="sm" href={l.href} rel="noreferrer">
                     Open in {l.name}
-                  </a>
+                  </ButtonLink>
                 ))}
               </div>
               <p className="mt-2">Watching works without connecting.</p>

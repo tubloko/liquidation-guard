@@ -14,6 +14,8 @@ import { EXAMPLE_LIQ_MOVE, storyBins, storyFacts, storyFrame, type StoryFrame } 
 import { useReducedMotion } from "@/lib/ui/useReducedMotion";
 import { fmtAge, fmtPrice, fmtUsd } from "@/lib/format";
 import { ArrowRight } from "@/components/ui/icons";
+import { Button } from "@/components/ui/Button";
+import { Well } from "@/components/ui/primitives";
 
 const WIN = 0.25;
 const HEADER = 56;
@@ -228,9 +230,9 @@ export default function SweepStory({ map, mark }: { map: MarketMap | null; mark:
               )}
               {i === 3 && (
                 <div>
-                  <button type="button" className="btn btn-primary btn-lg" tabIndex={!reduce && i !== step ? -1 : undefined} onClick={toAddress}>
+                  <Button type="button" variant="primary" size="lg" tabIndex={!reduce && i !== step ? -1 : undefined} onClick={toAddress}>
                     Paste a wallet <ArrowRight size={16} />
-                  </button>
+                  </Button>
                 </div>
               )}
             </div>
@@ -254,7 +256,7 @@ export default function SweepStory({ map, mark }: { map: MarketMap | null; mark:
               <div ref={count} className="sub num text-muted" data-testid="story-n">&nbsp;</div>
             </div>
           </div>
-          <div className="well story-chart">
+          <Well className="story-chart">
             <canvas
               ref={canvas}
               role="img"
@@ -264,7 +266,7 @@ export default function SweepStory({ map, mark }: { map: MarketMap | null; mark:
                   : "SOL liquidation histogram (loading the snapshot)"
               }
             />
-          </div>
+          </Well>
           <p className="text-[13px] text-muted">
             {map ? <>Jupiter Perps SOL · {age} old ·</> : "Loading the snapshot…"}{" "}
             <TLink href="/map/SOL" className="text-accent">Full map</TLink>

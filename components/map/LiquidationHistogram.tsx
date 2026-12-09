@@ -116,8 +116,8 @@ export default function LiquidationHistogram({ map, mark, windowPct = 0.25, heig
     <figure ref={figRef} className={`w-full ${seen ? "chart-in" : ""}`}>
       <div
         ref={ref}
-        className="relative w-full select-none rounded-lg"
-        style={{ height, touchAction: "pan-y" }}
+        className="relative w-full touch-pan-y select-none rounded-lg"
+        style={{ height }}
         tabIndex={0}
         role="group"
         aria-label={`${map.market} liquidation map${mode === "perps" ? "" : mode === "lending" ? " (lending debt)" : " (perps and lending)"}. Use the left and right arrow keys to read each price bin.`}

@@ -13,6 +13,8 @@ import type { WalletTag } from "@/lib/watchlist/types";
 import { shortAddr } from "@/lib/format";
 import { Alert, CheckCircle, Shield, Spinner, Swap, Wallet } from "@/components/ui/icons";
 import { WalletDot, walletName } from "@/components/watchlist/WalletChip";
+import { Button } from "@/components/ui/Button";
+import { LevelBox, Tile } from "@/components/ui/primitives";
 
 export type SwitchState = "waiting" | "wrong-account" | "switched";
 
@@ -25,8 +27,7 @@ export function SwitchPrompt({ wallet, state = "waiting", currentAddress, onCanc
 }) {
   const via = wallet.via ?? "your wallet";
   return (
-    <div role="status" data-level={state === "switched" ? "safe" : "watch"} className="flex items-start gap-3 rounded-xl border p-3.5"
-      style={{ borderColor: "color-mix(in srgb, var(--lvl) 40%, transparent)", background: "color-mix(in srgb, var(--lvl) 8%, transparent)" }}>
+    <LevelBox role="status" level={state === "switched" ? "safe" : "watch"} className="flex items-start gap-3 rounded-xl p-3.5">
       <span className="lvl-text mt-0.5 shrink-0">{state === "switched" ? <CheckCircle size={20} /> : <Swap size={20} />}</span>
       <div className="min-w-0 flex-1 text-[13px]">
         {state === "switched" ? (
@@ -51,20 +52,20 @@ export function SwitchPrompt({ wallet, state = "waiting", currentAddress, onCanc
         )}
       </div>
       {onCancel && state !== "switched" && (
-        <button className="btn btn-sm btn-ghost" onClick={onCancel}>
+        <Button variant="ghost" size="sm" onClick={onCancel}>
           Cancel
-        </button>
+        </Button>
       )}
-    </div>
+    </LevelBox>
   );
 }
 
 /** Watch-only wallet: one clear button instead of disabled controls. */
 export function ConnectToAct({ onConnect, label = "Connect this wallet to act", small = false }: { onConnect: () => void; label?: string; small?: boolean }) {
   return (
-    <button className={`btn ${small ? "btn-sm" : ""}`} onClick={onConnect} title="Connect the wallet that owns these positions. Shares the public key only.">
+    <Button size={small ? "sm" : "md"} onClick={onConnect} title="Connect the wallet that owns these positions. Shares the public key only.">
       <Wallet size={small ? 13 : 15} /> {label}
-    </button>
+    </Button>
   );
 }
 
@@ -93,7 +94,7 @@ export function Connections({ connections, others = [], onUse, onDisconnect }: {
       <span className="eyebrow mr-1">Live connection</span>
       {connections.length === 0 && <span className="text-[13px] text-muted">No wallet connected: nothing can be signed.</span>}
       {connections.map((c) => (
-        <span key={c.name} className="tile inline-flex h-9 items-center gap-2 pl-2 pr-1 text-[13px]" title={c.address}>
+        <Tile key={c.name} as="span" className="inline-flex h-9 items-center gap-2 pl-2 pr-1 text-[13px]" title={c.address}>
           <span className="live-dot" data-live="true" />
           {c.icon ? <img src={c.icon} alt="" width={16} height={16} className="rounded" /> : <Wallet size={14} className="text-muted" />}
           <span className="font-medium">{c.name}</span>
@@ -103,18 +104,18 @@ export function Connections({ connections, others = [], onUse, onDisconnect }: {
           </span>
           {c.mine && <Shield size={13} className="text-safe" aria-label="mine" />}
           {onDisconnect && (
-            <button className="btn btn-ghost btn-sm !min-h-7 px-2" onClick={() => onDisconnect(c.name)}>
+            <Button variant="ghost" size="xs" onClick={() => onDisconnect(c.name)}>
               Disconnect
-            </button>
+            </Button>
           )}
-        </span>
+        </Tile>
       ))}
       {onUse &&
         others.map((o) => (
-          <button key={o.name} className="btn btn-sm" onClick={() => onUse(o.name)} title={connections.length ? `Disconnects ${connections[0].name} and connects ${o.name}: one extension at a time` : `Connect ${o.name}`}>
+          <Button key={o.name} size="sm" onClick={() => onUse(o.name)} title={connections.length ? `Disconnects ${connections[0].name} and connects ${o.name}: one extension at a time` : `Connect ${o.name}`}>
             {o.icon ? <img src={o.icon} alt="" width={14} height={14} className="rounded" /> : <Wallet size={13} />}
             {connections.length ? `Switch to ${o.name}` : `Connect ${o.name}`}
-          </button>
+          </Button>
         ))}
     </section>
   );

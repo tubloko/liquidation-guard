@@ -9,6 +9,7 @@ import { Reset } from "@/components/ui/icons";
 import { venueProblem } from "@/lib/multi/venueState";
 import { fmtAge } from "@/lib/format";
 import type { Venue } from "@/lib/risk-core/types";
+import { Button } from "@/components/ui/Button";
 
 const NAME: Record<Venue, string> = { jupiter: "Jupiter Perps", phoenix: "Phoenix", gmtrade: "GMTrade" };
 const CARD = { jupiter: "jup", phoenix: "phx", gmtrade: "gmt" } as const;
@@ -36,9 +37,9 @@ function PositionsCard({ venue, slot }: { venue: Venue; slot: CardSlot }) {
               <b className="font-semibold">{problem}.</b> {v.missing > 0 ? "Their positions are not in this list" : "Their rows are from an earlier read and shown as Unknown"}
               {v.missing > 0 && v.stale > 0 ? "; some rows are from an earlier read" : ""}. <span className="text-muted">{v.error}</span>
             </span>
-            <button className="btn btn-sm" onClick={b.retryAll}>
+            <Button size="sm" onClick={b.retryAll}>
               <Reset size={13} /> Retry
-            </button>
+            </Button>
           </div>
         ) : undefined
       }

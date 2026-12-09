@@ -1,7 +1,6 @@
 "use client";
 // Market cards: the liquidation map (SOL / BTC / ETH, expands to the full map route) and the SOL move card
 // (open interest liquidated by a 5% and a 10% move, down and up).
-import { TLink } from "@/components/ui/RouteTransition";
 import { useState } from "react";
 import Card, { type CardState } from "@/components/card/Card";
 import { frame, type CardSlot } from "@/components/card/meta";
@@ -16,6 +15,8 @@ import { liquidatedWithin } from "@/lib/data/queries";
 import type { MarketMap } from "@/lib/data/mapSchema";
 import type { MarketSymbol } from "@/lib/jupiter/constants";
 import { fmtAge, fmtUsd } from "@/lib/format";
+import { ButtonLink } from "@/components/ui/Button";
+import { Segmented, Well } from "@/components/ui/primitives";
 
 const SYMBOLS: MarketSymbol[] = ["SOL", "BTC", "ETH"];
 
@@ -47,21 +48,15 @@ export function MapCard(slot: CardSlot) {
       onRetry={m.refresh}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="seg" role="tablist" aria-label="Market">
-          {SYMBOLS.map((s) => (
-            <button key={s} role="tab" aria-selected={s === symbol} onClick={() => setSymbol(s)}>
-              {s}
-            </button>
-          ))}
-        </div>
-        <TLink href={`/map/${symbol}`} className="btn btn-sm">
+        <Segmented mode="tabs" label="Market" value={symbol} options={SYMBOLS.map((s) => ({ value: s, label: s }))} onChange={setSymbol} />
+        <ButtonLink href={`/map/${symbol}`} size="sm">
           <Expand size={13} /> Full map
-        </TLink>
+        </ButtonLink>
       </div>
       {m.map && m.mark !== null && (
-        <div className="well">
+        <Well>
           <LiquidationHistogram key={symbol} map={m.map} mark={m.mark} windowPct={0.25} height={slot.size === "l" ? 280 : 210} compact />
-        </div>
+        </Well>
       )}
     </Card>
   );

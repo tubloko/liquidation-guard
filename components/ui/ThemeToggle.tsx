@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { Moon, Sun } from "./icons";
 import { THEME_KEY } from "@/lib/ui/theme";
+import { Button } from "./Button";
 
 
 export default function ThemeToggle({ className = "" }: { className?: string }) {
@@ -18,8 +19,8 @@ export default function ThemeToggle({ className = "" }: { className?: string }) 
     setTheme(next);
   };
   return (
-    <button className={`btn btn-ghost btn-icon ${className}`} onClick={flip} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`} title="Theme">
+    <Button variant="ghost" icon className={className} onClick={flip} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`} title="Theme">
       {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
-    </button>
+    </Button>
   );
 }

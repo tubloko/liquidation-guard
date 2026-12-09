@@ -139,7 +139,7 @@ describe("the page handles ?pos=&act=", () => {
     expect(src).not.toContain("It is highlighted");
     expect(src).toContain("highlight: focusCardId ? focusedId : null,");
     expect(src).toMatch(/focusCard\(focusCardId\);/); // the card is dealt first if it is still in the phone list
-    expect(src).toMatch(/alertFocus\.row && !focusCardId && \(\s*<button className="btn btn-sm" onClick=\{\(\) => changePreset\("perps"\)\}>/);
+    expect(src).toMatch(/alertFocus\.row && !focusCardId && \(\s*<Button size="sm" onClick=\{\(\) => changePreset\("perps"\)\}>/);
   });
   it("dismissing the banner removes ?pos=&act= from the address bar", () => {
     const src = read("components/cockpit/Cockpit.tsx");

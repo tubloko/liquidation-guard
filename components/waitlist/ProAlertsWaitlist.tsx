@@ -6,6 +6,9 @@ import { useState } from "react";
 import { TLink } from "@/components/ui/RouteTransition";
 import { Bell, Check, Spinner } from "@/components/ui/icons";
 import { CONSENT_TEXT, CONTACT_ERROR, HONEYPOT_FIELD, parseContact } from "@/lib/waitlist/contact";
+import { Badge, Field } from "@/components/ui/primitives";
+import { Button } from "@/components/ui/Button";
+import { Surface } from "@/components/ui/Surface";
 
 type State = { kind: "idle" } | { kind: "busy" } | { kind: "done"; message: string } | { kind: "error"; message: string };
 
@@ -35,12 +38,12 @@ export default function ProAlertsWaitlist({ enabled, page, bare = false }: { ena
 
   if (!enabled) return null;
   return (
-    <section className={bare ? "relative" : "card relative p-4 sm:p-5"} aria-labelledby={bare ? undefined : "pro-alerts-title"} aria-label={bare ? "Pro alerts waitlist" : undefined}>
+    <Surface as="section" variant="panel" plain={bare} className={bare ? "relative" : "relative p-4 sm:p-5"} aria-labelledby={bare ? undefined : "pro-alerts-title"} aria-label={bare ? "Pro alerts waitlist" : undefined}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-2xl">
           {!bare && (
             <h2 id="pro-alerts-title" className="flex items-center gap-2 text-[15px] font-semibold">
-              <Bell size={16} /> Pro alerts <span className="badge">coming soon</span>
+              <Bell size={16} /> Pro alerts <Badge>coming soon</Badge>
             </h2>
           )}
           <p className={bare ? "text-[13px] text-muted" : "mt-1.5 text-[13px] text-muted"}>
@@ -66,19 +69,19 @@ export default function ProAlertsWaitlist({ enabled, page, bare = false }: { ena
             <label className="sr-only" htmlFor="wl-contact">
               Telegram username or e-mail
             </label>
-            <input
+            <Field
               id="wl-contact"
-              className="field min-w-0 flex-1 text-[13px]"
+              className="min-w-0 flex-1 text-[13px]"
               placeholder="@username or e-mail"
               autoComplete="email"
               maxLength={254}
               value={contact}
               onChange={(e) => setContact(e.target.value)}
-              aria-invalid={state.kind === "error" && state.message === CONTACT_ERROR}
+              invalid={state.kind === "error" && state.message === CONTACT_ERROR}
             />
-            <button type="submit" className="btn btn-primary" disabled={state.kind === "busy"}>
+            <Button type="submit" variant="primary" disabled={state.kind === "busy"}>
               {state.kind === "busy" ? <Spinner size={14} /> : null} Notify me
-            </button>
+            </Button>
           </div>
           {/* Honeypot: hidden from people and assistive tech, with a name and label no autofill recognises; bots that fill
               it get a normal answer and nothing is stored. */}
@@ -125,6 +128,6 @@ export default function ProAlertsWaitlist({ enabled, page, bare = false }: { ena
           </TLink>
         </p>
       </details>
-    </section>
+    </Surface>
   );
 }

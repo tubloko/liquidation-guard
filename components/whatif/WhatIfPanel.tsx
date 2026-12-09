@@ -24,6 +24,9 @@ import { DistanceBar, RiskBadge, riskLevel, type RiskLevel } from "@/components/
 import { ArrowDown, ArrowUp, Layers, Reset, Sliders } from "@/components/ui/icons";
 import { WarnLine } from "@/components/ui/InfoPopover";
 import { WalletChip } from "@/components/watchlist/WalletChip";
+import { Button } from "@/components/ui/Button";
+import { LevelBox, Segmented, Tile } from "@/components/ui/primitives";
+import { Surface } from "@/components/ui/Surface";
 
 const STEP = 0.001;
 const signedPct = (f: number) => `${f > 0 ? "+" : f < 0 ? "−" : ""}${(Math.abs(f) * 100).toFixed(1)}%`;
@@ -53,7 +56,7 @@ function WhatIfPanel({ positions, maps, marks, tags, bare = false }: Props) {
   const active = market && markets.includes(market) ? market : markets[0] ?? null;
   if (!active) return null;
   return (
-    <section id="whatif" aria-labelledby={bare ? undefined : "whatif-h"} aria-label={bare ? "What-if price slider" : undefined} className={bare ? "flex flex-col gap-4" : "card flex flex-col gap-4 p-4 sm:p-6"}>
+    <Surface as="section" variant="panel" plain={bare} id="whatif" aria-labelledby={bare ? undefined : "whatif-h"} aria-label={bare ? "What-if price slider" : undefined} className={bare ? "flex flex-col gap-4" : "flex flex-col gap-4 p-4 sm:p-6"}>
       <div className={`flex flex-wrap items-center justify-between gap-3 ${bare && markets.length < 2 ? "hidden" : ""}`}>
         <div className={bare ? "text-[13px] text-muted" : "hidden"}>Drag the chart.</div>
         <div className={bare ? "hidden" : "flex items-center gap-3"}>
@@ -68,13 +71,7 @@ function WhatIfPanel({ positions, maps, marks, tags, bare = false }: Props) {
           </div>
         </div>
         {markets.length > 1 && (
-          <div role="tablist" aria-label="Market" className="seg">
-            {markets.map((m) => (
-              <button key={m} role="tab" aria-selected={m === active} onClick={() => setMarket(m)}>
-                {m}
-              </button>
-            ))}
-          </div>
+          <Segmented mode="tabs" label="Market" value={active} options={markets.map((m) => ({ value: m, label: m }))} onChange={setMarket} />
         )}
       </div>
       <MarketSlider
@@ -85,7 +82,7 @@ function WhatIfPanel({ positions, maps, marks, tags, bare = false }: Props) {
         refMark={marks[active] ?? positions.find((p) => p.underlying === active)!.mark}
         tags={tags}
       />
-    </section>
+    </Surface>
   );
 }
 export default memo(WhatIfPanel);
@@ -162,8 +159,7 @@ function MarketSlider({ market, positions, map, refMark, tags }: { market: strin
             </span>
           </div>
         </div>
-        <div key={hit} data-level={level} className={`flex items-center gap-3 rounded-xl border px-3.5 py-2.5 ${hit > 0 && anyDead ? "thud" : ""}`}
-          style={{ borderColor: "color-mix(in srgb, var(--lvl) 40%, transparent)", background: "color-mix(in srgb, var(--lvl) 9%, transparent)" }}>
+        <LevelBox key={hit} level={level} className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 ${hit > 0 && anyDead ? "thud" : ""}`}>
           <RiskBadge level={level} />
           <div className="text-[13px] leading-tight">
             {anyDead ? (
@@ -184,7 +180,7 @@ function MarketSlider({ market, positions, map, refMark, tags }: { market: strin
               <div className="text-muted">No liquidation price in this market</div>
             )}
           </div>
-        </div>
+        </LevelBox>
       </div>
 
       <Strip positions={positions} map={map} refMark={refMark} jupMark={jupMark} range={range} move={move} down={down} up={up} hit={hit} tags={tags}>
@@ -210,35 +206,35 @@ function MarketSlider({ market, positions, map, refMark, tags }: { market: strin
 
       <div className="flex flex-wrap gap-2">
         {down && (
-          <button className="btn" onClick={() => jump(down.move)}>
+          <Button onClick={() => jump(down.move)}>
             <ArrowDown size={14} className="text-danger" /> To first liquidation <span className="num text-muted">({signedPct(down.move)})</span>
-          </button>
+          </Button>
         )}
         {up && (
-          <button className="btn" onClick={() => jump(up.move)}>
+          <Button onClick={() => jump(up.move)}>
             <ArrowUp size={14} className="text-danger" /> To first liquidation <span className="num text-muted">({signedPct(up.move)})</span>
-          </button>
+          </Button>
         )}
-        <button className="btn btn-ghost" onClick={() => glide(0)} disabled={move === 0}>
+        <Button variant="ghost" onClick={() => glide(0)} disabled={move === 0}>
           <Reset size={14} /> Reset
-        </button>
+        </Button>
       </div>
 
       {/* Numbers at this price */}
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-        <Tile label={positions.length > 1 ? `PnL · ${positions.length} positions` : "PnL"} value={fmtUsd(pnlSum, { sign: true, compact: Math.abs(pnlSum) >= 1e5 })} tone={pnlSum > 0 ? "long" : pnlSum < 0 ? "short" : undefined} />
-        <Tile
+        <Readout label={positions.length > 1 ? `PnL · ${positions.length} positions` : "PnL"} value={fmtUsd(pnlSum, { sign: true, compact: Math.abs(pnlSum) >= 1e5 })} tone={pnlSum > 0 ? "long" : pnlSum < 0 ? "short" : undefined} />
+        <Readout
           label={positions.length > 1 ? "Thinnest margin buffer" : "Margin buffer"}
           value={Number.isFinite(minBuffer) ? fmtUsd(minBuffer, { sign: true, compact: Math.abs(minBuffer) >= 1e5 }) : "—"}
           tone={minBuffer <= 0 ? "danger" : undefined}
         />
-        <Tile
+        <Readout
           label={overlay?.between ? (overlay.between.beyond ? "Liquidated with you" : "Liquidates before you") : "Real open interest"}
           value={overlay?.between ? fmtUsd(overlay.between.usd, { compact: true }) : "—"}
           sub={overlay?.between ? `${overlay.between.n.toLocaleString("en-US")} ${overlay.between.side}s` : map ? "no liquidation price" : hasJup ? undefined : "no map for this market"}
           icon
         />
-        <Tile
+        <Readout
           label="Liquidated on the way"
           value={overlay?.casc ? fmtUsd(overlay.casc.sum.usd, { compact: true }) : map ? "$0.00" : "—"}
           sub={overlay?.casc ? `${overlay.casc.sum.n.toLocaleString("en-US")} ${overlay.casc.side}s` : map ? "drag to see" : undefined}
@@ -300,8 +296,7 @@ function MarketSlider({ market, positions, map, refMark, tags }: { market: strin
               role="row"
               data-state={r.state}
               data-level={lvl}
-              className="grid grid-cols-1 gap-x-3 gap-y-1.5 border-b border-line px-4 py-3 text-[13px] transition-colors last:border-0 md:grid-cols-[minmax(0,2.2fr)_1fr_1fr_1fr_1fr_minmax(150px,1.3fr)] md:items-center"
-              style={r.liquidated ? { background: "color-mix(in srgb, var(--liquidated) 8%, transparent)" } : undefined}
+              className={`grid grid-cols-1 gap-x-3 gap-y-1.5 border-b border-line px-4 py-3 text-[13px] transition-colors last:border-0 md:grid-cols-[minmax(0,2.2fr)_1fr_1fr_1fr_1fr_minmax(150px,1.3fr)] md:items-center ${r.liquidated ? "bg-[color-mix(in_srgb,var(--liquidated)_8%,transparent)]" : ""}`}
             >
               <div role="cell" className="mb-1 flex flex-wrap items-center gap-2 md:mb-0">
                 <RiskBadge level={lvl} label={r.liquidated ? "LIQUIDATED" : undefined} />
@@ -336,9 +331,9 @@ function Cell({ label, value, className = "" }: { label: string; value: string; 
   );
 }
 
-function Tile({ label, value, sub, tone, icon }: { label: string; value: string; sub?: string; tone?: "long" | "short" | "danger"; icon?: boolean }) {
+function Readout({ label, value, sub, tone, icon }: { label: string; value: string; sub?: string; tone?: "long" | "short" | "danger"; icon?: boolean }) {
   return (
-    <div className="tile min-w-0 p-3">
+    <Tile className="min-w-0 p-3">
       <div className="flex items-start gap-1.5 text-[13px] leading-tight text-muted">
         {icon && <Layers size={12} className="shrink-0 text-accent" />}
         {label}
@@ -347,7 +342,7 @@ function Tile({ label, value, sub, tone, icon }: { label: string; value: string;
         {value}
       </div>
       {sub && <div className="mt-0.5 text-[13px] leading-tight text-muted">{sub}</div>}
-    </div>
+    </Tile>
   );
 }
 

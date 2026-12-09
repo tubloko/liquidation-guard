@@ -7,7 +7,10 @@ import { loadCustomRpc, rpcHost, saveCustomRpc, testRpc, validateRpcUrl, type Rp
 import { rpcRoute, type RpcRoute } from "@/lib/rpc/client";
 import { useModal } from "@/components/ui/hooks";
 import { TLink } from "@/components/ui/RouteTransition";
-import { Alert, Bolt, CheckCircle, Close, Gear, Lock, Spinner } from "@/components/ui/icons";
+import { Alert, Bolt, CheckCircle, Gear, Lock, Spinner } from "@/components/ui/icons";
+import { Dialog } from "@/components/ui/Sheet";
+import { Badge, Field } from "@/components/ui/primitives";
+import { Button } from "@/components/ui/Button";
 
 /** The saved own-RPC URL (or null), kept in sync with the settings dialog. */
 export function useCustomRpc(): string | null {
@@ -48,8 +51,9 @@ export function RpcSettingsButton({ wallets = 1, compact = false, header = false
   const fellBack = !!custom && route === "fallback";
   return (
     <>
-      <button
-        className={`btn btn-sm ${compact || header ? "btn-ghost" : ""}`}
+      <Button
+        variant={compact || header ? "ghost" : "secondary"}
+        size="sm"
         onClick={() => setOpen(true)}
         title={custom ? (fellBack ? `${rpcHost(custom)} failed: reading through the shared endpoint` : `Own RPC: ${rpcHost(custom)}`) : "RPC endpoint: shared. Use your own"}
         aria-label={header ? "RPC settings" : undefined}
@@ -58,7 +62,7 @@ export function RpcSettingsButton({ wallets = 1, compact = false, header = false
         <span className={header ? "hidden lg:inline" : ""}>
           {custom ? <span className="num">{rpcHost(custom)}{fellBack ? " · fallback" : ""}</span> : header ? "RPC" : "Use your own RPC"}
         </span>
-      </button>
+      </Button>
       {/* Portal: the header uses backdrop-filter, which makes it the containing block of position:fixed children,
           so a dialog rendered inside it was clipped to the header (a 56 px strip). */}
       {open && createPortal(<RpcSettings wallets={wallets} onClose={() => setOpen(false)} />, document.body)}
@@ -106,104 +110,101 @@ export default function RpcSettings({ onClose }: { onClose: () => void; wallets?
   };
 
   return (
-    <div className="fade-in fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-labelledby="rpc-title" className="card sheet-in max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-b-none p-5 sm:rounded-b-[var(--radius)]">
-        <div className="flex items-start justify-between gap-3">
-          <h2 id="rpc-title" className="text-[20px] font-semibold tracking-tight">
-            Your own RPC
-          </h2>
-          <button className="btn btn-ghost btn-icon" onClick={onClose} aria-label="Close">
-            <Close size={18} />
-          </button>
-        </div>
+    <Dialog
+      labelledBy="rpc-title"
+      onClose={onClose}
+      heading={
+        <h2 id="rpc-title" className="text-[20px] font-semibold tracking-tight">
+          Your own RPC
+        </h2>
+      }
+    >
+      <p className="mt-2 text-[13px] leading-relaxed text-muted">
+        The shared endpoint is rate-limited. With your own RPC every wallet refreshes at once.
+      </p>
 
-        <p className="mt-2 text-[13px] leading-relaxed text-muted">
-          The shared endpoint is rate-limited. With your own RPC every wallet refreshes at once.
+      <label htmlFor="rpc-url" className="mt-4 block text-[13px] font-medium">
+        RPC URL
+      </label>
+      <Field
+        id="rpc-url"
+        className="num mt-1.5 text-[13px]"
+        placeholder="https://your-provider.example/your-key"
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value);
+          setError(null);
+          setTest(null);
+        }}
+        autoComplete="off"
+        autoCapitalize="off"
+        spellCheck={false}
+        invalid={!!error}
+        aria-describedby="rpc-privacy"
+      />
+      {error && (
+        <p role="alert" className="mt-1.5 text-[13px] text-danger">
+          {error}
         </p>
+      )}
 
-        <label htmlFor="rpc-url" className="mt-4 block text-[13px] font-medium">
-          RPC URL
-        </label>
-        <input
-          id="rpc-url"
-          className="field num mt-1.5 text-[13px]"
-          placeholder="https://your-provider.example/your-key"
-          value={text}
-          onChange={(e) => {
-            setText(e.target.value);
-            setError(null);
-            setTest(null);
-          }}
-          autoComplete="off"
-          autoCapitalize="off"
-          spellCheck={false}
-          aria-invalid={!!error}
-          aria-describedby="rpc-privacy"
-        />
-        {error && (
-          <p role="alert" className="mt-1.5 text-[13px] text-danger">
-            {error}
+      <p id="rpc-privacy" className="mt-3 flex items-start gap-2 rounded-lg bg-surface-2 p-3 text-[13px] leading-relaxed text-muted">
+        <Lock size={14} className="mt-0.5 shrink-0 text-safe" />
+        <span>
+          <b className="text-ink">Stays in your browser.</b> Requests go straight to your provider, which sees the wallets you look at. If it fails,
+          reads fall back to the shared endpoint.{" "}
+          <TLink href="/privacy#rpc" className="text-accent underline underline-offset-2" onClick={onClose}>
+            Privacy
+          </TLink>
+        </span>
+      </p>
+
+      <div className="mt-3 min-h-[44px]" aria-live="polite">
+        {test === "running" && (
+          <p className="flex items-center gap-2 text-[13px] text-muted">
+            <Spinner size={15} /> Testing…
           </p>
         )}
-
-        <p id="rpc-privacy" className="mt-3 flex items-start gap-2 rounded-lg bg-surface-2 p-3 text-[13px] leading-relaxed text-muted">
-          <Lock size={14} className="mt-0.5 shrink-0 text-safe" />
-          <span>
-            <b className="text-ink">Stays in your browser.</b> Requests go straight to your provider, which sees the wallets you look at. If it fails,
-            reads fall back to the shared endpoint.{" "}
-            <TLink href="/privacy#rpc" className="text-accent underline underline-offset-2" onClick={onClose}>
-              Privacy
-            </TLink>
-          </span>
-        </p>
-
-        <div className="mt-3 min-h-[44px]" aria-live="polite">
-          {test === "running" && (
-            <p className="flex items-center gap-2 text-[13px] text-muted">
-              <Spinner size={15} /> Testing…
-            </p>
-          )}
-          {test && test !== "running" && test.ok && (
-            <p className="flex flex-wrap items-center gap-2 text-[13px]">
-              <span className="badge" data-level="safe">
-                <CheckCircle size={13} /> Connected
+        {test && test !== "running" && test.ok && (
+          <p className="flex flex-wrap items-center gap-2 text-[13px]">
+            <Badge level="safe">
+              <CheckCircle size={13} /> Connected
+            </Badge>
+            <span className="num text-muted">
+              answered in {test.ms} ms · slot {test.slot.toLocaleString("en-US")}
+            </span>
+            {test.warning && (
+              <span className="flex w-full items-start gap-1.5 text-[13px] text-watch">
+                <Alert size={14} className="mt-0.5 shrink-0" /> {test.warning}
               </span>
-              <span className="num text-muted">
-                answered in {test.ms} ms · slot {test.slot.toLocaleString("en-US")}
-              </span>
-              {test.warning && (
-                <span className="flex w-full items-start gap-1.5 text-[13px] text-watch">
-                  <Alert size={14} className="mt-0.5 shrink-0" /> {test.warning}
-                </span>
-              )}
-            </p>
-          )}
-          {test && test !== "running" && !test.ok && (
-            <p className="flex items-start gap-2 text-[13px] text-danger">
-              <Alert size={15} className="mt-0.5 shrink-0" /> {test.error}
-            </p>
-          )}
-          {!test && saved && (
-            <p className="flex items-center gap-2 text-[13px] text-muted">
-              <Bolt size={14} className="text-safe" /> In use: <span className="num text-ink">{rpcHost(saved)}</span>
-            </p>
-          )}
-        </div>
-
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <button className="btn" onClick={run} disabled={!text.trim() || test === "running"}>
-            Test
-          </button>
-          <button className="btn btn-primary" onClick={save} disabled={!text.trim()}>
-            Save
-          </button>
-          {saved && (
-            <button className="btn btn-ghost sm:ml-auto" onClick={clear}>
-              Use shared endpoint
-            </button>
-          )}
-        </div>
+            )}
+          </p>
+        )}
+        {test && test !== "running" && !test.ok && (
+          <p className="flex items-start gap-2 text-[13px] text-danger">
+            <Alert size={15} className="mt-0.5 shrink-0" /> {test.error}
+          </p>
+        )}
+        {!test && saved && (
+          <p className="flex items-center gap-2 text-[13px] text-muted">
+            <Bolt size={14} className="text-safe" /> In use: <span className="num text-ink">{rpcHost(saved)}</span>
+          </p>
+        )}
       </div>
-    </div>
+
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <Button onClick={run} disabled={!text.trim() || test === "running"}>
+          Test
+        </Button>
+        <Button variant="primary" onClick={save} disabled={!text.trim()}>
+          Save
+        </Button>
+        {saved && (
+          <Button variant="ghost" className="sm:ml-auto" onClick={clear}>
+            Use shared endpoint
+          </Button>
+        )}
+      </div>
+    </Dialog>
   );
 }

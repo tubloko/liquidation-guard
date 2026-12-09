@@ -57,11 +57,12 @@ import { RpcSettingsButton, useCustomRpc } from "@/components/settings/RpcSettin
 import { useCopy } from "@/components/ui/hooks";
 import { riskLevel } from "@/components/ui/risk";
 import { Alert, Bell, Check, Copy, External, Plus, Swap } from "@/components/ui/icons";
-import { TLink } from "@/components/ui/RouteTransition";
 import { addLabel, lendLabel } from "@/components/cards/ClosestCard";
 import { highlightCard, parseAlertParams, resolveAlertFocus, venueOfPosition, venueRead, type AlertParams } from "@/lib/alerts/deeplink";
 import { PRESETS } from "@/lib/layout/presets";
 import { isReducedMotion } from "@/lib/ui/motion";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { Tile } from "@/components/ui/primitives";
 
 const EMPTY = {};
 const VENUE_LABEL = { jupiter: "Jupiter", phoenix: "Phoenix", gmtrade: "GMTrade" } as const;
@@ -456,9 +457,9 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
     return {
       action:
         tag.access === "mine" ? (
-          <button className="btn btn-sm" onClick={() => startSwitch(a)} title={`Ask ${tag.via ?? "the wallet"} to switch to this account`}>
+          <Button size="sm" onClick={() => startSwitch(a)} title={`Ask ${tag.via ?? "the wallet"} to switch to this account`}>
             <Swap size={13} /> Switch to sign
-          </button>
+          </Button>
         ) : undefined,
       notice:
         switching === a ? (
@@ -522,12 +523,12 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
               </h1>
               <div className="mt-1.5 flex items-center gap-1 text-[13px] text-muted">
                 <span className="num min-w-0 truncate">{sel.address}</span>
-                <button className="btn btn-ghost btn-sm btn-icon !min-h-7 !w-7 shrink-0" onClick={() => copy(sel.address)} aria-label="Copy address" title="Copy address">
+                <Button variant="ghost" size="xs" icon className="shrink-0" onClick={() => copy(sel.address)} aria-label="Copy address" title="Copy address">
                   {copied ? <Check size={13} className="text-safe" /> : <Copy size={13} />}
-                </button>
-                <a className="btn btn-ghost btn-sm btn-icon !min-h-7 !w-7 shrink-0" href={`https://solscan.io/account/${sel.address}`} target="_blank" rel="noreferrer" aria-label="Open in Solscan" title="Open in Solscan">
+                </Button>
+                <ButtonLink variant="ghost" size="xs" icon className="shrink-0" href={`https://solscan.io/account/${sel.address}`} target="_blank" rel="noreferrer" aria-label="Open in Solscan" title="Open in Solscan">
                   <External size={13} />
-                </a>
+                </ButtonLink>
               </div>
             </>
           ) : (
@@ -538,21 +539,21 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {viewingUnwatched && (
-            <button className="btn" onClick={() => watchlist.add([initial!])} data-testid="add-to-watchlist" title="Keep this wallet in Wallets (stored only in this browser)" aria-label="Watch this wallet">
+            <Button onClick={() => watchlist.add([initial!])} data-testid="add-to-watchlist" title="Keep this wallet in Wallets (stored only in this browser)" aria-label="Watch this wallet">
               <Plus size={14} /> Watch
-            </button>
+            </Button>
           )}
           {viewingUnwatched
             ? wallets.length > 0 && (
-                <TLink className="btn" href="/wallets">
+                <ButtonLink href="/wallets">
                   Wallets ({wallets.length})
-                </TLink>
+                </ButtonLink>
               )
             : sel &&
               addresses.length > 1 && (
-                <button className="btn" onClick={() => setFilter("all")}>
+                <Button onClick={() => setFilter("all")}>
                   All wallets ({addresses.length})
-                </button>
+                </Button>
               )}
           <PresetSwitch preset={preset} onChange={changePreset} />
         </div>
@@ -615,23 +616,23 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
             )}
             <span className="flex items-center gap-1.5">
               {alertFocus.offerAdd && alertFocus.row && (
-                <button className="btn btn-sm btn-primary" onClick={() => setAddId(alertFocus.row!.id)}>
+                <Button variant="primary" size="sm" onClick={() => setAddId(alertFocus.row!.id)}>
                   {addLabel(alertFocus.row.wallet?.access, connected).text}
-                </button>
+                </Button>
               )}
               {alertFocus.row && !focusCardId && (
-                <button className="btn btn-sm" onClick={() => changePreset("perps")}>
+                <Button size="sm" onClick={() => changePreset("perps")}>
                   Show the positions table
-                </button>
+                </Button>
               )}
               {alertFocus.missing === "unread" && (
-                <button className="btn btn-sm" onClick={() => initial && (venueOfPosition(alertParams.pos!) === "gmtrade" ? gmt.retry(initial) : multi.retry(initial))}>
+                <Button size="sm" onClick={() => initial && (venueOfPosition(alertParams.pos!) === "gmtrade" ? gmt.retry(initial) : multi.retry(initial))}>
                   Retry
-                </button>
+                </Button>
               )}
-              <button className="btn btn-sm btn-ghost" onClick={dismissAlert}>
+              <Button variant="ghost" size="sm" onClick={dismissAlert}>
                 Dismiss
-              </button>
+              </Button>
             </span>
           </div>
         </div>
@@ -661,32 +662,32 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
             )}
             <span className="flex items-center gap-1.5">
               {lendFocus.offerAdd && lendFocus.row && (
-                <button className="btn btn-sm btn-primary" onClick={() => setKamId(lendFocus.row!.rowId)}>
+                <Button variant="primary" size="sm" onClick={() => setKamId(lendFocus.row!.rowId)}>
                   {lendLabel(lendFocus.row.wallet?.access)}
-                </button>
+                </Button>
               )}
               {lendFocus.row && !focusCardId && (
-                <button className="btn btn-sm" onClick={() => changePreset("borrower")}>
+                <Button size="sm" onClick={() => changePreset("borrower")}>
                   Show Borrow positions
-                </button>
+                </Button>
               )}
               {lendFocus.missing === "unread" && (
-                <button className="btn btn-sm" onClick={() => initial && lend.retry(initial)}>
+                <Button size="sm" onClick={() => initial && lend.retry(initial)}>
                   Retry
-                </button>
+                </Button>
               )}
-              <button className="btn btn-sm btn-ghost" onClick={dismissAlert}>
+              <Button variant="ghost" size="sm" onClick={dismissAlert}>
                 Dismiss
-              </button>
+              </Button>
             </span>
           </div>
         </div>
       )}
 
       {marks.error && (
-        <p className="tile flex items-center gap-2 px-3 py-2 text-[13px] text-watch">
+        <Tile as="p" className="flex items-center gap-2 px-3 py-2 text-[13px] text-watch">
           <Alert size={14} /> Jupiter mark prices unavailable: distances are not shown.
-        </p>
+        </Tile>
       )}
 
       {/* Headless: alerts run for every scope whatever the board shows (even a layout without the Alerts card). */}

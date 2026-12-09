@@ -12,6 +12,9 @@ import type { WalletAccess, WalletSummary, WatchedWallet } from "@/lib/watchlist
 import { fmtPct, fmtUsd, shortAddr } from "@/lib/format";
 import { Alert, Check, Chevron, Close, Pencil, Plus, Reset, Search, Spinner, Trash, Wallet } from "@/components/ui/icons";
 import { AccessBadge, WalletChip, WalletDot, walletName } from "./WalletChip";
+import { Badge, Field } from "@/components/ui/primitives";
+import { Button } from "@/components/ui/Button";
+import { Surface } from "@/components/ui/Surface";
 
 interface Props {
   wallets: WatchedWallet[];
@@ -139,12 +142,12 @@ export default function WatchlistPanel({
               </span>
             )}
             <span className="flex shrink-0 items-center opacity-70 group-hover/row:opacity-100">
-              <button className="btn btn-ghost btn-icon !min-h-7 !w-7" onClick={() => setEditing(w.address)} aria-label={`Rename ${walletName(w)}`} title="Label, colour, group">
+              <Button variant="ghost" size="xs" icon onClick={() => setEditing(w.address)} aria-label={`Rename ${walletName(w)}`} title="Label, colour, group">
                 <Pencil size={13} />
-              </button>
-              <button className="btn btn-ghost btn-icon !min-h-7 !w-7" onClick={() => onRemove(w.address)} aria-label={`Remove ${walletName(w)} from Wallets`} title="Remove">
+              </Button>
+              <Button variant="ghost" size="xs" icon onClick={() => onRemove(w.address)} aria-label={`Remove ${walletName(w)} from Wallets`} title="Remove">
                 <Trash size={13} />
-              </button>
+              </Button>
             </span>
           </>
         )}
@@ -153,7 +156,7 @@ export default function WatchlistPanel({
   };
 
   return (
-    <section aria-label="Wallets" className="card overflow-hidden">
+    <Surface aria-label="Wallets" as="section" variant="panel" className="overflow-hidden">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 sm:px-4">
         <button className="flex items-center gap-2 text-[13px] font-semibold" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
           <Chevron size={15} className={`text-muted transition-transform ${open ? "" : "-rotate-90"}`} />
@@ -166,9 +169,9 @@ export default function WatchlistPanel({
           </span>
         )}
         {summaries && counts.error > 0 && (
-          <span className="badge" data-level="danger">
+          <Badge level="danger">
             <Alert size={12} /> {counts.error} failed
-          </span>
+          </Badge>
         )}
         {!open && (
           <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
@@ -191,9 +194,9 @@ export default function WatchlistPanel({
           </div>
         )}
         {open && onSelect && (
-          <button className="btn btn-sm ml-auto" onClick={() => onSelect("all")} aria-pressed={selected === "all" || selected === null}>
+          <Button size="sm" className="ml-auto" onClick={() => onSelect("all")} aria-pressed={selected === "all" || selected === null}>
             All wallets
-          </button>
+          </Button>
         )}
       </div>
       {summaries && progress < 1 && (
@@ -208,9 +211,9 @@ export default function WatchlistPanel({
             <label htmlFor="wl-add" className="sr-only">
               Paste addresses
             </label>
-            <input
+            <Field
               id="wl-add"
-              className="field num !min-h-10 flex-1 text-[13px]"
+              className="num !min-h-10 flex-1 text-[13px]"
               placeholder="Paste addresses"
               value={paste}
               onChange={(e) => {
@@ -222,13 +225,13 @@ export default function WatchlistPanel({
               spellCheck={false}
             />
             <div className="flex gap-2">
-              <button type="submit" className="btn btn-primary !min-h-10 flex-1 sm:flex-none">
+              <Button type="submit" variant="primary" className="!min-h-10 flex-1 sm:flex-none">
                 <Plus size={14} /> Add
-              </button>
+              </Button>
               {connectedAddress && !wallets.some((w) => w.address === connectedAddress) && (
-                <button type="button" className="btn !min-h-10" onClick={() => onAdd([connectedAddress])}>
+                <Button type="button" className="!min-h-10" onClick={() => onAdd([connectedAddress])}>
                   <Wallet size={14} /> Add connected
-                </button>
+                </Button>
               )}
             </div>
           </form>
@@ -241,17 +244,17 @@ export default function WatchlistPanel({
           {wallets.length >= SEARCH_FROM && (
             <div className="relative mt-3">
               <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
-              <input
-                className="field !min-h-9 pl-9 text-[13px]"
+              <Field
+                className="!min-h-9 pl-9 text-[13px]"
                 placeholder={`Search ${wallets.length} wallets by label, group or address`}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 aria-label="Search wallets"
               />
               {query && (
-                <button className="btn btn-ghost btn-icon absolute right-1 top-1/2 !min-h-7 !w-7 -translate-y-1/2" onClick={() => setQuery("")} aria-label="Clear search">
+                <Button variant="ghost" size="xs" icon className="absolute right-1 top-1/2 -translate-y-1/2" onClick={() => setQuery("")} aria-label="Clear search">
                   <Close size={13} />
-                </button>
+                </Button>
               )}
             </div>
           )}
@@ -290,7 +293,7 @@ export default function WatchlistPanel({
           </div>
         </div>
       )}
-    </section>
+    </Surface>
   );
 }
 
@@ -311,14 +314,14 @@ function EditRow({ wallet, onUpdate, onDone }: { wallet: WatchedWallet; onUpdate
           </button>
         ))}
       </div>
-      <input className="field !min-h-8 min-w-0 flex-1 basis-32 px-2 text-[13px]" placeholder={`Label (${shortAddr(wallet.address)})`} value={label} maxLength={LABEL_MAX} onChange={(e) => setLabel(e.target.value)} aria-label="Label" autoFocus />
-      <input className="field !min-h-8 min-w-0 flex-1 basis-24 px-2 text-[13px]" placeholder="Group (optional)" value={group} maxLength={LABEL_MAX} onChange={(e) => setGroup(e.target.value)} aria-label="Group" />
-      <button type="submit" className="btn btn-sm btn-primary">
+      <Field className="!min-h-8 min-w-0 flex-1 basis-32 px-2 text-[13px]" placeholder={`Label (${shortAddr(wallet.address)})`} value={label} maxLength={LABEL_MAX} onChange={(e) => setLabel(e.target.value)} aria-label="Label" autoFocus />
+      <Field className="!min-h-8 min-w-0 flex-1 basis-24 px-2 text-[13px]" placeholder="Group (optional)" value={group} maxLength={LABEL_MAX} onChange={(e) => setGroup(e.target.value)} aria-label="Group" />
+      <Button type="submit" variant="primary" size="sm">
         <Check size={13} /> Save
-      </button>
-      <button type="button" className="btn btn-sm btn-ghost btn-icon" onClick={onDone} aria-label="Cancel">
+      </Button>
+      <Button type="button" variant="ghost" size="sm" icon onClick={onDone} aria-label="Cancel">
         <Reset size={13} />
-      </button>
+      </Button>
     </form>
   );
 }

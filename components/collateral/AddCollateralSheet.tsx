@@ -19,8 +19,11 @@ import type { WalletTag } from "@/lib/watchlist/types";
 import { useTween } from "@/components/ui/hooks";
 import { DistanceBar, riskLevel } from "@/components/ui/risk";
 import { riskState } from "@/lib/risk-core/types";
-import { Alert, ArrowRight, Check, CheckCircle, Close, External, Eye, Lock, Shield, Spinner, XOctagon } from "@/components/ui/icons";
+import { Alert, ArrowRight, Check, CheckCircle, External, Eye, Lock, Shield, Spinner, XOctagon } from "@/components/ui/icons";
 import { SwitchPrompt } from "../wallet/WalletPrompts";
+import { Button } from "@/components/ui/Button";
+import { Sheet } from "@/components/ui/Sheet";
+import { Field, LevelBox, Tile } from "@/components/ui/primitives";
 
 const MAX_AGE_MS = 45_000;
 const explorer = (kind: "tx" | "account", v: string) => `https://solscan.io/${kind}/${v}`;
@@ -211,194 +214,189 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
   const distNow = preview?.distBefore ?? (mark > 0 ? (position.side === "long" ? (mark - position.liquidationPrice) / mark : (position.liquidationPrice - mark) / mark) : null);
 
   return (
-    <div className="fade-in fixed inset-0 z-40 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4" onClick={(e) => e.target === e.currentTarget && phase.k !== "signing" && onClose()}>
-      <div role="dialog" aria-modal="true" aria-labelledby="ac-title" className="card sheet-in flex max-h-[94dvh] w-full max-w-xl flex-col overflow-hidden rounded-b-none sm:max-h-[90vh] sm:rounded-b-[var(--radius)]">
-        <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-line-strong sm:hidden" aria-hidden />
-        <div className="flex items-start justify-between gap-3 px-4 pt-3 sm:px-5 sm:pt-5">
-          <div className="min-w-0">
-            <h2 id="ac-title" className="text-[20px] font-semibold tracking-tight">
-              Add collateral · {position.market} {position.side}
-            </h2>
-          </div>
-          <button className="btn btn-ghost btn-icon shrink-0" onClick={onClose} aria-label="Close" disabled={phase.k === "signing"}>
-            <Close size={18} />
-          </button>
-        </div>
-
-        <ol className="mt-3 grid grid-cols-4 gap-1 px-4 sm:px-5" aria-label="Steps">
-          {(["Amount", "Simulate", "Review", "Sign"] as const).map((name, i) => {
-            const n = i + 1;
-            const failed = n === 2 && simFailed;
-            const complete = !failed && (n < step || (n === 4 && done));
-            const current = n === step && !complete;
-            return (
-              <li key={name} aria-current={current ? "step" : undefined} className="flex flex-col gap-1.5">
-                <span className={`h-1 rounded-full transition-colors ${failed ? "bg-danger" : complete ? "bg-safe" : current ? "bg-accent" : "bg-surface-2"}`} />
-                <span className={`flex items-center gap-1.5 text-[11px] font-medium ${failed ? "text-danger" : current ? "text-ink" : complete ? "text-muted" : "text-faint"}`}>
-                  <span className={`num grid h-4 w-4 place-items-center rounded-full text-[11px] ${failed ? "bg-danger text-bg" : complete ? "bg-safe text-bg" : current ? "bg-accent text-accent-ink" : "bg-surface-2"}`}>
-                    {failed ? "!" : complete ? <Check size={10} strokeWidth={3} /> : n}
-                  </span>
-                  {name}
-                  {current && n === 2 && <Spinner size={11} />}
+    <Sheet
+      labelledBy="ac-title"
+      onClose={onClose}
+      locked={phase.k === "signing"}
+      heading={
+        <h2 id="ac-title" className="text-[20px] font-semibold tracking-tight">
+          Add collateral · {position.market} {position.side}
+        </h2>
+      }
+    >
+      <ol className="mt-3 grid grid-cols-4 gap-1 px-4 sm:px-5" aria-label="Steps">
+        {(["Amount", "Simulate", "Review", "Sign"] as const).map((name, i) => {
+          const n = i + 1;
+          const failed = n === 2 && simFailed;
+          const complete = !failed && (n < step || (n === 4 && done));
+          const current = n === step && !complete;
+          return (
+            <li key={name} aria-current={current ? "step" : undefined} className="flex flex-col gap-1.5">
+              <span className={`h-1 rounded-full transition-colors ${failed ? "bg-danger" : complete ? "bg-safe" : current ? "bg-accent" : "bg-surface-2"}`} />
+              <span className={`flex items-center gap-1.5 text-[11px] font-medium ${failed ? "text-danger" : current ? "text-ink" : complete ? "text-muted" : "text-faint"}`}>
+                <span className={`num grid h-4 w-4 place-items-center rounded-full text-[11px] ${failed ? "bg-danger text-bg" : complete ? "bg-safe text-bg" : current ? "bg-accent text-accent-ink" : "bg-surface-2"}`}>
+                  {failed ? "!" : complete ? <Check size={10} strokeWidth={3} /> : n}
                 </span>
-              </li>
-            );
-          })}
-        </ol>
+                {name}
+                {current && n === 2 && <Spinner size={11} />}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
 
-        <div className="flex-1 overflow-y-auto px-4 pb-4 pt-4 sm:px-5 sm:pb-5">
-          <p className="text-[13px] leading-relaxed text-muted">
-            Deposits {col?.symbol ?? "?"} into this position. Size does not change.
+      <div className="flex-1 overflow-y-auto px-4 pb-4 pt-4 sm:px-5 sm:pb-5">
+        <p className="text-[13px] leading-relaxed text-muted">
+          Deposits {col?.symbol ?? "?"} into this position. Size does not change.
+        </p>
+        <p className="mt-2 flex items-start gap-2 rounded-lg bg-surface-2 p-2.5 text-[13px] leading-relaxed text-ink">
+          <Alert size={14} className="mt-0.5 shrink-0 text-watch" />
+          <span>
+            <b>Not yet proven on mainnet</b>: it passes simulation, but no transaction from this app has landed yet.
+          </span>
+        </p>
+
+        {!col && (
+          <p className="mt-3 flex items-center gap-2 text-[13px] text-danger">
+            <XOctagon size={15} /> This position&apos;s collateral token is not supported (SOL, USDC, USDT only).
           </p>
-          <p className="mt-2 flex items-start gap-2 rounded-lg bg-surface-2 p-2.5 text-[13px] leading-relaxed text-ink">
-            <Alert size={14} className="mt-0.5 shrink-0 text-watch" />
-            <span>
-              <b>Not yet proven on mainnet</b>: it passes simulation, but no transaction from this app has landed yet.
-            </span>
-          </p>
-
-          {!col && (
-            <p className="mt-3 flex items-center gap-2 text-[13px] text-danger">
-              <XOctagon size={15} /> This position&apos;s collateral token is not supported (SOL, USDC, USDT only).
-            </p>
-          )}
-          {!position.core && phase.k !== "tracking" && (
-            <p className="mt-3 flex items-center gap-2 text-[13px] text-danger">
-              <XOctagon size={15} /> Exact on-chain data unavailable (API fallback): cannot build safely.
-            </p>
-          )}
-
-          {col && position.core && (
-            <>
-              <div className="mt-4 flex flex-col gap-1.5">
-                <label htmlFor="ac-amount" className="text-[13px] font-medium">
-                  Amount ({col.symbol})
-                </label>
-                <div className="flex gap-2">
-                  <div className="relative min-w-0 flex-1">
-                    <input
-                      id="ac-amount"
-                      ref={input}
-                      inputMode="decimal"
-                      autoComplete="off"
-                      className="field num pr-24 text-[20px]"
-                      placeholder={col.symbol === "SOL" ? "0.1" : "10"}
-                      value={text}
-                      onChange={(e) => {
-                        setText(e.target.value);
-                        if (phase.k === "ready" || phase.k === "error" || (phase.k === "tracking" && !unresolved)) setPhase({ k: "edit" });
-                      }}
-                      aria-invalid={text !== "" && amount === null}
-                      disabled={busy}
-                    />
-                    <span className="num pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[13px] text-muted">
-                      {preview ? `≈ ${fmtUsd(preview.addedUsd)}` : col.symbol}
-                    </span>
-                  </div>
-                  <button className="btn btn-primary btn-lg shrink-0" onClick={prepare} disabled={!amount || amount <= 0n || busy}>
-                    {phase.k === "preparing" ? (
-                      <>
-                        <Spinner size={15} /> Checking…
-                      </>
-                    ) : (
-                      "Check & simulate"
-                    )}
-                  </button>
-                </div>
-                {text !== "" && amount === null && <p className="text-[13px] text-danger">Enter a number with at most {col.decimals} decimals.</p>}
-              </div>
-
-              <section aria-label="Preview" className="tile mt-4 p-3.5">
-                <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-                  <Side title="Now" liq={position.liquidationPrice} dist={distNow} />
-                  <ArrowRight size={18} className={preview ? "text-accent" : "text-faint"} />
-                  <Side title="After (≈)" liq={preview?.liqAfter ?? null} dist={preview?.distAfter ?? null} strong />
-                </div>
-                <dl className="num mt-3 grid grid-cols-[1fr_auto_auto] gap-x-4 gap-y-1 pt-1 text-[13px]">
-                  <dt className="font-sans text-muted">Collateral</dt>
-                  <dd className="text-right text-muted">{fmtUsd(position.collateralUsd)}</dd>
-                  <dd className="text-right">{preview ? fmtUsd(preview.collateralAfterUsd) : "—"}</dd>
-                  <dt className="font-sans text-muted">Leverage</dt>
-                  <dd className="text-right text-muted">{(position.sizeUsd / position.collateralUsd).toFixed(2)}×</dd>
-                  <dd className="text-right">{preview ? `${preview.leverageAfter.toFixed(2)}×` : "—"}</dd>
-                </dl>
-                <p className="mt-2 text-[13px] leading-relaxed text-muted">
-                  ≈ the keeper credits {col.symbol} at its oracle price{col.symbol === "SOL" ? ` (preview: ${fmtPrice(collateralPrice)})` : " (≈ $1)"}.
-                </p>
-              </section>
-            </>
-          )}
-
-          {phase.k === "preparing" && (
-            <ul className="mt-4 flex flex-col gap-1.5 text-[13px] text-muted" role="status">
-              {["Reading the position", "Building", "Checking every instruction", "Simulating on mainnet"].map((t) => (
-                <li key={t} className="flex items-center gap-2">
-                  <Spinner size={13} /> {t}
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <div ref={reviewRef} className="scroll-mt-2" />
-          {phase.k === "error" && (
-            <p role="alert" className="mt-4 flex items-start gap-2 rounded-lg border border-danger/50 bg-danger/10 p-3 text-[13px] text-danger">
-              <Alert size={16} className="mt-0.5 shrink-0" />
-              <span>{phase.msg}</span>
-            </p>
-          )}
-
-          {(phase.k === "ready" || phase.k === "signing" || (phase.k === "tracking" && phase.p)) && col && (
-            <Review p={phase.p!} position={position} symbol={col.symbol} decimals={col.decimals} title={title} liqAfter={phase.p!.liqAfter} />
-          )}
-          {phase.k === "tracking" && <Status rec={phase.rec} st={phase.st} onForget={() => forget(phase.rec)} />}
-        </div>
-
-        {(phase.k === "ready" || phase.k === "signing") && (
-          <div className="shrink-0 bg-surface px-4 py-3 sm:px-5">
-            {phase.k === "signing" ? (
-              <p className="flex items-center gap-2 text-[13px]">
-                <Spinner size={15} /> Waiting for your wallet… Nothing is sent until the signed bytes are checked.
-              </p>
-            ) : !phase.p.sim.ok ? (
-              <p className="flex items-start gap-2 text-[13px] text-danger">
-                <XOctagon size={16} className="mt-0.5 shrink-0" />
-                <span>Simulation failed, so signing is not offered: {phase.p.sim.error}</span>
-              </p>
-            ) : stale ? (
-              <button className="btn btn-lg w-full" onClick={prepare}>
-                Prepared {Math.round((now - phase.p.preparedAt) / 1000)} s ago: re-check
-              </button>
-            ) : isOwner ? (
-              <div className="flex flex-col gap-2">
-                {waitedForSwitch && ownerTag && <SwitchPrompt wallet={ownerTag} state="switched" />}
-                <button className="btn btn-primary btn-lg w-full" onClick={() => sign(phase.p)}>
-                  <Lock size={16} /> Sign in wallet
-                </button>
-              </div>
-            ) : mustSwitch && ownerTag ? (
-              <div className="flex flex-col gap-2">
-                <SwitchPrompt wallet={ownerTag} state={connected ? "wrong-account" : "waiting"} currentAddress={publicKey?.toBase58()} />
-                {onSwitchWallet ? (
-                  <button className="btn self-start" onClick={onSwitchWallet}>
-                    Open {ownerTag.via ?? "that wallet"}
-                  </button>
-                ) : (
-                  !connected && <ConnectButton navigate={false} variant="default" label={`Connect ${ownerTag.via ?? "your wallet"}`} shortLabel="Connect" />
-                )}
-              </div>
-            ) : (
-              <div className="flex flex-wrap items-center justify-between gap-3 text-[13px]">
-                <span className="flex items-center gap-2 text-muted">
-                  <Eye size={15} className="shrink-0" />
-                  {connected ? "The connected wallet does not own this position." : "Preview only. Connect the owner wallet to sign:"}
-                </span>
-                {!connected && <ConnectButton navigate={false} label="Connect this wallet to act" shortLabel="Connect to act" />}
-              </div>
-            )}
-          </div>
         )}
+        {!position.core && phase.k !== "tracking" && (
+          <p className="mt-3 flex items-center gap-2 text-[13px] text-danger">
+            <XOctagon size={15} /> Exact on-chain data unavailable (API fallback): cannot build safely.
+          </p>
+        )}
+
+        {col && position.core && (
+          <>
+            <div className="mt-4 flex flex-col gap-1.5">
+              <label htmlFor="ac-amount" className="text-[13px] font-medium">
+                Amount ({col.symbol})
+              </label>
+              <div className="flex gap-2">
+                <div className="relative min-w-0 flex-1">
+                  <Field
+                    id="ac-amount"
+                    ref={input}
+                    inputMode="decimal"
+                    autoComplete="off"
+                    className="num pr-24 text-[20px]"
+                    placeholder={col.symbol === "SOL" ? "0.1" : "10"}
+                    value={text}
+                    onChange={(e) => {
+                      setText(e.target.value);
+                      if (phase.k === "ready" || phase.k === "error" || (phase.k === "tracking" && !unresolved)) setPhase({ k: "edit" });
+                    }}
+                    aria-invalid={text !== "" && amount === null}
+                    disabled={busy}
+                  />
+                  <span className="num pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[13px] text-muted">
+                    {preview ? `≈ ${fmtUsd(preview.addedUsd)}` : col.symbol}
+                  </span>
+                </div>
+                <Button variant="primary" size="lg" className="shrink-0" onClick={prepare} disabled={!amount || amount <= 0n || busy}>
+                  {phase.k === "preparing" ? (
+                    <>
+                      <Spinner size={15} /> Checking…
+                    </>
+                  ) : (
+                    "Check & simulate"
+                  )}
+                </Button>
+              </div>
+              {text !== "" && amount === null && <p className="text-[13px] text-danger">Enter a number with at most {col.decimals} decimals.</p>}
+            </div>
+
+            <Tile aria-label="Preview" as="section" className="mt-4 p-3.5">
+              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+                <Side title="Now" liq={position.liquidationPrice} dist={distNow} />
+                <ArrowRight size={18} className={preview ? "text-accent" : "text-faint"} />
+                <Side title="After (≈)" liq={preview?.liqAfter ?? null} dist={preview?.distAfter ?? null} strong />
+              </div>
+              <dl className="num mt-3 grid grid-cols-[1fr_auto_auto] gap-x-4 gap-y-1 pt-1 text-[13px]">
+                <dt className="font-sans text-muted">Collateral</dt>
+                <dd className="text-right text-muted">{fmtUsd(position.collateralUsd)}</dd>
+                <dd className="text-right">{preview ? fmtUsd(preview.collateralAfterUsd) : "—"}</dd>
+                <dt className="font-sans text-muted">Leverage</dt>
+                <dd className="text-right text-muted">{(position.sizeUsd / position.collateralUsd).toFixed(2)}×</dd>
+                <dd className="text-right">{preview ? `${preview.leverageAfter.toFixed(2)}×` : "—"}</dd>
+              </dl>
+              <p className="mt-2 text-[13px] leading-relaxed text-muted">
+                ≈ the keeper credits {col.symbol} at its oracle price{col.symbol === "SOL" ? ` (preview: ${fmtPrice(collateralPrice)})` : " (≈ $1)"}.
+              </p>
+            </Tile>
+          </>
+        )}
+
+        {phase.k === "preparing" && (
+          <ul className="mt-4 flex flex-col gap-1.5 text-[13px] text-muted" role="status">
+            {["Reading the position", "Building", "Checking every instruction", "Simulating on mainnet"].map((t) => (
+              <li key={t} className="flex items-center gap-2">
+                <Spinner size={13} /> {t}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <div ref={reviewRef} className="scroll-mt-2" />
+        {phase.k === "error" && (
+          <p role="alert" className="mt-4 flex items-start gap-2 rounded-lg border border-danger/50 bg-danger/10 p-3 text-[13px] text-danger">
+            <Alert size={16} className="mt-0.5 shrink-0" />
+            <span>{phase.msg}</span>
+          </p>
+        )}
+
+        {(phase.k === "ready" || phase.k === "signing" || (phase.k === "tracking" && phase.p)) && col && (
+          <Review p={phase.p!} position={position} symbol={col.symbol} decimals={col.decimals} title={title} liqAfter={phase.p!.liqAfter} />
+        )}
+        {phase.k === "tracking" && <Status rec={phase.rec} st={phase.st} onForget={() => forget(phase.rec)} />}
       </div>
-    </div>
+
+      {(phase.k === "ready" || phase.k === "signing") && (
+        <div className="shrink-0 bg-surface px-4 py-3 sm:px-5">
+          {phase.k === "signing" ? (
+            <p className="flex items-center gap-2 text-[13px]">
+              <Spinner size={15} /> Waiting for your wallet… Nothing is sent until the signed bytes are checked.
+            </p>
+          ) : !phase.p.sim.ok ? (
+            <p className="flex items-start gap-2 text-[13px] text-danger">
+              <XOctagon size={16} className="mt-0.5 shrink-0" />
+              <span>Simulation failed, so signing is not offered: {phase.p.sim.error}</span>
+            </p>
+          ) : stale ? (
+            <Button size="lg" className="w-full" onClick={prepare}>
+              Prepared {Math.round((now - phase.p.preparedAt) / 1000)} s ago: re-check
+            </Button>
+          ) : isOwner ? (
+            <div className="flex flex-col gap-2">
+              {waitedForSwitch && ownerTag && <SwitchPrompt wallet={ownerTag} state="switched" />}
+              <Button variant="primary" size="lg" className="w-full" onClick={() => sign(phase.p)}>
+                <Lock size={16} /> Sign in wallet
+              </Button>
+            </div>
+          ) : mustSwitch && ownerTag ? (
+            <div className="flex flex-col gap-2">
+              <SwitchPrompt wallet={ownerTag} state={connected ? "wrong-account" : "waiting"} currentAddress={publicKey?.toBase58()} />
+              {onSwitchWallet ? (
+                <Button className="self-start" onClick={onSwitchWallet}>
+                  Open {ownerTag.via ?? "that wallet"}
+                </Button>
+              ) : (
+                !connected && <ConnectButton navigate={false} variant="default" label={`Connect ${ownerTag.via ?? "your wallet"}`} shortLabel="Connect" />
+              )}
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3 text-[13px]">
+              <span className="flex items-center gap-2 text-muted">
+                <Eye size={15} className="shrink-0" />
+                {connected ? "The connected wallet does not own this position." : "Preview only. Connect the owner wallet to sign:"}
+              </span>
+              {!connected && <ConnectButton navigate={false} label="Connect this wallet to act" shortLabel="Connect to act" />}
+            </div>
+          )}
+        </div>
+      )}
+    </Sheet>
   );
 }
 
@@ -529,8 +527,7 @@ function Status({ rec, st, onForget }: { rec: PendingRequest; st: PostSignState 
   const age = Date.now() - rec.createdAt;
   const slow = age > 120_000;
   return (
-    <div role="status" aria-live="polite" data-level={level} data-post-sign={k} className="mt-4 flex items-start gap-2.5 rounded-xl border p-3.5 text-[13px]"
-      style={{ borderColor: "color-mix(in srgb, var(--lvl) 40%, transparent)", background: "color-mix(in srgb, var(--lvl) 8%, transparent)" }}>
+    <LevelBox role="status" aria-live="polite" level={level} data-post-sign={k} className="mt-4 flex items-start gap-2.5 rounded-xl p-3.5 text-[13px]">
       <span className="lvl-text mt-0.5 shrink-0">
         {working ? <Spinner size={16} /> : k === "filled" ? <CheckCircle size={16} /> : k === "failed" ? <XOctagon size={16} /> : <Alert size={16} />}
       </span>
@@ -575,11 +572,11 @@ function Status({ rec, st, onForget }: { rec: PendingRequest; st: PostSignState 
           </p>
         )}
         {working && age > FORGET_AFTER_MS && (
-          <button className="btn btn-ghost self-start text-[13px]" onClick={onForget}>
+          <Button variant="ghost" className="self-start text-[13px]" onClick={onForget}>
             I checked on Solscan: forget this request
-          </button>
+          </Button>
         )}
       </div>
-    </div>
+    </LevelBox>
   );
 }

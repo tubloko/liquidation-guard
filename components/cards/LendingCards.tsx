@@ -22,6 +22,8 @@ import { WalletChip } from "@/components/watchlist/WalletChip";
 import type { LendingRow } from "@/lib/lending/rows";
 import { positionPair, PROTOCOL_NAME, RULE } from "@/lib/lending/labels";
 import type { LendingLeg, Trigger } from "@/lib/lending/wallet";
+import { Badge, Tile, Well } from "@/components/ui/primitives";
+import { Button } from "@/components/ui/Button";
 
 export function LendingLevelsCard(slot: CardSlot) {
   const poll = usePolling("lending:SOL", (s) => fetchLendingMap("SOL", s), 300_000);
@@ -49,7 +51,7 @@ export function LendingLevelsCard(slot: CardSlot) {
             {[0.05, 0.1].map((p) => {
               const w = liquidatedWithin(lending, mark, p);
               return (
-                <div key={p} className="tile">
+                <Tile key={p}>
                   <div className="k">{p * 100}% SOL move<span className="sr-only">: lending debt liquidated</span></div>
                   <div className="v num flex items-center gap-1.5 text-lend-down">
                     <ArrowDown size={14} className="shrink-0" /> {fmtUsd(w.long.usd, { compact: true })}
@@ -58,14 +60,14 @@ export function LendingLevelsCard(slot: CardSlot) {
                   <div className="s num mt-1 flex items-center gap-1">
                     <ArrowUp size={12} className="shrink-0 text-lend-up" /> {fmtUsd(w.short.usd, { compact: true })}<span className="sr-only"> · {w.short.n.toLocaleString("en-US")} borrowers if SOL rises</span>
                   </div>
-                </div>
+                </Tile>
               );
             })}
           </div>
           {perps.map && (
-            <div className="well">
+            <Well>
               <LiquidationHistogram map={perps.map} mark={mark} windowPct={0.25} height={slot.size === "l" ? 220 : 170} compact lending={lending} mode="lending" />
-            </div>
+            </Well>
           )}
         </LendingBoundary>
       )}
@@ -105,9 +107,9 @@ export function BorrowPositionsCard(slot: CardSlot) {
             <span>
               {st.problem && <b className="font-semibold">{st.problem}.</b>} {st.pendingNote ? `${st.pendingNote}. ` : ""}Positions there may be missing.
             </span>
-            <button className="btn btn-sm" onClick={L.retryAll}>
+            <Button size="sm" onClick={L.retryAll}>
               <Reset size={13} /> Retry
-            </button>
+            </Button>
           </div>
         ) : undefined
       }
@@ -188,22 +190,22 @@ function BorrowRow({ r, showWallet, focused, onAct }: { r: LendingRow; showWalle
           {PROTOCOL_NAME[r.protocol]} · {r.market}
           {showWallet && r.wallet && <WalletChip wallet={r.wallet} />}
           {r.notParityChecked && (
-            <span className="badge" data-level="unknown" data-not-parity-checked title={NOT_PARITY_CHECKED}>
+            <Badge level="unknown" data-not-parity-checked title={NOT_PARITY_CHECKED}>
               Unverified
-            </span>
+            </Badge>
           )}
           {r.stalePrice && r.priceAgeS !== null && (
-            <span className="badge" data-level="watch" data-stale-price>
+            <Badge level="watch" data-stale-price>
               stale price · {fmtAge(r.priceAgeS * 1000)} old
-            </span>
+            </Badge>
           )}
         </div>
         {r.protocol === "jlend" && <div className="mt-0.5 whitespace-normal text-[11px] text-ink" data-pricing-note>Kamino oracle prices (±0.3%)</div>}
         {onAct && (
-          <button className={`btn btn-sm mt-1.5 ${lendLabel(r.wallet?.access) === "Preview" ? "" : "btn-primary"}`} onClick={() => onAct(r.rowId)} data-testid="kamino-act" aria-label={`${lendLabel(r.wallet?.access)}: ${positionPair(r)}`}>
+          <Button variant={lendLabel(r.wallet?.access) === "Preview" ? "secondary" : "primary"} size="sm" className="mt-1.5" onClick={() => onAct(r.rowId)} data-testid="kamino-act" aria-label={`${lendLabel(r.wallet?.access)}: ${positionPair(r)}`}>
             {lendLabel(r.wallet?.access) === "Preview" ? <Eye size={13} /> : <Plus size={13} />}
             {lendLabel(r.wallet?.access)}
-          </button>
+          </Button>
         )}
       </td>
       <td role="cell" className="num" data-l="Collateral">

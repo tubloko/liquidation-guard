@@ -4,7 +4,6 @@
 // it. Per-wallet controls live here: switch to sign, retry, and the bell that opens that
 // wallet's own alert settings and Telegram link without selecting the wallet. The full manager (add, rename, group,
 // remove) stays on /wallets.
-import { TLink } from "@/components/ui/RouteTransition";
 import { useEffect, useRef } from "react";
 import Card from "@/components/card/Card";
 import { frame, type CardSlot } from "@/components/card/meta";
@@ -15,6 +14,7 @@ import { AccessBadge, WalletDot, walletName } from "@/components/watchlist/Walle
 import { Alert, Bell, Eye, Gear, Reset, Spinner } from "@/components/ui/icons";
 import { fmtAge, fmtPct, fmtUsd } from "@/lib/format";
 import type { WalletSummary } from "@/lib/watchlist/types";
+import { Button, ButtonLink } from "@/components/ui/Button";
 
 const level = (c: number | null | undefined, unknown?: number) => {
   const known = c === null || c === undefined ? undefined : c <= 0 ? "liquidated" : c < 0.05 ? "danger" : c < 0.1 ? "watch" : "safe";
@@ -82,16 +82,16 @@ export default function WalletsCard(slot: CardSlot) {
               )}
               <span className={`flex items-center gap-1.5 ${!busy && s.load === "error" ? "ml-auto" : ""}`}>
                 {ctl?.action}
-                <button className="btn btn-sm btn-icon !w-[30px]" aria-expanded={alerts} aria-label={`Alerts for ${walletName(tag)}`} title="Alerts for this wallet" onClick={() => b.openAlerts(alerts ? null : a)}>
+                <Button size="sm" icon aria-expanded={alerts} aria-label={`Alerts for ${walletName(tag)}`} title="Alerts for this wallet" onClick={() => b.openAlerts(alerts ? null : a)}>
                   <Bell size={14} />
-                </button>
+                </Button>
               </span>
               {busy ? null : s.load === "error" ? (
                 <span className="flex w-full flex-wrap items-center gap-2 text-[13px] text-danger" role="alert">
                   <Alert size={13} /> Not read: {failed}. <span className="text-muted">{s.error}</span>
-                  <button className="btn btn-sm ml-auto" onClick={() => b.retry(a)}>
+                  <Button size="sm" className="ml-auto" onClick={() => b.retry(a)}>
                     <Reset size={12} /> Retry
-                  </button>
+                  </Button>
                 </span>
               ) : (
                 (s.pending || failed || old) && (
@@ -108,9 +108,9 @@ export default function WalletsCard(slot: CardSlot) {
                     )}
                     {(failed || old) && s.updatedAt ? <span className="num text-muted">Read {fmtAge(Date.now() - s.updatedAt)} ago</span> : null}
                     {failed && (
-                      <button className="btn btn-sm ml-auto" onClick={() => b.retry(a)}>
+                      <Button size="sm" className="ml-auto" onClick={() => b.retry(a)}>
                         <Reset size={12} /> Retry
-                      </button>
+                      </Button>
                     )}
                   </span>
                 )
@@ -128,13 +128,13 @@ export default function WalletsCard(slot: CardSlot) {
       </ul>
       <div className="flex flex-wrap items-center gap-2">
         {b.only && n > 1 && (
-          <button className="btn btn-sm" onClick={() => b.select("all")}>
+          <Button size="sm" onClick={() => b.select("all")}>
             All
-          </button>
+          </Button>
         )}
-        <TLink href="/wallets" className="btn btn-sm btn-ghost">
+        <ButtonLink href="/wallets" variant="ghost" size="sm">
           <Gear size={13} /> Manage
-        </TLink>
+        </ButtonLink>
       </div>
     </Card>
   );

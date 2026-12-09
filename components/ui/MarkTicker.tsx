@@ -7,6 +7,7 @@ import { useLiveMark, SLOW_MARKS_MS } from "@/lib/hooks/useLiveMarks";
 import { fmtPrice } from "@/lib/format";
 import Odometer from "./Odometer";
 import TickRing from "./TickRing";
+import { Chip } from "./primitives";
 
 /** Same breakpoint as the header layout (Tailwind `xl`). */
 export const TICKER_MIN_WIDTH = "(min-width: 1280px)";
@@ -34,10 +35,10 @@ function Ticker({ className }: { className: string }) {
     setLast(sol.updatedAt);
   }
   return (
-    <span className={`chip ${className}`} title="Live Jupiter mark while this tab is visible" data-testid="mark-ticker">
+    <Chip className={className} title="Live Jupiter mark while this tab is visible" data-testid="mark-ticker">
       <TickRing tick={sol.updatedAt} periodMs={period} />
       <span>SOL</span>
       <span className="num text-ink">{sol.data === undefined ? "—" : <Odometer text={fmtPrice(sol.data)} value={sol.data} />}</span>
-    </span>
+    </Chip>
   );
 }

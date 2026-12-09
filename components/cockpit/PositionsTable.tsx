@@ -17,6 +17,8 @@ import { mapFreshness } from "@/lib/data/freshness";
 import { DistanceBar, RiskBadge, riskLevel, SidePill } from "@/components/ui/risk";
 import { Bell, Eye, Flame, Plus } from "@/components/ui/icons";
 import { WalletChip } from "@/components/watchlist/WalletChip";
+import { Badge } from "@/components/ui/primitives";
+import { Button } from "@/components/ui/Button";
 
 export type Row = UnifiedPosition & { ahead: SideSum | null; aheadAt?: string; wallet?: WalletTag };
 
@@ -61,28 +63,31 @@ function Actions({ r, onAdd, canAdd, access, onAlert, full = false }: { r: Row; 
     <div className={`flex items-center gap-1.5 ${full ? "w-full" : "justify-end"}`}>
       {jup &&
         (a === "watch" ? (
-          <button
-            className={`btn btn-sm ${full ? "flex-1" : ""}`}
+          <Button
+            size="sm"
+            className={full ? "flex-1" : undefined}
             onClick={() => onAdd!(r.id)}
             disabled={!ok}
             title={ok ? "View only: preview the new liquidation price and simulate. Signing needs the owner wallet." : "Needs on-chain data and SOL/USDC/USDT collateral"}
           >
             <Eye size={13} /> Preview
-          </button>
+          </Button>
         ) : (
-          <button
-            className={`btn btn-sm btn-primary ${full ? "flex-1" : ""}`}
+          <Button
+            variant="primary"
+            size="sm"
+            className={full ? "flex-1" : undefined}
             onClick={() => onAdd!(r.id)}
             disabled={!ok}
             title={ok ? (a === "mine" ? "Add collateral: you will be asked to switch to this wallet to sign" : "Add collateral to this position") : "Needs on-chain data and SOL/USDC/USDT collateral"}
           >
             <Plus size={13} /> Add collateral
-          </button>
+          </Button>
         ))}
       {onAlert && (
-        <button className="btn btn-sm btn-icon !w-[30px]" onClick={() => onAlert(r.id)} aria-label={`Set an alert for ${r.market} ${r.side}`} title="Set an alert">
+        <Button size="sm" icon onClick={() => onAlert(r.id)} aria-label={`Set an alert for ${r.market} ${r.side}`} title="Set an alert">
           <Bell size={14} />
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -117,9 +122,9 @@ const PositionRow = memo(
           {r.account}
           {showWallet && r.wallet && <WalletChip wallet={r.wallet} />}
           {r.unverified && !r.riskUnverified && (
-            <span className="badge" data-level="unknown" data-unverified title="Not yet checked against GMTrade's own numbers">
+            <Badge level="unknown" data-unverified title="Not yet checked against GMTrade's own numbers">
               Unverified
-            </span>
+            </Badge>
           )}
         </div>
       </td>

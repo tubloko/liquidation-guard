@@ -5,11 +5,12 @@ import { frame, type CardSlot } from "@/components/card/meta";
 import { useBoard } from "@/components/board/context";
 import ProAlertsWaitlist from "@/components/waitlist/ProAlertsWaitlist";
 import { Check, Code, Eye, Layers, Lock, Plus } from "@/components/ui/icons";
-import { TLink } from "@/components/ui/RouteTransition";
 import { riskLevel } from "@/components/ui/risk";
 import { walletName } from "@/components/watchlist/WalletChip";
 import { fmtPct } from "@/lib/format";
 import { addLabel } from "./ClosestCard";
+import { ButtonLink } from "@/components/ui/Button";
+import { Button } from "@/components/ui/Button";
 
 export function ProAlertsCard(slot: CardSlot) {
   const b = useBoard();
@@ -45,10 +46,10 @@ export function CollateralCard(slot: CardSlot) {
                   {!b.only && r.wallet ? <span className="font-normal text-muted"> · {walletName(r.wallet)}</span> : null}
                 </span>
                 <span className="num lvl-text ml-auto text-[13px] font-semibold">{fmtPct(r.distance)}</span>
-                <button className={`btn btn-sm ${l.preview ? "" : "btn-primary"}`} onClick={() => b.addCollateral(r.id)} title={l.text} aria-label={`${l.text}: ${r.market} ${r.side}`}>
+                <Button variant={l.preview ? "secondary" : "primary"} size="sm" onClick={() => b.addCollateral(r.id)} title={l.text} aria-label={`${l.text}: ${r.market} ${r.side}`}>
                   {l.preview ? <Eye size={13} /> : <Plus size={13} />}
                   {l.preview ? "Preview" : "Add collateral"}
-                </button>
+                </Button>
               </li>
             );
           })}
@@ -75,9 +76,9 @@ export function TrustCard(slot: CardSlot) {
           </li>
         ))}
       </ul>
-      <TLink className="btn btn-sm btn-ghost self-start" href="/method">
+      <ButtonLink variant="ghost" size="sm" className="self-start" href="/method">
         Method
-      </TLink>
+      </ButtonLink>
     </Card>
   );
 }

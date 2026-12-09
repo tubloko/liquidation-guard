@@ -9,6 +9,7 @@ import { sizeOf, type BoardLayout, type CardId } from "@/lib/layout/presets";
 import { REGISTRY } from "@/components/card/registry";
 import { prewarmRedeal } from "@/lib/ui/redeal";
 import { Plus } from "@/components/ui/icons";
+import { Button } from "@/components/ui/Button";
 
 interface Props {
   layout: BoardLayout;
@@ -44,7 +45,7 @@ const Board = forwardRef<HTMLDivElement, Props>(function Board({ layout, tools, 
       <div ref={ref} className="board" role="region" aria-label={label} aria-busy="true" data-testid="board-skeleton">
         <span className="sr-only">Loading your board…</span>
         {(["m", "m", "l", "l"] as const).map((size, i) => (
-          <div key={i} data-size={size} className="skeleton" style={{ height: size === "l" ? 260 : 200, borderRadius: "var(--radius-card)" }} />
+          <div key={i} data-size={size} className={`skeleton rounded-[var(--radius-card)] ${size === "l" ? "h-[260px]" : "h-[200px]"}`} />
         ))}
       </div>
     );
@@ -60,9 +61,9 @@ const Board = forwardRef<HTMLDivElement, Props>(function Board({ layout, tools, 
         <section className="more-cards" aria-label="More cards" data-testid="more-cards">
           <div className="flex items-center justify-between gap-2">
             <h2 className="eyebrow">More cards · {more.length}</h2>
-            <button className="btn btn-sm btn-ghost" onClick={() => onReveal?.()}>
+            <Button variant="ghost" size="sm" onClick={() => onReveal?.()}>
               Show all
-            </button>
+            </Button>
           </div>
           <ul className="flex flex-col gap-1.5">
             {more.map((id) => {

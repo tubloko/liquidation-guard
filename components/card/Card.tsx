@@ -10,10 +10,13 @@
 //   planned  dashed card for a feature whose data source does not exist yet (R7); no sample numbers
 // Board seams: `id` gives the card its view-transition name (c-<id>) and data-card; `size` maps to grid columns;
 // `tools` is the header slot the customise mode will fill (resize / hide / handle), unused for now.
-import { useId, type CSSProperties, type PointerEvent, type ReactNode } from "react";
+import { useId, type CSSProperties, type ReactNode } from "react";
 import type { RiskLevel } from "@/components/ui/risk";
 import { Alert, Eye, Hourglass, Reset } from "@/components/ui/icons";
 import InfoPopover from "@/components/ui/InfoPopover";
+import { Button } from "@/components/ui/Button";
+import { Badge } from "@/components/ui/primitives";
+import { Surface } from "@/components/ui/Surface";
 
 export type CardState = "live" | "idle" | "loading" | "empty" | "error" | "stale" | "planned";
 export type CardSize = "s" | "m" | "l";
@@ -50,25 +53,18 @@ export interface CardProps {
   index?: number;
 }
 
-const spotlight = (e: PointerEvent<HTMLElement>) => {
-  if (e.pointerType !== "mouse") return;
-  const el = e.currentTarget, r = el.getBoundingClientRect();
-  el.style.setProperty("--mx", `${e.clientX - r.left}px`);
-  el.style.setProperty("--my", `${e.clientY - r.top}px`);
-};
-
 export default function Card({ id, title, icon, venue, size, level, state = "idle", age, staleFor, message, onRetry, provenance, anchor, notice, tools, children, className = "", style, index }: CardProps) {
   const hid = useId();
   return (
-    <article
-      className={`wcard ${className}`}
+    <Surface
+      as="article"
+      className={className}
       data-card={id}
       data-size={size}
       data-level={level}
       data-state={state}
       aria-labelledby={hid}
       aria-busy={state === "loading" || undefined}
-      onPointerMove={spotlight}
       style={{ ...(id ? { viewTransitionName: `c-${id}` } : null), ...(index !== undefined ? { ["--i" as string]: index } : null), ...style }}
     >
       <header className="wcard-h">
@@ -77,13 +73,13 @@ export default function Card({ id, title, icon, venue, size, level, state = "idl
         {venue && <span className="wcard-venue">{venue}</span>}
         <span className="wcard-age">
           {state === "stale" ? (
-            <span className="badge" data-level="watch">
+            <Badge level="watch">
               <Alert size={12} strokeWidth={2.2} /> stale{staleFor ? ` · ${staleFor}` : ""}
-            </span>
+            </Badge>
           ) : state === "planned" ? (
-            <span className="badge" data-level="unknown">
+            <Badge level="unknown">
               <Hourglass size={12} strokeWidth={2.2} /> Planned
-            </span>
+            </Badge>
           ) : state === "live" ? (
             age
           ) : state === "idle" ? (
@@ -119,9 +115,9 @@ export default function Card({ id, title, icon, venue, size, level, state = "idl
             </span>
             {message?.action ??
               (onRetry && (
-                <button className="btn btn-sm" onClick={onRetry}>
+                <Button size="sm" onClick={onRetry}>
                   <Reset size={13} /> Retry
-                </button>
+                </Button>
               ))}
           </div>
         ) : state === "planned" ? (
@@ -145,6 +141,6 @@ export default function Card({ id, title, icon, venue, size, level, state = "idl
           </>
         )}
       </div>
-    </article>
+    </Surface>
   );
 }

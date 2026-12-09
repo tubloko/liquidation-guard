@@ -17,6 +17,9 @@ import { MoveBody } from "@/components/cards/bodies";
 import LiquidationHistogram, { type SeriesMode } from "./LiquidationHistogram";
 import LendingBoundary from "./LendingBoundary";
 import ProAlertsWaitlist from "@/components/waitlist/ProAlertsWaitlist";
+import { Badge, Segmented, Tile, Well } from "@/components/ui/primitives";
+import { Button } from "@/components/ui/Button";
+import { Surface } from "@/components/ui/Surface";
 
 const SYMBOLS: MarketSymbol[] = ["SOL", "BTC", "ETH"];
 const WINDOWS = [0.1, 0.25, 0.5];
@@ -55,23 +58,17 @@ export default function MapView({ symbol, waitlistEnabled = false }: { symbol: M
           <p className="eyebrow">Jupiter Perps · {symbol}</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">Liquidation map</h1>
         </div>
-        <nav className="seg" aria-label="Market">
-          {SYMBOLS.map((s) => (
-            <TLink key={s} href={`/map/${s}`} aria-current={s === symbol ? "page" : undefined}>
-              {s}
-            </TLink>
-          ))}
-        </nav>
+        <Segmented mode="nav" label="Market" value={symbol} options={SYMBOLS.map((s) => ({ value: s, label: s, href: `/map/${s}` }))} />
       </div>
 
       {!m && map.loading && <MapSkeleton />}
       {!m && !map.loading && map.error && (
-        <div role="alert" className="card flex flex-col items-start gap-3 p-6">
+        <Surface role="alert" variant="panel" className="flex flex-col items-start gap-3 p-6">
           <WarnLine>Map unavailable ({map.error}). Retrying.</WarnLine>
-          <button className="btn" onClick={() => map.refresh()}>
+          <Button onClick={() => map.refresh()}>
             <Reset size={14} /> Retry
-          </button>
-        </div>
+          </Button>
+        </Surface>
       )}
 
       {m && mark !== null && (
@@ -143,9 +140,9 @@ export function MapBody({ symbol, map: m, mark, liveOk, liveFailed, lending: raw
         </span>
         <span className="num">· {age !== null ? fmtAge(age) : "?"} old</span>
         {stale && (
-          <span className="badge" data-level="watch">
+          <Badge level="watch">
             <Alert size={13} /> older than 30 min
-          </span>
+          </Badge>
         )}
         {liveFailed && <span>live price unavailable: snapshot mark shown</span>}
         {showLending && lf.ageMs !== null && (
@@ -153,9 +150,9 @@ export function MapBody({ symbol, map: m, mark, liveOk, liveFailed, lending: raw
             <span className="num">
               · lending {fmtAge(lf.ageMs)} old
               {lf.level === "stale" && (
-                <span className="badge ml-2" data-level="watch">
+                <Badge level="watch" className="ml-2">
                   <Alert size={13} /> older than 4 h
-                </span>
+                </Badge>
               )}
             </span>
           </LendingBoundary>
@@ -163,29 +160,29 @@ export function MapBody({ symbol, map: m, mark, liveOk, liveFailed, lending: raw
       </p>
 
       <section className="grid grid-cols-2 gap-2 lg:grid-cols-4" aria-label={`${symbol} market numbers`} data-testid="map-stats">
-        <div className="tile min-w-0 p-3 sm:p-4">
+        <Tile className="min-w-0 p-3 sm:p-4">
           <h2 className="text-[13px] font-normal text-muted">Live mark</h2>
           <div className="num mt-1 text-[20px] font-semibold leading-tight tracking-tight">{fmtPrice(mark)}</div>
           {!liveOk && <div className="mt-0.5 text-[13px] text-muted">Snapshot mark: live price unavailable.</div>}
           <div className="mt-0.5 text-[13px] text-muted">Powered by Jupiter</div>
-        </div>
-        <div className="tile min-w-0 p-3 sm:p-4">
+        </Tile>
+        <Tile className="min-w-0 p-3 sm:p-4">
           <h2 className="text-[13px] font-normal text-muted">Open interest</h2>
           <div className="num mt-1 text-[20px] font-semibold leading-tight tracking-tight">{fmtUsd(m.totals.long.usd + m.totals.short.usd, { compact: true })}</div>
           <div className="num mt-0.5 text-[13px] text-muted">
             {fmtUsd(m.totals.long.usd, { compact: true })} long · {fmtUsd(m.totals.short.usd, { compact: true })} short
           </div>
-        </div>
+        </Tile>
         {([5, 10] as const).map((p) => (
-          <div key={p} className="tile min-w-0 p-3 sm:p-4">
+          <Tile key={p} className="min-w-0 p-3 sm:p-4">
             <h2 className="mb-1 text-[13px] font-normal text-muted">{p}% move</h2>
             <MoveBody w={liquidatedWithin(m, mark, p / 100)} pct={p} />
-          </div>
+          </Tile>
         ))}
       </section>
 
       <div className="board" role="region" aria-label={`${symbol} liquidation map cards`}>
-        <article className="wcard" data-card="map" data-size="l" data-state={stale ? "stale" : "live"} aria-labelledby="map-chart-title" style={{ viewTransitionName: "c-map" }}>
+        <Surface as="article" data-card="map" data-size="l" data-state={stale ? "stale" : "live"} aria-labelledby="map-chart-title" style={{ viewTransitionName: "c-map" }}>
           <div className="wcard-b pt-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-1">
@@ -198,24 +195,19 @@ export function MapBody({ symbol, map: m, mark, liveOk, liveFailed, lending: raw
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {lending && (
-                  <div className="seg" role="group" aria-label="Series">
-                    {SERIES.map((x) => (
-                      <button key={x.id} onClick={() => onSeries?.(x.id)} aria-pressed={mode === x.id}>
-                        {x.label}
-                      </button>
-                    ))}
-                  </div>
+                  <Segmented mode="pressed" label="Series" value={mode} options={SERIES.map((x) => ({ value: x.id, label: x.label }))} onChange={(v) => onSeries?.(v)} />
                 )}
-                <div className="seg" role="group" aria-label="Price window around the mark">
-                  {WINDOWS.map((w) => (
-                    <button key={w} onClick={() => onWin?.(w)} aria-pressed={win === w} className="num">
-                      ±{w * 100}%
-                    </button>
-                  ))}
-                </div>
+                <Segmented
+                  mode="pressed"
+                  label="Price window around the mark"
+                  value={win}
+                  options={WINDOWS.map((w) => ({ value: w, label: <>±{w * 100}%</> }))}
+                  onChange={(v) => onWin?.(v)}
+                  itemClassName="num"
+                />
               </div>
             </div>
-            <div className="well">
+            <Well>
               {showLending ? (
                 <LendingBoundary resetKey={lending} onError={onLendingError} fallback={perpsChart}>
                   <LiquidationHistogram key={`${mode}:${win}`} map={m} mark={mark} windowPct={win} height={360} lending={lending} mode={mode} />
@@ -223,7 +215,7 @@ export function MapBody({ symbol, map: m, mark, liveOk, liveFailed, lending: raw
               ) : (
                 perpsChart
               )}
-            </div>
+            </Well>
             <p className="text-[13px] text-muted" data-testid="map-coverage">
               {notDrawn > 0 && (
                 <>
@@ -240,7 +232,7 @@ export function MapBody({ symbol, map: m, mark, liveOk, liveFailed, lending: raw
               </LendingBoundary>
             )}
           </div>
-        </article>
+        </Surface>
 
         {showLending && (
           <LendingBoundary resetKey={lending} onError={onLendingError}>
@@ -278,7 +270,7 @@ export function MapBody({ symbol, map: m, mark, liveOk, liveFailed, lending: raw
 /** A board card without the provenance footer: header (icon, title, market tag, stale badge, info button) + body. */
 function Panel({ title, icon, tag, size, stale, info, children }: { title: string; icon?: ReactNode; tag?: string; size: "m" | "l"; /** Age text of the stale badge. */ stale?: string; info?: ReactNode; children: ReactNode }) {
   return (
-    <article className="wcard" data-size={size} data-state={stale !== undefined ? "stale" : "idle"} aria-label={title}>
+    <Surface as="article" data-size={size} data-state={stale !== undefined ? "stale" : "idle"} aria-label={title}>
       <header className="wcard-h">
         {icon && <span className="wcard-ic">{icon}</span>}
         <h2>{title}</h2>
@@ -286,14 +278,14 @@ function Panel({ title, icon, tag, size, stale, info, children }: { title: strin
         {info}
         {stale !== undefined && (
           <span className="wcard-age">
-            <span className="badge" data-level="watch">
+            <Badge level="watch">
               <Alert size={12} strokeWidth={2.2} /> stale{stale ? ` · ${stale}` : ""}
-            </span>
+            </Badge>
           </span>
         )}
       </header>
       <div className="wcard-b">{children}</div>
-    </article>
+    </Surface>
   );
 }
 
@@ -304,7 +296,7 @@ function LendingTiles({ lending, mark }: { lending: LendingMap; mark: number }) 
       {[0.05, 0.1].map((p) => {
         const w = liquidatedWithin(lending, mark, p);
         return (
-          <div key={p} className="tile p-3 sm:p-4">
+          <Tile key={p} className="p-3 sm:p-4">
             <div className="text-[13px] text-muted">{p * 100}% SOL move</div>
             <div className="num mt-1.5 flex flex-col gap-0.5 text-[15px] font-semibold">
               <span className="flex items-center gap-1.5">
@@ -318,10 +310,10 @@ function LendingTiles({ lending, mark }: { lending: LendingMap; mark: number }) 
                 <span className="text-[13px] font-normal text-muted">{w.short.n.toLocaleString("en-US")} borrowers</span>
               </span>
             </div>
-          </div>
+          </Tile>
         );
       })}
-      <div className="tile col-span-2 p-3 sm:p-4 lg:col-span-1">
+      <Tile className="col-span-2 p-3 sm:p-4 lg:col-span-1">
         <div className="text-[13px] text-muted">Debt with a SOL trigger</div>
         <div className="num mt-1.5 text-[20px] font-semibold tracking-tight">{fmtUsd(lending.totals.long.usd + lending.totals.short.usd, { compact: true })}</div>
         <div className="num mt-0.5 flex flex-wrap items-center gap-x-2 text-[13px] text-muted">
@@ -336,7 +328,7 @@ function LendingTiles({ lending, mark }: { lending: LendingMap; mark: number }) 
             {fmtUsd(lending.totals.short.usd, { compact: true })}
           </span>
         </div>
-      </div>
+      </Tile>
     </section>
   );
 }
@@ -457,10 +449,10 @@ function MapSkeleton() {
   return (
     <div className="board" aria-busy="true" aria-label="Loading the liquidation map">
       {[0, 1, 2, 3].map((i) => (
-        <div key={i} data-size="s" className="skeleton h-[120px]" style={{ borderRadius: "var(--radius-card)" }} />
+        <div key={i} data-size="s" className="skeleton h-[120px] rounded-[var(--radius-card)]" />
       ))}
       {/* carries the shared map element's name while the snapshot loads, so the map card morphs into this place */}
-      <div data-size="l" className="skeleton vt-map h-[460px]" style={{ borderRadius: "var(--radius-card)" }} />
+      <div data-size="l" className="skeleton vt-map h-[460px] rounded-[var(--radius-card)]" />
     </div>
   );
 }

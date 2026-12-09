@@ -13,6 +13,7 @@ import MarkTicker from "@/components/ui/MarkTicker";
 import { MOTION_SCRIPT } from "@/lib/ui/motion";
 import { Github, Layers, Logo } from "@/components/ui/icons";
 import SiteAnalytics from "@/components/SiteAnalytics";
+import { ButtonLink } from "@/components/ui/Button";
 
 const sans = Geist({ subsets: ["latin"], variable: "--font-sans-loaded", display: "swap" });
 const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-mono-loaded", display: "swap" });
@@ -45,9 +46,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="min-h-screen">
         <div className="backdrop" aria-hidden />
-        <a href="#main" className="btn btn-primary sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50">
+        <ButtonLink href="#main" variant="primary" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50">
           Skip to content
-        </a>
+        </ButtonLink>
         <RouteTransition />
         <WalletProvider>
           <header className="topbar sticky top-0 z-30 bg-[color-mix(in_srgb,var(--bg)_82%,transparent)] backdrop-blur-md">
@@ -58,10 +59,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                   Liquidation<span className="text-muted"> Guard</span>
                 </span>
               </TLink>
-              <TLink href="/map/SOL" className="btn btn-ghost btn-sm">
+              <ButtonLink href="/map/SOL" variant="ghost" size="sm">
                 <Layers size={15} className="hidden min-[400px]:block" />
                 <span>Map</span>
-              </TLink>
+              </ButtonLink>
               <WalletsLink />
               <div className="ml-auto flex items-center gap-1">
                 <MarkTicker className="mr-1" />
@@ -85,9 +86,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               </span>
               <span className="flex items-center gap-1 sm:ml-auto">
                 <MotionToggle />
-                <a className="btn btn-ghost btn-sm" href="https://github.com/tubloko/liquidation-guard" target="_blank" rel="noreferrer">
+                <ButtonLink variant="ghost" size="sm" href="https://github.com/tubloko/liquidation-guard" target="_blank" rel="noreferrer">
                   <Github size={15} /> Open source (MIT)
-                </a>
+                </ButtonLink>
                 <ThemeToggle />
               </span>
             </div>

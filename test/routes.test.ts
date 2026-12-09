@@ -100,7 +100,10 @@ describe("route transitions", () => {
     expect(rt.match(/navigateWithTransition\(/g)).toHaveLength(1);
     expect(rt).not.toMatch(/popstate", \(?\(?[^n]/);
     // our own navigation goes through it
-    for (const f of ["app/layout.tsx", "components/map/HeroMap.tsx", "components/cards/MapCards.tsx", "components/map/MapView.tsx", "components/watchlist/WalletsLink.tsx"]) expect(read(f)).toContain("<TLink ");
+    // (directly, or through ButtonLink / Segmented nav, which render TLink for internal paths)
+    for (const f of ["app/layout.tsx", "components/map/HeroMap.tsx", "components/cards/MapCards.tsx", "components/map/MapView.tsx", "components/watchlist/WalletsLink.tsx"]) expect(read(f)).toMatch(/<(TLink|ButtonLink) |<Segmented mode="nav"/);
+    expect(read("components/ui/Button.tsx")).toContain("return <TLink href={href} className={cls} {...rest} />;");
+    expect(read("components/ui/primitives.tsx")).toMatch(/<TLink key=\{o\.value\} href=\{o\.href!\}/);
     expect(read("components/wallet/AddressInput.tsx")).toContain("useTransitionRouter()");
   });
   it("a navigation lands at the top of the new page; history navigation keeps the browser's own position", () => {

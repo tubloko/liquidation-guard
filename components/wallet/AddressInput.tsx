@@ -3,6 +3,8 @@ import { useState } from "react";
 import { useTransitionRouter } from "@/components/ui/RouteTransition";
 import { isValidAddress } from "@/lib/jupiter/pdas";
 import { ArrowRight, Search } from "@/components/ui/icons";
+import { Button } from "@/components/ui/Button";
+import { Field } from "@/components/ui/primitives";
 
 export default function AddressInput({ initial = "", size = "md" }: { initial?: string; size?: "md" | "lg" }) {
   const [value, setValue] = useState(initial);
@@ -29,9 +31,9 @@ export default function AddressInput({ initial = "", size = "md" }: { initial?: 
       <div className="flex flex-col gap-2 sm:flex-row">
         <div className="relative min-w-0 flex-1">
           <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-faint" />
-          <input
+          <Field
             id="addr"
-            className={`field num pl-10 text-[13px] ${lg ? "min-h-[52px] sm:text-[15px]" : ""}`}
+            className={`num pl-10 text-[13px] ${lg ? "min-h-[52px] sm:text-[15px]" : ""}`}
             placeholder="Paste a Solana wallet address"
             value={value}
             onChange={(e) => {
@@ -42,13 +44,13 @@ export default function AddressInput({ initial = "", size = "md" }: { initial?: 
             autoCapitalize="off"
             autoCorrect="off"
             spellCheck={false}
-            aria-invalid={!!error}
+            invalid={!!error}
             aria-describedby={error ? "addr-error" : undefined}
           />
         </div>
-        <button className={`btn btn-primary ${lg ? "btn-lg min-h-[52px]" : "btn-lg"}`} type="submit">
+        <Button variant="primary" size="lg" className={lg ? "min-h-[52px]" : undefined} type="submit">
           Show positions <ArrowRight size={16} />
-        </button>
+        </Button>
       </div>
       {error && (
         <p id="addr-error" role="alert" className="text-[13px] text-danger">

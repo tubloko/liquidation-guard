@@ -1,6 +1,5 @@
 "use client";
 // Home hero: the live market liquidation map (real snapshot + live mark), with a market switch.
-import { TLink } from "@/components/ui/RouteTransition";
 import { useState } from "react";
 import { usePolling, type PollState } from "@/lib/hooks/usePolling";
 import type { MarketMap } from "@/lib/data/mapSchema";
@@ -11,6 +10,9 @@ import type { MarketSymbol } from "@/lib/jupiter/constants";
 import { fmtAge, fmtUsd } from "@/lib/format";
 import { ArrowDown, ArrowRight, ArrowUp } from "@/components/ui/icons";
 import LiquidationHistogram from "./LiquidationHistogram";
+import { ButtonLink } from "@/components/ui/Button";
+import { Segmented, Tile } from "@/components/ui/primitives";
+import { Surface } from "@/components/ui/Surface";
 
 const SYMBOLS: MarketSymbol[] = ["SOL", "BTC", "ETH"];
 
@@ -26,7 +28,7 @@ export default function HeroMap({ sol }: { sol?: PollState<MarketMap> }) {
   const age = m ? Date.now() - Date.parse(m.generatedAt) : null;
 
   return (
-    <div className="card vt-map relative overflow-hidden p-4 sm:p-5">
+    <Surface variant="panel" className="vt-map relative overflow-hidden p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="eyebrow flex items-center gap-2">
@@ -39,17 +41,11 @@ export default function HeroMap({ sol }: { sol?: PollState<MarketMap> }) {
             Jupiter Perps
           </p>
         </div>
-        <div className="seg" role="tablist" aria-label="Market">
-          {SYMBOLS.map((s) => (
-            <button key={s} role="tab" aria-selected={s === symbol} onClick={() => setSymbol(s)}>
-              {s}
-            </button>
-          ))}
-        </div>
+        <Segmented mode="tabs" label="Market" value={symbol} options={SYMBOLS.map((s) => ({ value: s, label: s }))} onChange={setSymbol} />
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-2">
-        <div className="tile p-3">
+        <Tile className="p-3">
           <div className="flex items-center gap-1.5 text-[13px] text-muted">
             <ArrowDown size={13} className="text-long" /> A −10% move liquidates
           </div>
@@ -57,8 +53,8 @@ export default function HeroMap({ sol }: { sol?: PollState<MarketMap> }) {
             {w ? fmtUsd(w.long.usd, { compact: true }) : <span className="skeleton">$00.0M</span>}
           </div>
           <div className="num text-[13px] text-muted">{w ? `${w.long.n.toLocaleString("en-US")} longs` : " "}</div>
-        </div>
-        <div className="tile p-3">
+        </Tile>
+        <Tile className="p-3">
           <div className="flex items-center gap-1.5 text-[13px] text-muted">
             <ArrowUp size={13} className="text-short" /> A +10% move liquidates
           </div>
@@ -66,10 +62,10 @@ export default function HeroMap({ sol }: { sol?: PollState<MarketMap> }) {
             {w ? fmtUsd(w.short.usd, { compact: true }) : <span className="skeleton">$00.0M</span>}
           </div>
           <div className="num text-[13px] text-muted">{w ? `${w.short.n.toLocaleString("en-US")} shorts` : " "}</div>
-        </div>
+        </Tile>
       </div>
 
-      <div className="mt-4" style={{ minHeight: 250 }}>
+      <div className="mt-4 min-h-[250px]">
         {m && mark !== null ? (
           <LiquidationHistogram key={symbol} map={m} mark={mark} windowPct={0.25} height={220} compact />
         ) : map.error && !map.loading ? (
@@ -92,10 +88,10 @@ export default function HeroMap({ sol }: { sol?: PollState<MarketMap> }) {
             "rebuilt from chain every 10 minutes"
           )}
         </span>
-        <TLink href={`/map/${symbol}`} className="btn btn-ghost btn-sm -mr-2 text-accent">
+        <ButtonLink href={`/map/${symbol}`} variant="ghost" size="sm" className="-mr-2 text-accent">
           Full map <ArrowRight size={13} />
-        </TLink>
+        </ButtonLink>
       </div>
-    </div>
+    </Surface>
   );
 }

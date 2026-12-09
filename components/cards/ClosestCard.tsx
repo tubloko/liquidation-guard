@@ -13,6 +13,7 @@ import { Eye, Plus, Sliders } from "@/components/ui/icons";
 import { walletName } from "@/components/watchlist/WalletChip";
 import { fmtPct, fmtPrice } from "@/lib/format";
 import { lendingLabel, lendingRisk } from "@/lib/lending/rows";
+import { Button } from "@/components/ui/Button";
 
 const VENUE = { jupiter: "Jupiter", phoenix: "Phoenix", gmtrade: "GMTrade" } as const;
 const MAX_DOTS = 60;
@@ -106,35 +107,35 @@ export default function ClosestCard(slot: CardSlot) {
               <span key={d.id} className="dot" data-level={d.level} style={{ ["--v" as string]: gaugeFill(d.distance) }} title={d.title} />
             ))}
           </div>
-          <span className="lab" style={{ left: 0 }}>0%</span>
-          <span className="lab" style={{ left: "12.5%" }}>5%</span>
-          <span className="lab" style={{ left: "25%" }}>10%</span>
-          <span className="lab" style={{ right: 0 }}>40%+</span>
+          <span className="lab left-0">0%</span>
+          <span className="lab left-[12.5%]">5%</span>
+          <span className="lab left-1/4">10%</span>
+          <span className="lab right-0">40%+</span>
         </div>
       </div>
       )}
       <div className="flex flex-wrap items-center gap-2">
         {addable && (
-          <button className="btn btn-sm" onClick={() => b.addCollateral(c.id)}>
+          <Button size="sm" onClick={() => b.addCollateral(c.id)}>
             {addLabel(c.wallet?.access, b.connected).preview ? <Eye size={13} /> : <Plus size={13} />}
             {addLabel(c.wallet?.access, b.connected).text}
-          </button>
+          </Button>
         )}
         {lend && b.lendingAction && b.canActLending?.(lend) && (
-          <button className="btn btn-sm" onClick={() => b.lendingAction!(lend.rowId)}>
+          <Button size="sm" onClick={() => b.lendingAction!(lend.rowId)}>
             {lendLabel(lend.wallet?.access) === "Preview" ? <Eye size={13} /> : <Plus size={13} />}
             {lendLabel(lend.wallet?.access)}
-          </button>
+          </Button>
         )}
         {lend && (
-          <button className="btn btn-sm btn-ghost" onClick={() => b.focusCard("borrow")}>
+          <Button variant="ghost" size="sm" onClick={() => b.focusCard("borrow")}>
             Borrow positions
-          </button>
+          </Button>
         )}
         {onBoard && (
-          <button className="btn btn-sm btn-ghost" onClick={() => b.focusCard("whatif")}>
+          <Button variant="ghost" size="sm" onClick={() => b.focusCard("whatif")}>
             <Sliders size={13} /> What-if
-          </button>
+          </Button>
         )}
       </div>
     </Card>

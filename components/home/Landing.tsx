@@ -2,7 +2,7 @@
 // Landing (SPEC §7): promise -> the Sweep (the scroll is the price) -> cards and roles -> proof.
 // One SOL snapshot poll feeds the hero map and the story. Display headlines use the serif the page passes in
 // (Instrument Serif via next/font, landing only); everything else is the app's own type.
-import { TLink, useTransitionRouter } from "@/components/ui/RouteTransition";
+import { useTransitionRouter } from "@/components/ui/RouteTransition";
 import { useEffect, useRef } from "react";
 import AddressInput from "@/components/wallet/AddressInput";
 import HeroMap from "@/components/map/HeroMap";
@@ -19,6 +19,8 @@ import { withPreset } from "@/lib/layout/store";
 import { PRESETS, PRESET_IDS, type PresetId } from "@/lib/layout/presets";
 import { isReducedMotion } from "@/lib/ui/motion";
 import { fmtPrice, fmtUsd, shortAddr } from "@/lib/format";
+import { ButtonLink } from "@/components/ui/Button";
+import { Surface } from "@/components/ui/Surface";
 
 export interface ExampleWallet { label: string; venue: string; address: string }
 const SOL_ONLY: MarketSymbol[] = ["SOL"];
@@ -93,12 +95,12 @@ export default function Landing({ examples, displayClass }: { examples: ExampleW
             <div className="flex flex-wrap items-center gap-2 text-[13px]">
               <span className="text-muted">Try:</span>
               {examples.map((e) => (
-                <TLink key={e.address} href={`/w/${e.address}`} className="btn btn-sm group" title={`${e.venue} · ${e.address}`}>
+                <ButtonLink key={e.address} href={`/w/${e.address}`} size="sm" className="group" title={`${e.venue} · ${e.address}`}>
                   <span className="text-muted">{e.venue}</span>
                   {e.label}
                   <span className="num hidden text-muted sm:inline">{shortAddr(e.address)}</span>
                   <ArrowRight size={13} className="text-muted transition-transform group-hover:translate-x-0.5" />
-                </TLink>
+                </ButtonLink>
               ))}
             </div>
           </div>
@@ -111,7 +113,7 @@ export default function Landing({ examples, displayClass }: { examples: ExampleW
         <div ref={stage} className="stage3d rise rise-2 min-w-0" onPointerMove={tilt} onPointerLeave={untilt}>
           <div className="herocard">
             <HeroMap sol={sol} />
-            <aside className="wcard float" data-level="watch" aria-label="Example of a cockpit card">
+            <Surface as="aside" className="float" data-level="watch" aria-label="Example of a cockpit card">
               <div className="wcard-b !gap-1.5 !p-3.5">
                 <span className="eyebrow">Example · closest</span>
                 <span className="num lvl-text text-[20px] font-semibold leading-tight">5.8%</span>
@@ -120,7 +122,7 @@ export default function Landing({ examples, displayClass }: { examples: ExampleW
                   SOL long · liquidates at <span className="num">{mark ? fmtPrice(mark * (1 - 0.058)) : "—"}</span>
                 </span>
               </div>
-            </aside>
+            </Surface>
           </div>
         </div>
       </section>
@@ -133,45 +135,45 @@ export default function Landing({ examples, displayClass }: { examples: ExampleW
         </h2>
         <p className="lede rv">Pick a role. Switch any time.</p>
         <div className="deck" aria-hidden>
-          <div className="wcard mini w" data-level="watch" style={{ ["--fx" as string]: "28%", ["--fy" as string]: "60px", ["--fr" as string]: "-7deg" }}>
+          <Surface className="mini w" data-level="watch">
             <span className="eyebrow">Closest</span>
             <span className="mid num lvl-text">5.8%</span>
             <DistanceBar distance={0.058} level="watch" />
-          </div>
-          <div className="wcard mini" style={{ ["--fx" as string]: "-90%", ["--fy" as string]: "40px", ["--fr" as string]: "6deg" }}>
+          </Surface>
+          <Surface className="mini">
             <span className="eyebrow">5% SOL move</span>
             <span className="mid num">{five ? fmtUsd(five.long.usd, { compact: true }) : "—"}</span>
-          </div>
-          <div className="wcard mini" style={{ ["--fx" as string]: "100%", ["--fy" as string]: "-70px", ["--fr" as string]: "9deg" }}>
+          </Surface>
+          <Surface className="mini">
             <span className="eyebrow">What-if</span>
             <span className="mid">Drag the price</span>
-          </div>
-          <div className="wcard mini" style={{ ["--fx" as string]: "0%", ["--fy" as string]: "-90px", ["--fr" as string]: "-4deg" }}>
+          </Surface>
+          <Surface className="mini">
             <span className="eyebrow">Alerts</span>
             <span className="mid">Below <span className="num">10%</span></span>
-          </div>
-          <div className="wcard mini" style={{ ["--fx" as string]: "-100%", ["--fy" as string]: "-110px", ["--fr" as string]: "-10deg" }}>
+          </Surface>
+          <Surface className="mini">
             <span className="eyebrow">Lending levels</span>
             <span className="mid">Debt by SOL price</span>
-          </div>
-          <div className="wcard mini" style={{ ["--fx" as string]: "-28%", ["--fy" as string]: "-200px", ["--fr" as string]: "5deg" }}>
+          </Surface>
+          <Surface className="mini">
             <span className="eyebrow">Wallets</span>
             <span className="mid">Many wallets, one view</span>
-          </div>
-          <div className="wcard mini w" style={{ ["--fx" as string]: "-56%", ["--fy" as string]: "-190px", ["--fr" as string]: "-3deg" }}>
+          </Surface>
+          <Surface className="mini w">
             <span className="eyebrow">Positions</span>
             <span className="mid">One table per venue</span>
-          </div>
+          </Surface>
         </div>
         <div className="roles">
           {PRESET_IDS.map((p, i) => (
-            <button key={p} className="wcard role rv" style={{ ["--d" as string]: i }} onClick={() => pick(p)} data-preset={p}>
+            <Surface key={p} as="button" className="role rv" style={{ ["--d" as string]: i }} onClick={() => pick(p)} data-preset={p}>
               <span className="role-name">{PRESETS[p].label}</span>
               <span className="text-[13px] text-muted">{PRESETS[p].hint}</span>
               <span className="flex items-center gap-1.5 text-[13px] font-semibold text-accent">
                 Open <ArrowRight size={13} />
               </span>
-            </button>
+            </Surface>
           ))}
         </div>
       </section>
@@ -182,11 +184,11 @@ export default function Landing({ examples, displayClass }: { examples: ExampleW
         </h2>
         <div className="proof">
           {PROOF.map(({ Icon, title, body }, i) => (
-            <article key={title} className="wcard rv" style={{ ["--d" as string]: i }}>
+            <Surface key={title} as="article" className="rv" style={{ ["--d" as string]: i }}>
               <span className="wcard-ic"><Icon size={14} /></span>
               <h3>{title}</h3>
               <p>{body}</p>
-            </article>
+            </Surface>
           ))}
         </div>
       </section>

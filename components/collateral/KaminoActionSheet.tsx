@@ -23,7 +23,10 @@ import ConnectButton from "../wallet/ConnectButton";
 import { SwitchPrompt } from "../wallet/WalletPrompts";
 import { riskLevel } from "@/components/ui/risk";
 import { riskState } from "@/lib/risk-core/types";
-import { Alert, ArrowRight, Check, CheckCircle, Close, External, Eye, Lock, Shield, Spinner, XOctagon } from "@/components/ui/icons";
+import { Alert, ArrowRight, Check, CheckCircle, External, Eye, Lock, Shield, Spinner, XOctagon } from "@/components/ui/icons";
+import { Button } from "@/components/ui/Button";
+import { Sheet } from "@/components/ui/Sheet";
+import { ChipButton, Field, LevelBox, Segmented, Select, Tile } from "@/components/ui/primitives";
 
 const MAX_AGE_MS = 45_000;
 const TARGETS = [0.1, 0.2, 0.3];
@@ -225,238 +228,231 @@ export default function KaminoActionSheet({ row, onClose, onDone, ownerTag, onSw
   const maxUnits = bal && leg ? (kind === "repay" ? (bal.spendable >= debtUnits + (debtUnits * REPAY_ALL_MARGIN_BPS) / 10_000n + 1n ? "all" : bal.spendable < debtUnits ? bal.spendable : null) : bal.spendable) : null;
 
   return (
-    <div className="fade-in fixed inset-0 z-40 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4" onClick={(e) => e.target === e.currentTarget && phase.k !== "signing" && onClose()}>
-      <div role="dialog" aria-modal="true" aria-labelledby="ka-title" className="card sheet-in flex max-h-[94dvh] w-full max-w-xl flex-col overflow-hidden rounded-b-none sm:max-h-[90vh] sm:rounded-b-[var(--radius)]" data-testid="kamino-sheet">
-        <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-line-strong sm:hidden" aria-hidden />
-        <div className="flex items-start justify-between gap-3 px-4 pt-3 sm:px-5 sm:pt-5">
-          <div className="min-w-0">
-            <h2 id="ka-title" className="text-[20px] font-semibold tracking-tight">
-              Kamino · {positionPair(row)}
-            </h2>
-            <p className="text-[13px] text-muted">{row.market}</p>
-          </div>
-          <button className="btn btn-ghost btn-icon shrink-0" onClick={onClose} aria-label="Close" disabled={phase.k === "signing"}>
-            <Close size={18} />
-          </button>
-        </div>
+    <Sheet
+      labelledBy="ka-title"
+      onClose={onClose}
+      locked={phase.k === "signing"}
+      data-testid="kamino-sheet"
+      heading={
+        <>
+          <h2 id="ka-title" className="text-[20px] font-semibold tracking-tight">
+            Kamino · {positionPair(row)}
+          </h2>
+          <p className="text-[13px] text-muted">{row.market}</p>
+        </>
+      }
+    >
+      <div className="flex-1 overflow-y-auto px-4 pb-4 pt-3 sm:px-5 sm:pb-5">
+        <p className="flex items-start gap-2 rounded-lg bg-surface-2 p-2.5 text-[13px] leading-relaxed">
+          <Alert size={14} className="mt-0.5 shrink-0 text-watch" />
+          <span>
+            <b>Not yet proven on mainnet</b>: passes simulation on real obligations; no transaction from this app has landed yet.
+          </span>
+        </p>
 
-        <div className="flex-1 overflow-y-auto px-4 pb-4 pt-3 sm:px-5 sm:pb-5">
-          <p className="flex items-start gap-2 rounded-lg bg-surface-2 p-2.5 text-[13px] leading-relaxed">
-            <Alert size={14} className="mt-0.5 shrink-0 text-watch" />
-            <span>
-              <b>Not yet proven on mainnet</b>: passes simulation on real obligations; no transaction from this app has landed yet.
-            </span>
+        {!fresh && !loadErr && (
+          <p className="mt-4 flex items-center gap-2 text-[13px] text-muted" role="status">
+            <Spinner size={13} /> Reading the obligation
           </p>
+        )}
+        {loadErr && (
+          <p role="alert" className="mt-4 flex flex-wrap items-center gap-2 text-[13px] text-danger">
+            <XOctagon size={15} /> {loadErr}
+            <Button size="sm" onClick={load}>
+              Retry
+            </Button>
+          </p>
+        )}
 
-          {!fresh && !loadErr && (
-            <p className="mt-4 flex items-center gap-2 text-[13px] text-muted" role="status">
-              <Spinner size={13} /> Reading the obligation
-            </p>
-          )}
-          {loadErr && (
-            <p role="alert" className="mt-4 flex flex-wrap items-center gap-2 text-[13px] text-danger">
-              <XOctagon size={15} /> {loadErr}
-              <button className="btn btn-sm" onClick={load}>
-                Retry
-              </button>
-            </p>
-          )}
-
-          {fresh && before && advice && (
-            <>
-              <section aria-label="Back to a safe buffer" className="tile mt-4 p-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[13px] text-muted">
-                    Buffer now <b className="num text-ink">{fmtPct(before.buffer)}</b>
-                    {before.liqPrice !== null && (
-                      <>
-                        {" "}· liq. if SOL {before.direction === "up" ? "rises" : "falls"} to <b className="num text-ink">{fmtPrice(before.liqPrice)}</b>
-                      </>
-                    )}
-                  </span>
-                  <div className="seg" role="group" aria-label="Target buffer">
-                    {TARGETS.map((t) => (
-                      <button key={t} aria-pressed={target === t} onClick={() => setTarget(t)}>
-                        {fmtPct(t, 0)}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <ul className="mt-3 flex flex-col gap-2">
-                  {advice.map((a) => (
-                    <li key={a.k} className="flex flex-wrap items-center justify-between gap-2 text-[13px]" data-option={a.k}>
-                      {a.need.tokens > 0 && Number.isFinite(a.need.tokens) ? (
-                        <span>
-                          {a.k === "repay" ? "Repay" : "Add"} <b className="num">{tokens(a.need.tokens)} {a.leg.symbol}</b> <span className="num text-muted">({fmtUsd(a.need.usd)})</span>
-                          {a.after && (
-                            <span className="num text-muted">
-                              {" "}→ buffer {a.after.weightedDebt === 0 ? "debt cleared" : fmtPct(a.after.buffer)}
-                              {a.after.liqPrice !== null ? ` · liq. SOL ${fmtPrice(a.after.liqPrice)}` : ""}
-                            </span>
-                          )}
-                          {a.need.short && <span className="text-watch"> · all of this debt; still short of {fmtPct(target, 0)}</span>}
-                        </span>
-                      ) : (
-                        <span className="text-muted">{a.k === "repay" ? "Repay" : "Add"}: already above {fmtPct(target, 0)}</span>
-                      )}
-                      {a.need.tokens > 0 && Number.isFinite(a.need.tokens) && (
-                        <button className="btn btn-sm" disabled={busy} onClick={() => choose(a.k, a.leg.reserve, a.k === "repay" && a.need.tokens >= a.leg.amount ? "all" : toBaseUnitsCeil(a.need.tokens, a.leg.decimals))}>
-                          Use
-                        </button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-
-              <div className="mt-4 flex flex-wrap items-center gap-2">
-                <div className="seg" role="tablist" aria-label="Action">
-                  {(["repay", "deposit"] as const).map((k) => (
-                    <button key={k} role="tab" aria-selected={kind === k} disabled={busy} onClick={() => choose(k, (k === "repay" ? fresh.state.debt : fresh.state.collateral)[0]?.reserve ?? "")}>
-                      {k === "repay" ? "Repay" : "Add collateral"}
-                    </button>
-                  ))}
-                </div>
-                {legs.length > 1 && (
-                  <select className="field !w-auto py-1 text-[13px]" aria-label="Token" value={reserve ?? ""} disabled={busy} onChange={(e) => choose(kind, e.target.value)}>
-                    {legs.map((l) => (
-                      <option key={l.reserve} value={l.reserve}>
-                        {l.symbol}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </div>
-
-              {leg && (
-                <div className="mt-3 flex flex-col gap-1.5">
-                  <label htmlFor="ka-amount" className="flex flex-wrap items-baseline justify-between gap-2 text-[13px] font-medium">
-                    <span>Amount ({leg.symbol})</span>
-                    <span className="num text-[11px] font-normal text-muted">
-                      {kind === "repay" ? `debt ${tokens(leg.amount)} · ` : ""}wallet {bal ? tokens(Number(bal.spendable) / 10 ** leg.decimals) : "…"}
-                      {leg.mint === WSOL_MINT ? " (after fees)" : ""}
-                    </span>
-                  </label>
-                  <div className="flex flex-col gap-2 sm:flex-row">
-                    <div className="relative min-w-0 flex-1">
-                      <input
-                        id="ka-amount"
-                        inputMode="decimal"
-                        autoComplete="off"
-                        className="field num pr-28 text-[20px]"
-                        placeholder={all ? "all of it" : "0"}
-                        value={all ? "" : text}
-                        onChange={(e) => {
-                          setAll(false);
-                          setText(e.target.value);
-                          edit();
-                        }}
-                        aria-invalid={!all && text !== "" && amount === null}
-                        disabled={busy}
-                      />
-                      <span className="num pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[13px] text-muted">
-                        {all ? "all" : amount !== null && amount !== "all" ? `≈ ${fmtUsd((Number(amount) / 10 ** leg.decimals) * leg.price)}` : leg.symbol}
-                      </span>
-                    </div>
-                    <button className="btn btn-primary btn-lg shrink-0" onClick={prepare} disabled={amount === null || (amount !== "all" && amount <= 0n) || busy}>
-                      {phase.k === "preparing" ? (
-                        <>
-                          <Spinner size={15} /> Checking…
-                        </>
-                      ) : (
-                        "Check & simulate"
-                      )}
-                    </button>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {maxUnits !== null && (
-                      <button className="chip" disabled={busy} onClick={() => choose(kind, leg.reserve, maxUnits === "all" ? "all" : maxUnits)}>
-                        {maxUnits === "all" ? "Repay all" : kind === "repay" ? "Max (wallet)" : "Max"}
-                      </button>
-                    )}
-                  </div>
-                  {!all && text !== "" && amount === null && <p className="text-[13px] text-danger">Enter a number with at most {leg.decimals} decimals.</p>}
-                </div>
-              )}
-
-              <section aria-label="Preview" className="tile mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-3 p-3.5">
-                <Side title="Now" m={before} />
-                <ArrowRight size={18} className={preview ? "text-accent" : "text-faint"} />
-                <Side title="After (≈)" m={preview} strong />
-              </section>
-            </>
-          )}
-
-          {phase.k === "preparing" && (
-            <ul className="mt-4 flex flex-col gap-1.5 text-[13px] text-muted" role="status">
-              {["Reading the obligation", "Building", "Checking every instruction", "Simulating on mainnet"].map((t) => (
-                <li key={t} className="flex items-center gap-2">
-                  <Spinner size={13} /> {t}
-                </li>
-              ))}
-            </ul>
-          )}
-          <div ref={reviewRef} className="scroll-mt-2" />
-          {phase.k === "error" && (
-            <p role="alert" className="mt-4 flex items-start gap-2 rounded-lg border border-danger/50 bg-danger/10 p-3 text-[13px] text-danger">
-              <Alert size={16} className="mt-0.5 shrink-0" />
-              <span>{phase.msg}</span>
-            </p>
-          )}
-          {(phase.k === "ready" || phase.k === "signing" || (phase.k === "tracking" && phase.p)) && <Review p={phase.p!} leg={leg} obligation={obligation} />}
-          {phase.k === "tracking" && (
-            <Status rec={phase.rec} st={phase.st} onForget={() => {
-              if (!window.confirm("Forget this transaction? Only after checking on Solscan that it did not land.")) return;
-              ctrl.current?.abort();
-              clearKPending(obligation);
-              setPhase({ k: "edit" });
-            }} />
-          )}
-        </div>
-
-        {(phase.k === "ready" || phase.k === "signing") && (
-          <div className="shrink-0 bg-surface px-4 py-3 sm:px-5">
-            {phase.k === "signing" ? (
-              <p className="flex items-center gap-2 text-[13px]">
-                <Spinner size={15} /> Waiting for your wallet… Nothing is sent until the signed bytes are checked.
-              </p>
-            ) : !phase.p.sim.ok ? (
-              <p className="flex items-start gap-2 text-[13px] text-danger">
-                <XOctagon size={16} className="mt-0.5 shrink-0" />
-                <span>Simulation failed, so signing is not offered: {phase.p.sim.error}</span>
-              </p>
-            ) : stale ? (
-              <button className="btn btn-lg w-full" onClick={prepare}>
-                Prepared {Math.round((now - phase.p.preparedAt) / 1000)} s ago: re-check
-              </button>
-            ) : isOwner ? (
-              <button className="btn btn-primary btn-lg w-full" onClick={() => sign(phase.p)}>
-                <Lock size={16} /> Sign in wallet
-              </button>
-            ) : mustSwitch && ownerTag ? (
-              <div className="flex flex-col gap-2">
-                <SwitchPrompt wallet={ownerTag} state={connected ? "wrong-account" : "waiting"} currentAddress={publicKey?.toBase58()} />
-                {onSwitchWallet ? (
-                  <button className="btn self-start" onClick={onSwitchWallet}>
-                    Open {ownerTag.via ?? "that wallet"}
-                  </button>
-                ) : (
-                  !connected && <ConnectButton navigate={false} variant="default" label={`Connect ${ownerTag.via ?? "your wallet"}`} shortLabel="Connect" />
-                )}
-              </div>
-            ) : (
-              <div className="flex flex-wrap items-center justify-between gap-3 text-[13px]">
-                <span className="flex items-center gap-2 text-muted">
-                  <Eye size={15} className="shrink-0" />
-                  {connected ? "The connected wallet does not own this obligation." : "Preview only. Connect the owner wallet to sign:"}
+        {fresh && before && advice && (
+          <>
+            <Tile aria-label="Back to a safe buffer" as="section" className="mt-4 p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[13px] text-muted">
+                  Buffer now <b className="num text-ink">{fmtPct(before.buffer)}</b>
+                  {before.liqPrice !== null && (
+                    <>
+                      {" "}· liq. if SOL {before.direction === "up" ? "rises" : "falls"} to <b className="num text-ink">{fmtPrice(before.liqPrice)}</b>
+                    </>
+                  )}
                 </span>
-                {!connected && <ConnectButton navigate={false} label="Connect this wallet to act" shortLabel="Connect to act" />}
+                <Segmented mode="pressed" label="Target buffer" value={target} options={TARGETS.map((t) => ({ value: t, label: fmtPct(t, 0) }))} onChange={setTarget} />
+              </div>
+              <ul className="mt-3 flex flex-col gap-2">
+                {advice.map((a) => (
+                  <li key={a.k} className="flex flex-wrap items-center justify-between gap-2 text-[13px]" data-option={a.k}>
+                    {a.need.tokens > 0 && Number.isFinite(a.need.tokens) ? (
+                      <span>
+                        {a.k === "repay" ? "Repay" : "Add"} <b className="num">{tokens(a.need.tokens)} {a.leg.symbol}</b> <span className="num text-muted">({fmtUsd(a.need.usd)})</span>
+                        {a.after && (
+                          <span className="num text-muted">
+                            {" "}→ buffer {a.after.weightedDebt === 0 ? "debt cleared" : fmtPct(a.after.buffer)}
+                            {a.after.liqPrice !== null ? ` · liq. SOL ${fmtPrice(a.after.liqPrice)}` : ""}
+                          </span>
+                        )}
+                        {a.need.short && <span className="text-watch"> · all of this debt; still short of {fmtPct(target, 0)}</span>}
+                      </span>
+                    ) : (
+                      <span className="text-muted">{a.k === "repay" ? "Repay" : "Add"}: already above {fmtPct(target, 0)}</span>
+                    )}
+                    {a.need.tokens > 0 && Number.isFinite(a.need.tokens) && (
+                      <Button size="sm" disabled={busy} onClick={() => choose(a.k, a.leg.reserve, a.k === "repay" && a.need.tokens >= a.leg.amount ? "all" : toBaseUnitsCeil(a.need.tokens, a.leg.decimals))}>
+                        Use
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </Tile>
+
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <Segmented
+                mode="tabs"
+                label="Action"
+                value={kind}
+                options={(["repay", "deposit"] as const).map((k) => ({ value: k, label: k === "repay" ? "Repay" : "Add collateral" }))}
+                disabled={busy}
+                onChange={(k) => choose(k, (k === "repay" ? fresh.state.debt : fresh.state.collateral)[0]?.reserve ?? "")}
+              />
+              {legs.length > 1 && (
+                <Select className="!w-auto py-1 text-[13px]" aria-label="Token" value={reserve ?? ""} disabled={busy} onChange={(e) => choose(kind, e.target.value)}>
+                  {legs.map((l) => (
+                    <option key={l.reserve} value={l.reserve}>
+                      {l.symbol}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </div>
+
+            {leg && (
+              <div className="mt-3 flex flex-col gap-1.5">
+                <label htmlFor="ka-amount" className="flex flex-wrap items-baseline justify-between gap-2 text-[13px] font-medium">
+                  <span>Amount ({leg.symbol})</span>
+                  <span className="num text-[11px] font-normal text-muted">
+                    {kind === "repay" ? `debt ${tokens(leg.amount)} · ` : ""}wallet {bal ? tokens(Number(bal.spendable) / 10 ** leg.decimals) : "…"}
+                    {leg.mint === WSOL_MINT ? " (after fees)" : ""}
+                  </span>
+                </label>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <div className="relative min-w-0 flex-1">
+                    <Field
+                      id="ka-amount"
+                      inputMode="decimal"
+                      autoComplete="off"
+                      className="num pr-28 text-[20px]"
+                      placeholder={all ? "all of it" : "0"}
+                      value={all ? "" : text}
+                      onChange={(e) => {
+                        setAll(false);
+                        setText(e.target.value);
+                        edit();
+                      }}
+                      aria-invalid={!all && text !== "" && amount === null}
+                      disabled={busy}
+                    />
+                    <span className="num pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[13px] text-muted">
+                      {all ? "all" : amount !== null && amount !== "all" ? `≈ ${fmtUsd((Number(amount) / 10 ** leg.decimals) * leg.price)}` : leg.symbol}
+                    </span>
+                  </div>
+                  <Button variant="primary" size="lg" className="shrink-0" onClick={prepare} disabled={amount === null || (amount !== "all" && amount <= 0n) || busy}>
+                    {phase.k === "preparing" ? (
+                      <>
+                        <Spinner size={15} /> Checking…
+                      </>
+                    ) : (
+                      "Check & simulate"
+                    )}
+                  </Button>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {maxUnits !== null && (
+                    <ChipButton disabled={busy} onClick={() => choose(kind, leg.reserve, maxUnits === "all" ? "all" : maxUnits)}>
+                      {maxUnits === "all" ? "Repay all" : kind === "repay" ? "Max (wallet)" : "Max"}
+                    </ChipButton>
+                  )}
+                </div>
+                {!all && text !== "" && amount === null && <p className="text-[13px] text-danger">Enter a number with at most {leg.decimals} decimals.</p>}
               </div>
             )}
-          </div>
+
+            <Tile aria-label="Preview" as="section" className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-3 p-3.5">
+              <Side title="Now" m={before} />
+              <ArrowRight size={18} className={preview ? "text-accent" : "text-faint"} />
+              <Side title="After (≈)" m={preview} strong />
+            </Tile>
+          </>
+        )}
+
+        {phase.k === "preparing" && (
+          <ul className="mt-4 flex flex-col gap-1.5 text-[13px] text-muted" role="status">
+            {["Reading the obligation", "Building", "Checking every instruction", "Simulating on mainnet"].map((t) => (
+              <li key={t} className="flex items-center gap-2">
+                <Spinner size={13} /> {t}
+              </li>
+            ))}
+          </ul>
+        )}
+        <div ref={reviewRef} className="scroll-mt-2" />
+        {phase.k === "error" && (
+          <p role="alert" className="mt-4 flex items-start gap-2 rounded-lg border border-danger/50 bg-danger/10 p-3 text-[13px] text-danger">
+            <Alert size={16} className="mt-0.5 shrink-0" />
+            <span>{phase.msg}</span>
+          </p>
+        )}
+        {(phase.k === "ready" || phase.k === "signing" || (phase.k === "tracking" && phase.p)) && <Review p={phase.p!} leg={leg} obligation={obligation} />}
+        {phase.k === "tracking" && (
+          <Status rec={phase.rec} st={phase.st} onForget={() => {
+            if (!window.confirm("Forget this transaction? Only after checking on Solscan that it did not land.")) return;
+            ctrl.current?.abort();
+            clearKPending(obligation);
+            setPhase({ k: "edit" });
+          }} />
         )}
       </div>
-    </div>
+
+      {(phase.k === "ready" || phase.k === "signing") && (
+        <div className="shrink-0 bg-surface px-4 py-3 sm:px-5">
+          {phase.k === "signing" ? (
+            <p className="flex items-center gap-2 text-[13px]">
+              <Spinner size={15} /> Waiting for your wallet… Nothing is sent until the signed bytes are checked.
+            </p>
+          ) : !phase.p.sim.ok ? (
+            <p className="flex items-start gap-2 text-[13px] text-danger">
+              <XOctagon size={16} className="mt-0.5 shrink-0" />
+              <span>Simulation failed, so signing is not offered: {phase.p.sim.error}</span>
+            </p>
+          ) : stale ? (
+            <Button size="lg" className="w-full" onClick={prepare}>
+              Prepared {Math.round((now - phase.p.preparedAt) / 1000)} s ago: re-check
+            </Button>
+          ) : isOwner ? (
+            <Button variant="primary" size="lg" className="w-full" onClick={() => sign(phase.p)}>
+              <Lock size={16} /> Sign in wallet
+            </Button>
+          ) : mustSwitch && ownerTag ? (
+            <div className="flex flex-col gap-2">
+              <SwitchPrompt wallet={ownerTag} state={connected ? "wrong-account" : "waiting"} currentAddress={publicKey?.toBase58()} />
+              {onSwitchWallet ? (
+                <Button className="self-start" onClick={onSwitchWallet}>
+                  Open {ownerTag.via ?? "that wallet"}
+                </Button>
+              ) : (
+                !connected && <ConnectButton navigate={false} variant="default" label={`Connect ${ownerTag.via ?? "your wallet"}`} shortLabel="Connect" />
+              )}
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3 text-[13px]">
+              <span className="flex items-center gap-2 text-muted">
+                <Eye size={15} className="shrink-0" />
+                {connected ? "The connected wallet does not own this obligation." : "Preview only. Connect the owner wallet to sign:"}
+              </span>
+              {!connected && <ConnectButton navigate={false} label="Connect this wallet to act" shortLabel="Connect to act" />}
+            </div>
+          )}
+        </div>
+      )}
+    </Sheet>
   );
 }
 
@@ -574,8 +570,7 @@ function Status({ rec, st, onForget }: { rec: KPending; st: KStatus | null; onFo
   const level = k === "confirmed" ? "safe" : k === "failed" ? "danger" : k === "expired" ? "watch" : "unknown";
   const working = !st || !isKTerminal(st);
   return (
-    <div role="status" aria-live="polite" data-level={level} data-post-sign={k} className="mt-4 flex items-start gap-2.5 rounded-xl border p-3.5 text-[13px]"
-      style={{ borderColor: "color-mix(in srgb, var(--lvl) 40%, transparent)", background: "color-mix(in srgb, var(--lvl) 8%, transparent)" }}>
+    <LevelBox role="status" aria-live="polite" level={level} data-post-sign={k} className="mt-4 flex items-start gap-2.5 rounded-xl p-3.5 text-[13px]">
       <span className="lvl-text mt-0.5 shrink-0">{working ? <Spinner size={16} /> : k === "confirmed" ? <CheckCircle size={16} /> : k === "failed" ? <XOctagon size={16} /> : <Alert size={16} />}</span>
       <div className="flex min-w-0 flex-col gap-1.5">
         {k === "checking" && <p>Checking the chain for your earlier transaction {tx} ({rec.label})… A new one is blocked until its outcome is known.</p>}
@@ -591,11 +586,11 @@ function Status({ rec, st, onForget }: { rec: KPending; st: KStatus | null; onFo
           </p>
         )}
         {working && Date.now() - rec.createdAt > 10 * 60_000 && (
-          <button className="btn btn-ghost self-start text-[13px]" onClick={onForget}>
+          <Button variant="ghost" className="self-start text-[13px]" onClick={onForget}>
             I checked on Solscan: forget this transaction
-          </button>
+          </Button>
         )}
       </div>
-    </div>
+    </LevelBox>
   );
 }

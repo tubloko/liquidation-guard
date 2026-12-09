@@ -10,6 +10,9 @@ import { dismissBanner, useAlertSetting, useBanners } from "@/lib/hooks/useAlert
 import { fmtPct } from "@/lib/format";
 import { Alert, CheckCircle, Close } from "@/components/ui/icons";
 import { WarnLine } from "@/components/ui/InfoPopover";
+import { Button } from "@/components/ui/Button";
+import { Field, LevelBox } from "@/components/ui/primitives";
+import { Surface } from "@/components/ui/Surface";
 
 /** The one line every tab-alert control needs (safety: must be read). */
 export const TAB_ALERT_LIMIT = "Tab alerts work only while this tab is open and in front.";
@@ -40,21 +43,21 @@ export default function InTabAlerts({ address, bare = false, title = "Tab alerts
   };
 
   return (
-    <section aria-label={`Tab alerts: ${title}`} className={bare ? "flex flex-col gap-2 text-[13px]" : "card flex flex-col gap-2 p-4 text-[13px]"} data-testid="tab-alerts">
+    <Surface as="section" variant="panel" plain={bare} aria-label={`Tab alerts: ${title}`} className={bare ? "flex flex-col gap-2 text-[13px]" : "flex flex-col gap-2 p-4 text-[13px]"} data-testid="tab-alerts">
       <div className="alert-row">
         <span className="min-w-0 truncate font-medium">{title}</span>
         <label className="ml-auto text-muted" htmlFor={inputId}>
           below<span className="sr-only"> this distance to liquidation, in percent</span>
         </label>
         <span className="relative">
-          <input
+          <Field
             id={inputId}
             type="number"
             inputMode="decimal"
             min={0.5}
             max={50}
             step={0.5}
-            className="field num !min-h-9 w-[5.2rem] pr-7 text-[13px]"
+            className="num !min-h-9 w-[5.2rem] pr-7 text-[13px]"
             value={cfg.pct}
             onChange={(e) => setCfg({ pct: clampThreshold(Number(e.target.value)) })}
           />
@@ -70,12 +73,12 @@ export default function InTabAlerts({ address, bare = false, title = "Tab alerts
       {banners.length > 0 && (
         <ul aria-live="assertive" className="flex flex-col gap-1.5">
           {banners.map((b) => (
-            <li
+            <LevelBox
+              as="li"
               key={`${b.id}:${b.at}`}
               data-state={b.kind === "below" ? "risk" : "safe"}
-              data-level={b.kind === "below" ? "danger" : "safe"}
-              className="rise flex items-start justify-between gap-2 rounded-lg border p-2.5"
-              style={{ borderColor: "color-mix(in srgb, var(--lvl) 40%, transparent)", background: "color-mix(in srgb, var(--lvl) 8%, transparent)" }}
+              level={b.kind === "below" ? "danger" : "safe"}
+              className="rise flex items-start justify-between gap-2 rounded-lg p-2.5"
             >
               <span className="flex items-start gap-2">
                 <span className="lvl-text mt-0.5">{b.kind === "below" ? <Alert size={15} /> : <CheckCircle size={15} />}</span>
@@ -85,13 +88,13 @@ export default function InTabAlerts({ address, bare = false, title = "Tab alerts
                   <span className="num text-[13px] text-faint">{new Date(b.at).toLocaleTimeString()}</span>
                 </span>
               </span>
-              <button aria-label="Dismiss" className="btn btn-ghost btn-icon !min-h-7 !w-7 shrink-0" onClick={() => dismissBanner(address, b)}>
+              <Button aria-label="Dismiss" variant="ghost" size="xs" icon className="shrink-0" onClick={() => dismissBanner(address, b)}>
                 <Close size={13} />
-              </button>
-            </li>
+              </Button>
+            </LevelBox>
           ))}
         </ul>
       )}
-    </section>
+    </Surface>
   );
 }
