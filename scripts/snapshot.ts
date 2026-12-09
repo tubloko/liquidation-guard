@@ -18,6 +18,7 @@ import { aggregate, type LiqPoint } from "../lib/data/aggregate";
 import { isMapIndex, MAP_SCHEMA, type MapIndex, type MarketMap } from "../lib/data/mapSchema";
 import { fetchMark } from "../lib/jupiter/prices";
 import { b58 } from "../lib/data/b58";
+import { addHourlyMap, addIndexDay } from "../lib/data/history";
 
 const args = process.argv.slice(2);
 const outArg = args.indexOf("--out");
@@ -122,6 +123,8 @@ async function main() {
     index.custodySamples[s] = { cum: c.fundingRateState.cumulativeInterestRate.toString(), t: Number(c.fundingRateState.lastUpdate) };
   });
   const generatedAt = new Date().toISOString();
+  const daysFile = path.join(OUT, "history", "days.json");
+  let days: unknown = HISTORY ? readJson(daysFile) : null;
   let ok = 0;
   for (const market of MARKETS) {
     try {
@@ -155,10 +158,17 @@ async function main() {
       writeJson(path.join(OUT, file), map);
       index.markets[market] = { file, mark, long: map.totals.long, short: map.totals.short };
       if (HISTORY) {
-        const hf = path.join(OUT, "history", `${market}-${generatedAt.slice(0, 10)}.json`);
+        const day = generatedAt.slice(0, 10);
+        const hf = path.join(OUT, "history", `${market}-${day}.json`);
         const rows = readJson(hf) ?? [];
         rows.push({ t: generatedAt, slot, mark, long: map.totals.long, short: map.totals.short });
         writeJson(hf, rows);
+        // 2026-12-09: the full map once per UTC hour (map history and replay on /map) + the days index. New files only;
+        // the row file above keeps its format.
+        const mf = path.join(OUT, "history", "maps", `${market}-${day}.json`);
+        const hourly = addHourlyMap(readJson(mf), map);
+        if (hourly) writeJson(mf, hourly);
+        days = addIndexDay(addIndexDay(days, market, "rows", day, generatedAt), market, "maps", day, generatedAt);
       }
       log(`${market}: ${map.totals.long.n} longs ($${map.totals.long.usd}), ${map.totals.short.n} shorts ($${map.totals.short.usd}); scanned ${scanned}`);
       ok++;
@@ -166,6 +176,7 @@ async function main() {
       log(`${market}: FAILED, keeping last good file: ${scrub(e)}`);
     }
   }
+  if (HISTORY && days) writeJson(daysFile, days);
   index.generatedAt = generatedAt;
   index.slot = slot;
   writeJson(path.join(OUT, "index.json"), index);
