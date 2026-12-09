@@ -9,6 +9,7 @@ import { ImageResponse } from "next/og";
 import { CARD_CACHE_CONTROL, FALLBACK_CACHE_CONTROL, cardModel, type CardModel } from "@/lib/og/mapCard";
 import { getCard, putCard } from "@/lib/og/cardCache";
 import { loadLendingMap, loadMarketMap } from "@/lib/og/snapshot";
+import { OG, OgLockup, OgTagline } from "@/lib/og/brand";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,19 +18,12 @@ export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
 const SYMBOLS = ["SOL", "BTC", "ETH"];
-const C = { bg: "#07090c", text: "#edf0f5", muted: "#8b95a7", faint: "#5a6373", line: "#2b3442", long: "#10ad9e", short: "#f2634c", down: "#9a8cff", up: "#e46fc4", accent: "#8fb0ff" };
+const C = { text: "#edf0f5", muted: "#8b95a7", faint: "#5a6373", line: "#2b3442", long: "#10ad9e", short: "#f2634c", down: "#9a8cff", up: "#e46fc4" };
 
 function Header({ title }: { title: string }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-      <svg width="44" height="44" viewBox="0 0 32 32">
-        <rect width="32" height="32" rx="8" fill={C.accent} />
-        <path d="M16 5.500 7.500 8.800v6.700c0 5.200 3.500 9.200 8.500 11 5-1.800 8.500-5.800 8.500-11V8.800L16 5.500Z" fill="#06102b" />
-        <path d="M9.500 18.500h4l2-5 2.500 7 1.500-2h3" fill="none" stroke={C.accent} strokeWidth="1.900" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-      <div style={{ fontSize: 26, fontWeight: 600, display: "flex" }}>
-        Liquidation<span style={{ color: C.muted, marginLeft: 7 }}>Guard</span>
-      </div>
+      <OgLockup height={44} />
       <div style={{ marginLeft: "auto", fontSize: 22, color: C.muted, display: "flex" }}>{title}</div>
     </div>
   );
@@ -38,7 +32,7 @@ function Header({ title }: { title: string }) {
 function Card({ m }: { m: CardModel }) {
   const H = 170;
   return (
-    <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", background: C.bg, color: C.text, padding: "44px 56px", fontFamily: "sans-serif" }}>
+    <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", backgroundImage: OG.background, color: C.text, padding: "44px 56px", fontFamily: "sans-serif" }}>
       <Header title={`${m.symbol} liquidation map`} />
       <div style={{ display: "flex", alignItems: "flex-end", gap: 40, marginTop: 30 }}>
         <div style={{ display: "flex", flexDirection: "column" }}>
@@ -89,10 +83,13 @@ function Card({ m }: { m: CardModel }) {
 
 function Fallback() {
   return (
-    <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", background: C.bg, color: C.text, padding: 64, fontFamily: "sans-serif" }}>
+    <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", backgroundImage: OG.background, color: C.text, padding: 72, fontFamily: "sans-serif" }}>
       <Header title="Solana liquidation map" />
       <div style={{ fontSize: 64, fontWeight: 700, letterSpacing: -2, display: "flex" }}>Where real on-chain positions get liquidated.</div>
-      <div style={{ fontSize: 22, color: C.muted, display: "flex" }}>Snapshot unavailable right now.</div>
+      <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between" }}>
+        <OgTagline />
+        <div style={{ fontSize: 22, color: C.muted, display: "flex" }}>Snapshot unavailable right now.</div>
+      </div>
     </div>
   );
 }
