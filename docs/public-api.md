@@ -284,7 +284,7 @@ and ≥ 50 alert subscribers by 2027-01-31); "weekly active wallets" here means 
 
 | Name | Needed for | Notes |
 |---|---|---|
-| `METRICS_REDIS_REST_URL`, `METRICS_REDIS_REST_TOKEN` | counters (recommended) | an Upstash database of its own, so beacon traffic can never use up the alerts' quota. Without them: `WAITLIST_REDIS_REST_*`, then `UPSTASH_REDIS_REST_*`. None set: metrics off |
+| `METRICS_REDIS_REST_URL`, `METRICS_REDIS_REST_TOKEN` | counters | an Upstash database of its own (recommended). Without them: the waitlist's own `WAITLIST_REDIS_REST_*`; never the alerts' `UPSTASH_REDIS_REST_*` by default, because on the free plan (500K commands/month, one database) beacon traffic could starve the alerts. None set: metrics off (beacon 204, nothing counted). Expected load at the stage-1 gate (~100 wallets/week): a few thousand beacons a month, roughly 50–100K commands |
 | `STATS_TOKEN` | `/api/stats` | ≥ 24 random characters (`openssl rand -hex 24`) |
 | `UPSTASH_REDIS_REST_URL`, `_TOKEN` | subscriber count in the stats | already set for the Telegram alerts |
 

@@ -12,7 +12,7 @@
 // ISO week and deleted after it, so the same wallet cannot be matched across weeks. The network counter uses
 // sha256(week salt + IP, IPv6 per /64). Never stored or logged: wallet addresses, IP addresses, user agents, cookies.
 import { createHash, createHmac, randomBytes } from "node:crypto";
-import { ipSubject, waitlistEnv } from "@/lib/waitlist/waitlist";
+import { ipSubject } from "@/lib/waitlist/waitlist";
 import { safeEqual } from "@/lib/alerts/telegram";
 import {
   ACTION_STEPS, ACTION_VENUES, parseBeacon, ROUTE_BUCKETS, WALLET_VENUES,
@@ -231,15 +231,20 @@ export async function waitlistEntries(store: MetricsStore): Promise<{ entries: n
 export interface RedisEnv { url: string; token: string }
 /**
  * Where the counters live, or null (metrics off: the beacon answers 204 and counts nothing). METRICS_REDIS_REST_URL /
- * _TOKEN (a database of its own, recommended) win; then the waitlist's database (WAITLIST_REDIS_REST_*, then
- * UPSTASH_REDIS_REST_*).
+ * _TOKEN (a database of its own, recommended) win; then the waitlist's own database (WAITLIST_REDIS_REST_*). Never the
+ * Telegram alerts' database (UPSTASH_REDIS_REST_*) by default: on a free plan, beacon traffic could use up the quota
+ * the alerts need. To share it anyway, set METRICS_REDIS_REST_* to it on purpose.
  */
 export function metricsEnv(env: Record<string, string | undefined>): (RedisEnv & { dedicated: boolean }) | null {
-  const url = env.METRICS_REDIS_REST_URL?.trim().replace(/\/+$/, "");
-  const token = env.METRICS_REDIS_REST_TOKEN?.trim();
-  if (url && token && /^https:\/\//.test(url)) return { url, token, dedicated: true };
-  const wl = waitlistEnv(env);
-  return wl ? { url: wl.redisUrl, token: wl.redisToken, dedicated: false } : null;
+  const pick = (u?: string, t?: string) => {
+    const url = u?.trim().replace(/\/+$/, "");
+    const token = t?.trim();
+    return url && token && /^https:\/\//.test(url) ? { url, token } : null;
+  };
+  const own = pick(env.METRICS_REDIS_REST_URL, env.METRICS_REDIS_REST_TOKEN);
+  if (own) return { ...own, dedicated: true };
+  const wl = pick(env.WAITLIST_REDIS_REST_URL, env.WAITLIST_REDIS_REST_TOKEN);
+  return wl ? { ...wl, dedicated: false } : null;
 }
 /** The Telegram alerts' database (where the subscriptions are), or null. */
 export function alertsRedisEnv(env: Record<string, string | undefined>): RedisEnv | null {

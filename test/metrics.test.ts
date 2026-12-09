@@ -192,12 +192,13 @@ describe("stats", () => {
 });
 
 describe("env, auth, adapter", () => {
-  it("metrics storage: METRICS_* first, then the waitlist's database; none → off", () => {
+  it("metrics storage: METRICS_* first, then the waitlist's own database; never the alerts' by default; none → off", () => {
     expect(metricsEnv({})).toBeNull();
     expect(metricsEnv({ METRICS_REDIS_REST_URL: "http://plain", METRICS_REDIS_REST_TOKEN: "t" })).toBeNull();
     expect(metricsEnv({ METRICS_REDIS_REST_URL: "https://m.upstash.io/", METRICS_REDIS_REST_TOKEN: "t" })).toEqual({ url: "https://m.upstash.io", token: "t", dedicated: true });
-    expect(metricsEnv({ UPSTASH_REDIS_REST_URL: "https://u.upstash.io", UPSTASH_REDIS_REST_TOKEN: "u" })).toEqual({ url: "https://u.upstash.io", token: "u", dedicated: false });
-    expect(metricsEnv({ WAITLIST_REDIS_REST_URL: "https://w.upstash.io", WAITLIST_REDIS_REST_TOKEN: "w", UPSTASH_REDIS_REST_URL: "https://u.upstash.io", UPSTASH_REDIS_REST_TOKEN: "u" })?.url).toBe("https://w.upstash.io");
+    // never the alerts' database by default (its quota keeps the alerts running)
+    expect(metricsEnv({ UPSTASH_REDIS_REST_URL: "https://u.upstash.io", UPSTASH_REDIS_REST_TOKEN: "u" })).toBeNull();
+    expect(metricsEnv({ WAITLIST_REDIS_REST_URL: "https://w.upstash.io", WAITLIST_REDIS_REST_TOKEN: "w", UPSTASH_REDIS_REST_URL: "https://u.upstash.io", UPSTASH_REDIS_REST_TOKEN: "u" })).toEqual({ url: "https://w.upstash.io", token: "w", dedicated: false });
   });
   it("STATS_TOKEN must be at least 24 characters; bearer compared exactly", () => {
     expect(statsToken({})).toBeNull();
