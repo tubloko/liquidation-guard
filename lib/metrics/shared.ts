@@ -33,10 +33,12 @@ export type ActionName = `${ActionVenue}.${ActionStep}`;
 export const ACTION_NAMES: readonly ActionName[] = ACTION_VENUES.flatMap((v) => ACTION_STEPS.map((s) => `${v}.${s}` as ActionName));
 
 /** Venues a viewed wallet has positions on (counted as unique wallets per venue and week). */
-export const WALLET_VENUES = ["jupiter", "phoenix", "gmtrade", "kamino", "marginfi", "jlend"] as const;
+export const WALLET_VENUES = ["jupiter", "phoenix", "gmtrade", "hyperliquid", "kamino", "marginfi", "jlend"] as const;
 export type WalletVenue = (typeof WALLET_VENUES)[number];
 
 export const BASE58_ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+/** Wallets a beacon may carry: Solana, or a Hyperliquid (EVM) account in lowercase (lib/address.ts). */
+export const WALLET_ADDRESS = /^([1-9A-HJ-NP-Za-km-z]{32,44}|0x[0-9a-f]{40})$/;
 
 export type Beacon =
   | { e: "pv"; r: RouteBucket }
@@ -57,7 +59,7 @@ export function parseBeacon(body: unknown): Beacon | null {
     for (const x of b.w) {
       if (!x || typeof x !== "object") return null;
       const { a, v } = x as Record<string, unknown>;
-      if (typeof a !== "string" || !BASE58_ADDRESS.test(a)) return null;
+      if (typeof a !== "string" || !WALLET_ADDRESS.test(a)) return null;
       if (v === undefined) {
         out.push({ a });
         continue;

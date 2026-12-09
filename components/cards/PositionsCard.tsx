@@ -11,8 +11,8 @@ import { fmtAge } from "@/lib/format";
 import type { Venue } from "@/lib/risk-core/types";
 import { Button } from "@/components/ui/Button";
 
-const NAME: Record<Venue, string> = { jupiter: "Jupiter Perps", phoenix: "Phoenix", gmtrade: "GMTrade" };
-const CARD = { jupiter: "jup", phoenix: "phx", gmtrade: "gmt" } as const;
+const NAME: Record<Venue, string> = { jupiter: "Jupiter Perps", phoenix: "Phoenix", gmtrade: "GMTrade", hyperliquid: "Hyperliquid" };
+const CARD = { jupiter: "jup", phoenix: "phx", gmtrade: "gmt", hyperliquid: "hl" } as const;
 
 function PositionsCard({ venue, slot }: { venue: Venue; slot: CardSlot }) {
   const b = useBoard();
@@ -59,3 +59,4 @@ function PositionsCard({ venue, slot }: { venue: Venue; slot: CardSlot }) {
 export const JupiterPositionsCard = (slot: CardSlot) => <PositionsCard venue="jupiter" slot={slot} />;
 export const PhoenixPositionsCard = (slot: CardSlot) => <PositionsCard venue="phoenix" slot={slot} />;
 export const GmtradePositionsCard = (slot: CardSlot) => <PositionsCard venue="gmtrade" slot={slot} />;
+export const HyperliquidPositionsCard = (slot: CardSlot) => <PositionsCard venue="hyperliquid" slot={slot} />;

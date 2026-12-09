@@ -212,7 +212,7 @@ describe("Telegram commands", () => {
     const sent: string[] = [];
     const send = async (_c: string, t: string) => void sent.push(t);
     await handleUpdate(upd(5, `/start ${startPayload(W, null)}`), { store, send });
-    expect(sent[0]).toContain("Lines: Watch 10% (Jupiter Perps, Phoenix, GMTrade, Jupiter Lend), 12% (Kamino, marginfi)");
+    expect(sent[0]).toContain("Lines: Watch 10% (Jupiter Perps, Phoenix, GMTrade, Hyperliquid, Jupiter Lend), 12% (Kamino, marginfi)");
     expect(sent[0]).toContain("/threshold");
     await store.set(`armed:5:${W}`, "{}");
     await handleUpdate(upd(5, "/threshold 8"), { store, send });

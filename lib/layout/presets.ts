@@ -1,6 +1,6 @@
 // Board presets (SPEC §4): ordered lists of card ids plus size overrides. Data, not layouts.
 // Pure (no React): the layout store validates against this file; components/card/registry.tsx adds the rendering.
-export const CARD_IDS = ["closest", "summary", "whatif", "jup", "phx", "gmt", "map", "move", "alerts", "wallets", "lendlvl", "borrow", "pro", "collateral", "trust"] as const;
+export const CARD_IDS = ["closest", "summary", "whatif", "jup", "phx", "gmt", "hl", "map", "move", "alerts", "wallets", "lendlvl", "borrow", "pro", "collateral", "trust"] as const;
 export type CardId = (typeof CARD_IDS)[number];
 export type CardSize = "s" | "m" | "l";
 
@@ -12,6 +12,7 @@ export const CARD_SIZES: Record<CardId, readonly CardSize[]> = {
   jup: ["l", "m"],
   phx: ["m", "l"],
   gmt: ["m", "l"],
+  hl: ["l", "m"],
   map: ["m", "l"],
   move: ["s", "m"],
   alerts: ["m", "s"],
@@ -39,7 +40,7 @@ export const PRESETS: Record<PresetId, { label: string; hint: string } & BoardLa
     label: "Perps trader",
     hint: "Liquidation prices, what-if and the market map first.",
     // No Add collateral card here (owner decision 2026-12-08): the action is on each Jupiter row and in Closest.
-    order: ["closest", "summary", "whatif", "jup", "phx", "gmt", "map", "move", "alerts", "trust", "wallets"],
+    order: ["closest", "summary", "whatif", "jup", "phx", "gmt", "hl", "map", "move", "alerts", "trust", "wallets"],
     sizes: {},
   },
   borrower: {
@@ -53,7 +54,7 @@ export const PRESETS: Record<PresetId, { label: string; hint: string } & BoardLa
   all: {
     label: "Everything",
     hint: "All cards on one board.",
-    order: ["closest", "summary", "whatif", "jup", "phx", "gmt", "map", "move", "alerts", "lendlvl", "borrow", "wallets", "pro", "collateral", "trust"],
+    order: ["closest", "summary", "whatif", "jup", "phx", "gmt", "hl", "map", "move", "alerts", "lendlvl", "borrow", "wallets", "pro", "collateral", "trust"],
     sizes: {},
   },
 };
@@ -64,9 +65,9 @@ export const PRESETS: Record<PresetId, { label: string; hint: string } & BoardLa
  * the user arranged is shown as arranged.
  */
 export const PHONE_CARDS: Record<PresetId, readonly CardId[]> = {
-  perps: ["closest", "summary", "whatif", "jup", "phx", "gmt", "alerts", "wallets"],
+  perps: ["closest", "summary", "whatif", "jup", "phx", "gmt", "hl", "alerts", "wallets"],
   borrower: ["closest", "lendlvl", "borrow", "alerts", "wallets", "collateral"],
-  all: ["closest", "summary", "whatif", "jup", "phx", "lendlvl", "alerts", "wallets"],
+  all: ["closest", "summary", "whatif", "jup", "phx", "hl", "lendlvl", "alerts", "wallets"],
 };
 
 /** Split a layout for a phone: `visible` keeps the board order; `more` are the cards left for the list. */

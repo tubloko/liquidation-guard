@@ -17,8 +17,11 @@
 //   GMTrade       full close; liquidation fee = size x the market's liquidation fee factor; the remaining collateral is
 //                 returned.
 //   Phoenix       not available: Phoenix's docs give no liquidation fee or size rule.
+//   Hyperliquid   market orders on the book first, no liquidation fee, the margin left stays with the trader; positions
+//                 over $100k go 20% at a time. Only a backstop liquidation (equity below 2/3 of maintenance margin before
+//                 the book closes it) keeps the maintenance margin: that is the "up to" penalty.
 
-export type LiqCostVenue = "kamino" | "marginfi" | "jlend" | "jupiter" | "gmtrade" | "phoenix";
+export type LiqCostVenue = "kamino" | "marginfi" | "jlend" | "jupiter" | "gmtrade" | "phoenix" | "hyperliquid";
 
 export interface LiqCost {
   venue: LiqCostVenue;
@@ -72,6 +75,30 @@ export function gmtradeLiqCost(p: { sizeUsd: number; liquidationFeeFactor: numbe
 }
 
 export const phoenixLiqCost = (): LiqCost => NOT_AVAILABLE("phoenix", "Phoenix publishes no liquidation fee or size rule.");
+
+/** Hyperliquid: positions above this value go to the book 20% at a time (docs: trading/liquidations). */
+export const HL_PARTIAL_ABOVE_USD = 100_000;
+export const HL_PARTIAL_SHARE = 0.2;
+
+/**
+ * Hyperliquid (https://hyperliquid.gitbook.io/hyperliquid-docs/trading/liquidations): the position is first closed with
+ * market orders on the book; there is no clearance fee and the margin left stays with the trader. Only when equity falls
+ * below 2/3 of the maintenance margin before the book closes it does the liquidator vault take it over, and then the
+ * maintenance margin is not returned. So the penalty is 0 through the book and up to the maintenance margin at the
+ * liquidation price (`maintenanceUsd`). Above $100k of position value, 20% goes to the book at a time.
+ */
+export function hyperliquidLiqCost(p: { sizeUsd: number; maintenanceUsd: number | null; cross: boolean }): LiqCost {
+  if (!(p.sizeUsd > 0) || p.maintenanceUsd === null || !fin(p.maintenanceUsd)) return NOT_AVAILABLE("hyperliquid", "The market's margin tiers could not be read.");
+  const partial = p.sizeUsd > HL_PARTIAL_ABOVE_USD;
+  const pen = Math.max(0, p.maintenanceUsd);
+  return {
+    venue: "hyperliquid", liquidatedValueUsd: partial ? p.sizeUsd * HL_PARTIAL_SHARE : p.sizeUsd, penaltyUsd: pen, penaltyRate: pen / p.sizeUsd, partial, upTo: true, totalUsd: p.sizeUsd,
+    note:
+      "Hyperliquid first closes it with market orders: no liquidation fee, the margin left stays yours. " +
+      (partial ? "Over $100k, 20% goes to the book at a time. " : "") +
+      `Only if the book cannot close it in time does the backstop vault take ${p.cross ? "every cross position" : "it"} and keep the maintenance margin.`,
+  };
+}
 
 // ---- borrow ---------------------------------------------------------------------------------------------------------
 
@@ -192,6 +219,7 @@ const usd = (n: number) => {
 export function liqCostText(c: LiqCost | null | undefined): string | null {
   if (!c) return null;
   if (c.penaltyUsd === null || c.liquidatedValueUsd === null) return "Not available";
+  if (c.venue === "hyperliquid") return `up to ${usd(c.penaltyUsd)} penalty · ${c.partial ? `${usd(c.liquidatedValueUsd)} (20%) closed at a time` : `whole ${usd(c.liquidatedValueUsd)} position closed`}`;
   const pen = `≈ ${usd(c.penaltyUsd)} ${c.venue === "gmtrade" ? "fee" : "penalty"}`;
   if (c.venue === "jupiter" || c.venue === "gmtrade" || c.venue === "phoenix") return `${pen} · whole ${usd(c.liquidatedValueUsd)} position closed`;
   if (!c.partial) return `${pen} · all ${usd(c.liquidatedValueUsd)} of debt repaid`;
@@ -201,6 +229,6 @@ export function liqCostText(c: LiqCost | null | undefined): string | null {
 
 /** The info-popover text: the rate and the rule. */
 export function liqCostHow(c: LiqCost): string {
-  const rate = c.penaltyRate !== null ? `${c.upTo ? "Up to " : ""}${(c.penaltyRate * 100).toFixed(c.penaltyRate < 0.01 ? 2 : 1)}% ${c.venue === "jupiter" || c.venue === "gmtrade" ? "of size" : "of what is repaid"}. ` : "";
+  const rate = c.penaltyRate !== null ? `${c.upTo ? "Up to " : ""}${(c.penaltyRate * 100).toFixed(c.penaltyRate < 0.01 ? 2 : 1)}% ${c.venue === "jupiter" || c.venue === "gmtrade" || c.venue === "hyperliquid" ? "of size" : "of what is repaid"}. ` : "";
   return `Estimate at the liquidation price. ${rate}${c.note}`;
 }

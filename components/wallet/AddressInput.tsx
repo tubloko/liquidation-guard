@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useTransitionRouter } from "@/components/ui/RouteTransition";
 import { isValidAddress } from "@/lib/jupiter/pdas";
+import { isEvmAddress, normalizeAddress } from "@/lib/address";
 import { ArrowRight, Search } from "@/components/ui/icons";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/primitives";
@@ -16,9 +17,10 @@ export default function AddressInput({ initial = "", size = "md" }: { initial?: 
       className="flex w-full flex-col gap-2"
       onSubmit={(e) => {
         e.preventDefault();
-        const v = value.trim();
-        if (!isValidAddress(v)) {
-          setError(v ? "Not a valid Solana address." : "Paste an address first.");
+        // A Solana wallet, or a Hyperliquid account (0x…, any letter case; kept lowercase).
+        const v = normalizeAddress(value);
+        if (!isValidAddress(v) && !isEvmAddress(v)) {
+          setError(v ? "Not a valid Solana or Hyperliquid address." : "Paste an address first.");
           return;
         }
         setError(null);
@@ -34,7 +36,7 @@ export default function AddressInput({ initial = "", size = "md" }: { initial?: 
           <Field
             id="addr"
             className={`num pl-10 text-[13px] ${lg ? "min-h-[52px] sm:text-[15px]" : ""}`}
-            placeholder="Paste a Solana wallet address"
+            placeholder="Paste a Solana or Hyperliquid address"
             value={value}
             onChange={(e) => {
               setValue(e.target.value);

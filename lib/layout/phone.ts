@@ -26,7 +26,7 @@ export function parseView(raw: string | null): ViewChoice {
   }
 }
 
-const VENUE_NAME = { jupiter: "Jupiter Perps", phoenix: "Phoenix", gmtrade: "GMTrade" } as const;
+const VENUE_NAME = { jupiter: "Jupiter Perps", phoenix: "Phoenix", gmtrade: "GMTrade", hyperliquid: "Hyperliquid" } as const;
 
 /** One position as the phone view shows it, perps or borrow. */
 export interface PhoneItem {
@@ -56,6 +56,8 @@ export interface PhoneItem {
   access?: WalletAccess;
   /** What a liquidation would cost at the liquidation price (lib/risk-core/liqCost.ts). */
   liqCost?: LiqCost | null;
+  /** Read-only venues (Hyperliquid): where the position is managed, shown instead of an action. */
+  link?: string;
 }
 
 export function perpsItem(r: CockpitRow, canAdd: (r: CockpitRow) => boolean): PhoneItem {
@@ -73,6 +75,7 @@ export function perpsItem(r: CockpitRow, canAdd: (r: CockpitRow) => boolean): Ph
     action: r.venue === "jupiter" && canAdd(r) ? "add" : null,
     access: r.wallet?.access,
     liqCost: r.liqCost ?? null,
+    ...(r.venueLink ? { link: r.venueLink } : null),
   };
 }
 

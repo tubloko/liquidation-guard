@@ -167,4 +167,13 @@ describe("no real wallet address in fixtures, tests, scripts or docs", () => {
     sp2.simulated.forEach((s, i) => VersionedMessage.deserialize(b64ToBytes(s.messageBase64)).staticAccountKeys.forEach((k) => check(k.toBase58(), `simulated ${i}`)));
     expect(bad).toEqual([]);
   });
+
+  it("no real Hyperliquid (EVM) account: every 0x + 40 hex in docs, tests and scripts is a synthetic pattern", () => {
+    // Synthetic = one byte repeated 20 times ("0xa1a1…") or all zeros. Real accounts are passed on the command line only.
+    const EVM = /(?<![0-9A-Za-z])0x[0-9a-fA-F]{40}(?![0-9A-Za-z])/g;
+    const synthetic = (a: string) => /^0x([0-9a-fA-F]{2})\1{19}$/.test(a);
+    const bad: string[] = [];
+    for (const f of files()) for (const a of fs.readFileSync(path.join(ROOT, f), "utf8").match(EVM) ?? []) if (!synthetic(a)) bad.push(`${f}: ${a.slice(0, 8)}…`);
+    expect(bad).toEqual([]);
+  });
 });

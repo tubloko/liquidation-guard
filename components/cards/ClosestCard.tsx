@@ -16,7 +16,7 @@ import { lendingLabel, lendingRisk } from "@/lib/lending/rows";
 import { Button } from "@/components/ui/Button";
 import LiqCostLine from "@/components/ui/LiqCostLine";
 
-const VENUE = { jupiter: "Jupiter", phoenix: "Phoenix", gmtrade: "GMTrade" } as const;
+const VENUE = { jupiter: "Jupiter", phoenix: "Phoenix", gmtrade: "GMTrade", hyperliquid: "Hyperliquid" } as const;
 const MAX_DOTS = 60;
 
 /** What the add-collateral shortcut can do for this wallet right now (the sheet itself decides who can sign). */

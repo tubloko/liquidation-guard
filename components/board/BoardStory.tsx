@@ -155,7 +155,7 @@ export default function BoardStory({ rows: n, technique }: { rows: number; techn
       retryAll: () => {},
     },
     loadingFirst: !base.current,
-    venues: { jupiter: { state: base.current ? "ready" : "loading" }, phoenix: { state: base.current ? "ready" : "loading" }, gmtrade: { state: base.current ? "ready" : "loading" } },
+    venues: { jupiter: { state: base.current ? "ready" : "loading" }, phoenix: { state: base.current ? "ready" : "loading" }, gmtrade: { state: base.current ? "ready" : "loading" }, hyperliquid: { state: base.current ? "ready" : "loading" } },
     whatIf: only ? data.whatIf.filter((p) => p.id.startsWith(only)) : data.whatIf,
     whatIfTags: data.tags,
     maps: liveMaps,

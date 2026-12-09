@@ -19,7 +19,7 @@ import { Surface } from "@/components/ui/Surface";
 import { Tile } from "@/components/ui/primitives";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { WarnLine } from "@/components/ui/InfoPopover";
-import { Bell, Expand, Eye, Plus, Reset, Spinner, Wallet } from "@/components/ui/icons";
+import { Bell, Expand, External, Eye, Plus, Reset, Spinner, Wallet } from "@/components/ui/icons";
 import { WalletDot, walletName } from "@/components/watchlist/WalletChip";
 import LiqCostLine from "@/components/ui/LiqCostLine";
 
@@ -206,6 +206,11 @@ function Top({ item, fromAlert, head, noWallet, links, onAdd, onLend }: { item: 
           <Button variant="primary" size="lg" className="w-full" onClick={open} data-testid="phone-action">
             {act.preview ? <Eye size={15} /> : <Plus size={15} />} {act.label}
           </Button>
+        )}
+        {!act && item.link && (
+          <ButtonLink size="lg" className="w-full" href={item.link} target="_blank" rel="noreferrer" data-testid="phone-venue-link">
+            <External size={15} /> Open on {item.venue}
+          </ButtonLink>
         )}
         {act?.kind === "wallet" && (
           <div className="flex flex-col gap-2">

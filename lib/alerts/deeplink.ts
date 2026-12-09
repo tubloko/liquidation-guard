@@ -13,10 +13,11 @@ export const DEFAULT_SITE = LEGACY_SITE;
 export { siteOrigin };
 
 /** Position ids as the venues produce them: "jup:<position account>", "phx:<subaccount>:<symbol>", "gmt:<GMTrade
- *  position account>" (lib/gmtrade/wallet.ts), or a borrow
+ *  position account>" (lib/gmtrade/wallet.ts), "hl:<market>" / "hl:<dex>:<market>" (lib/hyperliquid/rows.ts), or a borrow
  *  position "kamino:<obligation>" / "marginfi:<account>" / "jlend:<position account>" (lib/lending/wallet.ts). */
-const POSITION_ID = /^((jup|gmt):[1-9A-HJ-NP-Za-km-z]{32,44}|phx:\d{1,4}:[A-Za-z0-9_-]{1,24}|(kamino|marginfi|jlend):[1-9A-HJ-NP-Za-km-z]{32,44})$/;
-const WALLET = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const POSITION_ID = /^((jup|gmt):[1-9A-HJ-NP-Za-km-z]{32,44}|phx:\d{1,4}:[A-Za-z0-9_-]{1,24}|hl:([a-z0-9]{1,12}:)?[A-Za-z0-9]{1,24}|(kamino|marginfi|jlend):[1-9A-HJ-NP-Za-km-z]{32,44})$/;
+/** A Solana wallet, or a Hyperliquid (EVM) account in the app's lowercase form. */
+const WALLET = /^([1-9A-HJ-NP-Za-km-z]{32,44}|0x[0-9a-f]{40})$/;
 export const isPositionId = (s: unknown): s is string => typeof s === "string" && POSITION_ID.test(s);
 const actionable = (pos: string) => pos.startsWith("jup:") || pos.startsWith("kamino:") || pos.startsWith("marginfi:");
 
@@ -66,9 +67,9 @@ export function venueRead(v: { data?: unknown; error?: string; inflight?: boolea
   return { settled, failed: settled && !!v!.error };
 }
 
-export type AlertVenue = "jupiter" | "phoenix" | "gmtrade" | "lending";
+export type AlertVenue = "jupiter" | "phoenix" | "gmtrade" | "hyperliquid" | "lending";
 export const venueOfPosition = (pos: string): AlertVenue =>
-  pos.startsWith("phx:") ? "phoenix" : pos.startsWith("gmt:") ? "gmtrade" : /^(kamino|marginfi|jlend):/.test(pos) ? "lending" : "jupiter";
+  pos.startsWith("phx:") ? "phoenix" : pos.startsWith("gmt:") ? "gmtrade" : pos.startsWith("hl:") ? "hyperliquid" : /^(kamino|marginfi|jlend):/.test(pos) ? "lending" : "jupiter";
 
 export interface AlertFocus<R> {
   /** The row the alert was about, when it is among the wallet's open positions. */
@@ -95,7 +96,7 @@ export function resolveAlertFocus<R extends { id: string }>(params: AlertParams,
 }
 
 /** The positions card that holds a venue's rows, if the board has it (else the highlight cannot be on screen). */
-export function highlightCard(order: readonly string[], venue: AlertVenue): "jup" | "phx" | "gmt" | "borrow" | null {
-  const id = venue === "jupiter" ? "jup" : venue === "phoenix" ? "phx" : venue === "gmtrade" ? "gmt" : "borrow";
+export function highlightCard(order: readonly string[], venue: AlertVenue): "jup" | "phx" | "gmt" | "hl" | "borrow" | null {
+  const id = venue === "jupiter" ? "jup" : venue === "phoenix" ? "phx" : venue === "gmtrade" ? "gmt" : venue === "hyperliquid" ? "hl" : "borrow";
   return order.includes(id) ? id : null;
 }

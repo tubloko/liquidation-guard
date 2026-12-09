@@ -76,7 +76,7 @@ export default function WatchlistPanel({
     if (fresh.length) onAdd(fresh);
     setNote(
       !valid.length && !invalid.length
-        ? "Paste one or more Solana addresses."
+        ? "Paste one or more Solana or Hyperliquid addresses."
         : [fresh.length ? `Added ${fresh.length}.` : "", valid.length - fresh.length ? `${valid.length - fresh.length} already in the list.` : "", invalid.length ? `${invalid.length} not a valid address: ${invalid.slice(0, 2).map((s) => shortAddr(s)).join(", ")}${invalid.length > 2 ? "…" : ""}` : ""].filter(Boolean).join(" "),
     );
     if (fresh.length || !invalid.length) setPaste(invalid.join(" "));

@@ -8,7 +8,7 @@ import { CARD_META, type CardMeta, type CardSlot } from "./meta";
 import ClosestCard from "@/components/cards/ClosestCard";
 import SummaryCard from "@/components/cards/SummaryCard";
 import WhatIfCard from "@/components/cards/WhatIfCard";
-import { GmtradePositionsCard, JupiterPositionsCard, PhoenixPositionsCard } from "@/components/cards/PositionsCard";
+import { GmtradePositionsCard, HyperliquidPositionsCard, JupiterPositionsCard, PhoenixPositionsCard } from "@/components/cards/PositionsCard";
 import { MapCard, MoveCard } from "@/components/cards/MapCards";
 import AlertsCard from "@/components/cards/AlertsCard";
 import WalletsCard from "@/components/cards/WalletsCard";
@@ -22,6 +22,7 @@ const COMPONENTS: Record<CardId, ComponentType<CardSlot>> = {
   jup: JupiterPositionsCard,
   phx: PhoenixPositionsCard,
   gmt: GmtradePositionsCard,
+  hl: HyperliquidPositionsCard,
   map: MapCard,
   move: MoveCard,
   alerts: AlertsCard,

@@ -18,6 +18,10 @@ import { useMultiWallet, POSITIONS_MS } from "@/lib/hooks/useMultiWallet";
 import { useLending } from "@/lib/hooks/useLending";
 import { useGmtrade } from "@/lib/hooks/useGmtrade";
 import { gmtradeRows, gmtradeWatched, gmtradeWhatIf } from "@/lib/gmtrade/rows";
+import { useHyperliquid } from "@/lib/hooks/useHyperliquid";
+import { explorerUrl, hyperliquidRows, hyperliquidSummary, hyperliquidWatched } from "@/lib/hyperliquid/rows";
+import { chainOf, evmOnly, solanaOnly } from "@/lib/address";
+import type { CardId } from "@/lib/layout/presets";
 import { byLendingRisk, closestLending, lendingCardState, lendingRisk, lendingRows, lendingWatched, type LendingRow } from "@/lib/lending/rows";
 import { PROTOCOL_NAME, positionPair } from "@/lib/lending/labels";
 import type { LendingProtocol } from "@/lib/data/lendingSchema";
@@ -69,10 +73,14 @@ import { Tile } from "@/components/ui/primitives";
 import { usePhoneView } from "@/lib/hooks/usePhoneView";
 import type { PhoneAlert } from "@/components/phone/PhoneView";
 import { trackWallets } from "@/lib/metrics/client";
-import { BASE58_ADDRESS, type WalletVenue } from "@/lib/metrics/shared";
+import type { WalletVenue } from "@/lib/metrics/shared";
 
 const EMPTY = {};
-const VENUE_LABEL = { jupiter: "Jupiter", phoenix: "Phoenix", gmtrade: "GMTrade" } as const;
+const VENUE_LABEL = { jupiter: "Jupiter", phoenix: "Phoenix", gmtrade: "GMTrade", hyperliquid: "Hyperliquid" } as const;
+const VENUE_FULL = { jupiter: "Jupiter Perps", phoenix: "Phoenix", gmtrade: "GMTrade", hyperliquid: "Hyperliquid", lending: "Lending" } as const;
+/** Cards of the Solana venues (and the what-if slider, which models them only): left off the board when no Solana
+ *  wallet is on screen (UI rule: hide what does not apply). */
+const SOLANA_CARDS: ReadonlySet<CardId> = new Set<CardId>(["whatif", "jup", "phx", "gmt", "borrow", "collateral"]);
 const SOL_ONLY: MarketSymbol[] = ["SOL"];
 const NO_MARKETS: MarketSymbol[] = [];
 
@@ -100,11 +108,16 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
     const a = wallets.map((w) => w.address);
     return initial && !a.includes(initial) ? [initial, ...a] : a;
   }, [wallets, initial]);
-  const multi = useMultiWallet(addresses, watchlist.loaded);
+  // Solana venues read only Solana addresses; Hyperliquid only EVM ones (lib/address.ts).
+  const solAddresses = useMemo(() => solanaOnly(addresses), [addresses]);
+  const evmAddresses = useMemo(() => evmOnly(addresses), [addresses]);
+  const multi = useMultiWallet(solAddresses, watchlist.loaded);
   // Per-wallet lending positions (Kamino, marginfi, Jupiter Lend): same 20 s cadence, visible tab only.
-  const lend = useLending(addresses, watchlist.loaded);
+  const lend = useLending(solAddresses, watchlist.loaded);
   // Per-wallet GMTrade positions (docs/gmtrade.md): same cadence; merged into the perps rows below.
-  const gmt = useGmtrade(addresses, watchlist.loaded);
+  const gmt = useGmtrade(solAddresses, watchlist.loaded);
+  // Per-wallet Hyperliquid positions (docs/hyperliquid.md): same cadence, loaded only when an EVM wallet is watched.
+  const hl = useHyperliquid(evmAddresses, watchlist.loaded);
   // A clock for venue staleness ("stale · 7 h") and ages; ticks every 15 s (below).
   const [clock, setClock] = useState(() => Date.now());
 
@@ -184,16 +197,18 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
   // GMTrade rows join the perps rows (closest, totals, summary, what-if and alerts all read this one list).
   const all = useMemo(() => {
     const rows = [...perps.rows], whatIf = [...perps.whatIf], wtags = { ...perps.tags };
-    for (const a of addresses) {
+    for (const a of solAddresses) {
       rows.push(...gmtradeRows(a, gmt.state[a], clock, tags[a]));
       for (const p of gmtradeWhatIf(a, gmt.state[a]?.data)) {
         whatIf.push(p);
         wtags[p.id] = tags[a];
       }
     }
+    // Hyperliquid rows join the same list (no what-if: the slider models Solana venues only).
+    for (const a of evmAddresses) rows.push(...hyperliquidRows(a, hl.state[a], clock, tags[a]));
     rows.sort(byRisk);
     return { rows, whatIf, tags: wtags };
-  }, [perps, addresses, gmt.state, clock, tags]);
+  }, [perps, solAddresses, evmAddresses, gmt.state, hl.state, clock, tags]);
   const rowsBy = useMemo(() => {
     const m = new Map<string, CockpitRow[]>();
     for (const r of all.rows) (m.get(r.owner) ?? m.set(r.owner, []).get(r.owner)!).push(r);
@@ -202,15 +217,15 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
   // Lending rows of every wallet (closest first); a wallet whose lending reads keep failing shows them as Unknown.
   const lendAll = useMemo(() => {
     const out: LendingRow[] = [];
-    for (const a of addresses) out.push(...lendingRows(a, lend.state[a], clock, tags[a]));
+    for (const a of solAddresses) out.push(...lendingRows(a, lend.state[a], clock, tags[a]));
     return out.sort(byLendingRisk);
-  }, [addresses, lend.state, tags, clock]);
+  }, [solAddresses, lend.state, tags, clock]);
   // Usage counts (lib/metrics): each wallet shown and the venues it has positions on, once per page load, after the
   // first reads settle. The server keeps only a weekly-salted hash of the address in a HyperLogLog.
   const walletVenues = useMemo(
     () =>
       addresses
-        .filter((a) => BASE58_ADDRESS.test(a))
+        .filter((a) => chainOf(a) !== null)
         .map((a) => {
           const v = new Set<WalletVenue>();
           for (const r of rowsBy.get(a) ?? []) v.add(r.venue);
@@ -231,6 +246,10 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
   const summaries = useMemo(() => {
     const out: Record<string, WalletSummary> = {};
     for (const a of addresses) {
+      if (chainOf(a) === "evm") {
+        out[a] = hyperliquidSummary(hl.state[a], rowsBy.get(a) ?? [], clock);
+        continue;
+      }
       const s = walletSummary(multi.state[a] ?? { jup: {}, phx: {} }, rowsBy.get(a) ?? []);
       // The wallet's borrow positions count as positions; the closest distance covers both (SOL distance for lending).
       const lr = lendAll.filter((r) => r.owner === a);
@@ -243,7 +262,7 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
       };
     }
     return out;
-  }, [addresses, multi.state, rowsBy, lendAll]);
+  }, [addresses, multi.state, hl.state, rowsBy, lendAll, clock]);
 
   const only = filter === "all" ? null : filter;
   const rows = useMemo(() => (only ? all.rows.filter((r) => r.owner === only) : all.rows), [all.rows, only]);
@@ -271,6 +290,8 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
         // GMTrade: labelled unverified; its distance counts even while the row is held at Unknown for being unverified.
         r.venue === "gmtrade"
           ? { ...gmtradeWatched(r), owner: r.owner, walletName: r.wallet ? walletName(r.wallet) : undefined }
+          : r.venue === "hyperliquid"
+          ? { ...hyperliquidWatched(r), owner: r.owner, walletName: r.wallet ? walletName(r.wallet) : undefined }
           : {
               id: r.id,
               owner: r.owner,
@@ -387,9 +408,9 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
     // The verdict waits for the linked position's own venue (the other venue answering first says nothing about it).
     const st = multi.state[initial];
     const v = venueOfPosition(alertParams.pos);
-    const own = venueRead(v === "gmtrade" ? gmt.state[initial] : st ? (v === "jupiter" ? st.jup : st.phx) : undefined);
+    const own = venueRead(v === "gmtrade" ? gmt.state[initial] : v === "hyperliquid" ? hl.state[initial] : st ? (v === "jupiter" ? st.jup : st.phx) : undefined);
     return resolveAlertFocus(alertParams, initial, all.rows, own, canAdd);
-  }, [initial, alertParams, all.rows, multi.state, gmt.state, canAdd]);
+  }, [initial, alertParams, all.rows, multi.state, gmt.state, hl.state, canAdd]);
   // A borrow position's alert (kamino: / marginfi: / jlend:): the same verdict, against the wallet's lending read.
   const lendFocus = useMemo(() => {
     if (!initial || !alertParams.pos || venueOfPosition(alertParams.pos) !== "lending") return null;
@@ -447,26 +468,35 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
     return () => clearInterval(id);
   }, []);
   const shownKey = shown.join(",");
+  const shownSol = useMemo(() => solanaOnly(shown), [shownKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shownEvm = useMemo(() => evmOnly(shown), [shownKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const venues = useMemo(
     () => ({
-      jupiter: venueCard(shown.map((a) => multi.state[a]?.jup ?? {}), Math.max(now, Date.now())),
-      phoenix: venueCard(shown.map((a) => multi.state[a]?.phx ?? {}), Math.max(now, Date.now())),
-      gmtrade: venueCard(shown.map((a) => gmt.state[a] ?? {}), Math.max(now, Date.now())),
+      jupiter: venueCard(shownSol.map((a) => multi.state[a]?.jup ?? {}), Math.max(now, Date.now())),
+      phoenix: venueCard(shownSol.map((a) => multi.state[a]?.phx ?? {}), Math.max(now, Date.now())),
+      gmtrade: venueCard(shownSol.map((a) => gmt.state[a] ?? {}), Math.max(now, Date.now())),
+      hyperliquid: venueCard(shownEvm.map((a) => hl.state[a] ?? {}), Math.max(now, Date.now())),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [shownKey, multi.state, gmt.state, now],
+    [shownSol, shownEvm, multi.state, gmt.state, hl.state, now],
   );
   const lendState = useMemo(
-    () => lendingCardState(shown.map((a) => lend.state[a] ?? {}), Math.max(now, Date.now())),
+    () => lendingCardState(shownSol.map((a) => lend.state[a] ?? {}), Math.max(now, Date.now())),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [shownKey, lend.state, now],
   );
   // What the closest / summary views may be missing: perps venues and lending protocols that could not be read.
   const incomplete = useMemo(() => {
-    const perps = incompleteNote(venues);
+    // Only the venues read for the wallets on screen (a Solana venue says nothing about an EVM wallet, and vice versa).
+    const perps = incompleteNote({
+      jupiter: shownSol.length ? venues.jupiter : { state: "ready" },
+      phoenix: shownSol.length ? venues.phoenix : { state: "ready" },
+      gmtrade: shownSol.length ? venues.gmtrade : undefined,
+      hyperliquid: shownEvm.length ? venues.hyperliquid : undefined,
+    });
     if (!lendState.problem) return perps;
     return perps ? `${perps.replace(/\.$/, "")} · ${lendState.problem}.` : `May be missing positions. ${lendState.problem}.`;
-  }, [venues, lendState.problem]);
+  }, [venues, lendState.problem, shownSol.length, shownEvm.length]);
   // Fail closed: when some wallet's venue could not be read, the headline is never Safe.
   // Fail closed: wallets whose lending positions are still being listed never let the headline read Safe either.
   const headlineLevel = (incomplete || lendState.pending > 0) && (!closestLevel || closestLevel === "safe") ? (rows.length || lendRows.length ? "unknown" : undefined) : closestLevel;
@@ -484,17 +514,18 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
     },
     [layout.order, focusCard],
   );
-  const retryAll = useCallback(() => shown.forEach((a) => (multi.retry(a), gmt.retry(a))), [shownKey, multi.retry, gmt.retry]); // eslint-disable-line react-hooks/exhaustive-deps
-  const retryLending = useCallback(() => shown.forEach((a) => lend.retry(a)), [shownKey, lend.retry]); // eslint-disable-line react-hooks/exhaustive-deps
+  const retryAll = useCallback(() => (shownSol.forEach((a) => (multi.retry(a), gmt.retry(a))), shownEvm.forEach((a) => hl.retry(a))), [shownSol, shownEvm, multi.retry, gmt.retry, hl.retry]);
+  const retryLending = useCallback(() => shownSol.forEach((a) => lend.retry(a)), [shownSol, lend.retry]);
+  const retryOne = useCallback((a: string) => (chainOf(a) === "evm" ? hl.retry(a) : multi.retry(a)), [hl.retry, multi.retry]);
   const retryEverything = useCallback(() => (retryAll(), retryLending()), [retryAll, retryLending]);
   // The alert link as the phone view needs it: the open row's id, or why it is missing.
   const phoneAlert = useMemo<PhoneAlert | null>(() => {
-    if (alertFocus) return { id: alertFocus.row?.id ?? null, missing: alertFocus.missing, venue: { jupiter: "Jupiter Perps", phoenix: "Phoenix", gmtrade: "GMTrade", lending: "Lending" }[venueOfPosition(alertParams.pos!)] };
+    if (alertFocus) return { id: alertFocus.row?.id ?? null, missing: alertFocus.missing, venue: VENUE_FULL[venueOfPosition(alertParams.pos!)] };
     if (lendFocus) return { id: lendFocus.row?.rowId ?? null, missing: lendFocus.missing, venue: "Lending" };
     return null;
   }, [alertFocus, lendFocus, alertParams.pos]);
-  const lendLoading = lendRows.length === 0 && (lendState.pending > 0 || shown.some((a) => !lend.state[a]?.data && !lend.state[a]?.error));
-  const depositOnly = shown.reduce((s, a) => s + (lend.state[a]?.data?.depositOnly ?? 0), 0);
+  const lendLoading = lendRows.length === 0 && (lendState.pending > 0 || shownSol.some((a) => !lend.state[a]?.data && !lend.state[a]?.error));
+  const depositOnly = shownSol.reduce((s, a) => s + (lend.state[a]?.data?.depositOnly ?? 0), 0);
   const select = useCallback((a: string | "all") => setFilter(a), []);
   const onRowAlert = useCallback((id: string) => openAlerts(ownerOf(id)), [openAlerts]);
   const walletControls = (a: string) => {
@@ -548,11 +579,15 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
     lendingAction: setKamId,
     canActLending,
     onRowAlert,
-    retry: multi.retry,
+    retry: retryOne,
     retryAll,
     focusCard,
     walletControls,
   };
+
+  // Hide what does not apply: the Hyperliquid card only with an EVM wallet on screen, the Solana venues' cards only
+  // with a Solana wallet on screen, the Pro card only when its waitlist storage is configured.
+  const applies = (id: CardId) => (id === "pro" ? waitlistEnabled : id === "hl" ? shownEvm.length > 0 : SOLANA_CARDS.has(id) ? shownSol.length > 0 : true);
 
   if (watchlist.loaded && addresses.length === 0) return <EmptyWatchlist />;
 
@@ -596,9 +631,15 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
                 <Button variant="ghost" size="xs" icon className="shrink-0" onClick={() => copy(sel.address)} aria-label="Copy address" title="Copy address">
                   {copied ? <Check size={13} className="text-safe" /> : <Copy size={13} />}
                 </Button>
-                <ButtonLink variant="ghost" size="xs" icon className="shrink-0" href={`https://solscan.io/account/${sel.address}`} target="_blank" rel="noreferrer" aria-label="Open in Solscan" title="Open in Solscan">
-                  <External size={13} />
-                </ButtonLink>
+                {chainOf(sel.address) === "evm" ? (
+                  <ButtonLink variant="ghost" size="xs" icon className="shrink-0" href={explorerUrl(sel.address)} target="_blank" rel="noreferrer" aria-label="Open in the Hyperliquid explorer" title="Open in the Hyperliquid explorer">
+                    <External size={13} />
+                  </ButtonLink>
+                ) : (
+                  <ButtonLink variant="ghost" size="xs" icon className="shrink-0" href={`https://solscan.io/account/${sel.address}`} target="_blank" rel="noreferrer" aria-label="Open in Solscan" title="Open in Solscan">
+                    <External size={13} />
+                  </ButtonLink>
+                )}
               </div>
             </>
           ) : (
@@ -657,7 +698,7 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
           onRemove={watchlist.remove}
           onUpdate={watchlist.update}
           connectedAddress={active ?? undefined}
-          onRetry={multi.retry}
+          onRetry={retryOne}
           rpcControl={<RpcSettingsButton wallets={addresses.length} compact />}
           customRpc={customRpc}
           defaultOpen={addresses.length <= 12}
@@ -677,7 +718,7 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
               </span>
             ) : alertFocus.missing === "unread" ? (
               <span>
-                <b className="font-semibold">From your alert:</b> {{ jupiter: "Jupiter Perps", phoenix: "Phoenix", gmtrade: "GMTrade", lending: "Lending" }[venueOfPosition(alertParams.pos!)]} could not be read. The position may still be open.
+                <b className="font-semibold">From your alert:</b> {VENUE_FULL[venueOfPosition(alertParams.pos!)]} could not be read. The position may still be open.
               </span>
             ) : (
               <span>
@@ -696,7 +737,7 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
                 </Button>
               )}
               {alertFocus.missing === "unread" && (
-                <Button size="sm" onClick={() => initial && (venueOfPosition(alertParams.pos!) === "gmtrade" ? gmt.retry(initial) : multi.retry(initial))}>
+                <Button size="sm" onClick={() => initial && (venueOfPosition(alertParams.pos!) === "gmtrade" ? gmt.retry(initial) : venueOfPosition(alertParams.pos!) === "hyperliquid" ? hl.retry(initial) : multi.retry(initial))}>
                   Retry
                 </Button>
               )}
@@ -767,7 +808,7 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
       {!showPhone && (
         <>
           <BoardProvider value={board}>
-            <Board ref={boardRef} layout={waitlistEnabled ? visible : { ...visible, order: visible.order.filter((id) => id !== "pro") }} more={waitlistEnabled ? more : more?.filter((id) => id !== "pro")} onReveal={reveal} hydrated={hydrated} />
+            <Board ref={boardRef} layout={{ ...visible, order: visible.order.filter(applies) }} more={more?.filter(applies)} onReveal={reveal} hydrated={hydrated} />
           </BoardProvider>
           <p className="sr-only" aria-live="polite">
             {said}

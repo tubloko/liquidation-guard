@@ -47,7 +47,7 @@ export function venueProblem(name: string, v: VenueCard): string | null {
 }
 
 /** One line for views built on both venues (closest, totals): what may be missing, or null when all was read. */
-export function incompleteNote(venues: { jupiter: VenueCard; phoenix: VenueCard; gmtrade?: VenueCard }): string | null {
-  const parts = [venueProblem("Jupiter Perps", venues.jupiter), venueProblem("Phoenix", venues.phoenix), venues.gmtrade ? venueProblem("GMTrade", venues.gmtrade) : null].filter(Boolean);
+export function incompleteNote(venues: { jupiter: VenueCard; phoenix: VenueCard; gmtrade?: VenueCard; hyperliquid?: VenueCard }): string | null {
+  const parts = [venueProblem("Jupiter Perps", venues.jupiter), venueProblem("Phoenix", venues.phoenix), venues.gmtrade ? venueProblem("GMTrade", venues.gmtrade) : null, venues.hyperliquid ? venueProblem("Hyperliquid", venues.hyperliquid) : null].filter(Boolean);
   return parts.length ? `May be missing positions. ${parts.join(" · ")}.` : null;
 }

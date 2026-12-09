@@ -15,10 +15,10 @@ import type { WalletAccess, WalletTag } from "@/lib/watchlist/types";
 import { fmtAge, fmtPct, fmtPrice, fmtUsd } from "@/lib/format";
 import { mapFreshness } from "@/lib/data/freshness";
 import { DistanceBar, RiskBadge, riskLevel, SidePill } from "@/components/ui/risk";
-import { Bell, Eye, Flame, Plus } from "@/components/ui/icons";
+import { Bell, External, Eye, Flame, Plus } from "@/components/ui/icons";
 import { WalletChip } from "@/components/watchlist/WalletChip";
 import { Badge } from "@/components/ui/primitives";
-import { Button } from "@/components/ui/Button";
+import { Button, ButtonLink } from "@/components/ui/Button";
 
 export type Row = UnifiedPosition & { ahead: SideSum | null; aheadAt?: string; wallet?: WalletTag };
 
@@ -33,7 +33,7 @@ function SnapshotAge({ at }: { at?: string }) {
   );
 }
 
-const BURN_LABEL = { measured: "measured", instant: "≈ current rate", "last-hour": "last hour", none: "" } as const;
+const BURN_LABEL = { measured: "measured", instant: "≈ current rate", "last-hour": "last hour", "funding-now": "≈ current rate", none: "" } as const;
 
 /** Jupiter rows with exact chain data and a supported collateral token can get the add-collateral action. */
 export type CanAdd = (r: Row) => boolean;
@@ -58,9 +58,16 @@ function Actions({ r, onAdd, canAdd, access, onAlert, full = false }: { r: Row; 
   const jup = r.venue === "jupiter" && !!onAdd;
   const ok = jup && (canAdd ? canAdd(r) : true);
   const a = r.wallet?.access ?? access;
-  if (!jup && !onAlert) return null;
+  // Read-only venues (Hyperliquid): a link to where the position is managed, instead of an action.
+  const link = r.venueLink;
+  if (!jup && !onAlert && !link) return null;
   return (
     <div className={`flex items-center gap-1.5 ${full ? "w-full" : "justify-end"}`}>
+      {link && (
+        <ButtonLink size="sm" className={full ? "flex-1" : undefined} href={link} target="_blank" rel="noreferrer" aria-label="Open on Hyperliquid" title="Open on Hyperliquid (new tab)">
+          <External size={13} /> Hyperliquid
+        </ButtonLink>
+      )}
       {jup &&
         (a === "watch" ? (
           <Button
@@ -122,7 +129,7 @@ const PositionRow = memo(
           {r.account}
           {showWallet && r.wallet && <WalletChip wallet={r.wallet} />}
           {r.unverified && !r.riskUnverified && (
-            <Badge level="unknown" data-unverified title="Not yet checked against GMTrade's own numbers">
+            <Badge level="unknown" data-unverified title={r.unverifiedWhy ?? "Not yet checked against GMTrade's own numbers"}>
               Unverified
             </Badge>
           )}

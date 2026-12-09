@@ -2,7 +2,7 @@
 // the exact bigint inputs stay in the venue modules for later what-if/write packages.
 import type { LiqCost } from "./liqCost";
 
-export type Venue = "jupiter" | "phoenix" | "gmtrade";
+export type Venue = "jupiter" | "phoenix" | "gmtrade" | "hyperliquid";
 export type Side = "long" | "short";
 /** Exposed as data-state on rows (design contract): safe | risk | liquidated | unknown. */
 export type RiskState = "safe" | "risk" | "liquidated" | "unknown";
@@ -12,6 +12,7 @@ export type BurnMethod =
   | "measured" //  Jupiter: Δ cumulativeInterestRate over a real window (assumption-free)
   | "instant" //   Jupiter: jump-rate curve at current utilisation ("≈")
   | "last-hour" // Phoenix: funding actually paid/received in the last settled hour
+  | "funding-now" // Hyperliquid: size x oracle price x the current hour's funding rate ("≈")
   | "none";
 
 export interface UnifiedPosition {
@@ -36,8 +37,13 @@ export interface UnifiedPosition {
   notes: string[];
   /** Phoenix: "cross" or "isolated #n"; Jupiter: collateral token. */
   account: string;
-  /** GMTrade: computed from public docs and chain data, not yet checked against GMTrade's own numbers (docs/gmtrade.md). */
+  /** GMTrade: computed from public docs and chain data, not yet checked against GMTrade's own numbers (docs/gmtrade.md).
+   *  Hyperliquid: a portfolio-margin account, whose liquidation follows the account's margin ratio (docs/hyperliquid.md). */
   unverified?: boolean;
+  /** Why the row is unverified (the badge's tooltip). */
+  unverifiedWhy?: string;
+  /** Hyperliquid: where to manage the position (read-only here; no action button). */
+  venueLink?: string;
   /** GMTrade: `state` is "unknown" only because an unverified row is never shown as Safe; the distance is still real,
    *  so alerts keep using it (a stale or unpriced row does not have this flag). */
   riskUnverified?: boolean;

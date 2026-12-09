@@ -1,14 +1,15 @@
 // Watchlist storage model: a list of watched wallets kept ONLY in this browser (localStorage). Pure functions so
 // they are unit-tested; the React binding is lib/hooks/useWatchlist.ts. No hard limit on the number of wallets.
 import type { WatchedWallet } from "./types";
+import { chainOf, normalizeAddress } from "../address";
 
 export const WATCHLIST_KEY = "lg:watchlist:v1";
 /** Chip colours (hex, readable on both themes as a small dot); cycled on add, user-changeable. */
 export const WALLET_COLORS = ["#8fb0ff", "#f0b23e", "#c58cff", "#4cc9f0", "#ff8fb1", "#a3d977", "#ff9f5a", "#9aa5b8"] as const;
 export const LABEL_MAX = 24;
 
-const B58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-export const looksLikeAddress = (s: string) => B58.test(s);
+/** A Solana address, or an EVM (Hyperliquid) account in any letter case; stored normalized (lib/address.ts). */
+export const looksLikeAddress = (s: string) => chainOf(s) !== null;
 
 /** Tolerant parse of whatever is in storage: bad entries are dropped, duplicates collapse to the first. */
 export function parseWatchlist(raw: string | null | undefined): WatchedWallet[] {
@@ -22,10 +23,12 @@ export function parseWatchlist(raw: string | null | undefined): WatchedWallet[] 
   const seen = new Set<string>();
   const out: WatchedWallet[] = [];
   for (const x of v) {
-    if (!x || typeof x.address !== "string" || !looksLikeAddress(x.address) || seen.has(x.address)) continue;
-    seen.add(x.address);
+    if (!x || typeof x.address !== "string" || !looksLikeAddress(x.address)) continue;
+    const address = normalizeAddress(x.address);
+    if (seen.has(address)) continue;
+    seen.add(address);
     out.push({
-      address: x.address,
+      address,
       label: typeof x.label === "string" && x.label.trim() ? x.label.trim().slice(0, LABEL_MAX) : undefined,
       color: typeof x.color === "string" && /^#[0-9a-f]{6}$/i.test(x.color) ? x.color : WALLET_COLORS[out.length % WALLET_COLORS.length],
       group: typeof x.group === "string" && x.group.trim() ? x.group.trim().slice(0, LABEL_MAX) : undefined,
@@ -38,7 +41,7 @@ export function parseWatchlist(raw: string | null | undefined): WatchedWallet[] 
 /** Split pasted text (one or many addresses separated by spaces, commas or new lines) into valid / invalid tokens. */
 export function splitAddresses(text: string): { valid: string[]; invalid: string[] } {
   const valid: string[] = [], invalid: string[] = [];
-  for (const t of text.split(/[\s,;]+/).map((s) => s.trim()).filter(Boolean)) {
+  for (const t of text.split(/[\s,;]+/).map((s) => normalizeAddress(s)).filter(Boolean)) {
     if (looksLikeAddress(t)) valid.includes(t) || valid.push(t);
     else invalid.push(t);
   }
@@ -47,7 +50,8 @@ export function splitAddresses(text: string): { valid: string[]; invalid: string
 
 export function addWallets(list: WatchedWallet[], addresses: string[], now = Date.now()): WatchedWallet[] {
   const out = [...list];
-  for (const a of addresses) {
+  for (const raw of addresses) {
+    const a = normalizeAddress(raw);
     if (!looksLikeAddress(a) || out.some((w) => w.address === a)) continue;
     out.push({ address: a, color: WALLET_COLORS[out.length % WALLET_COLORS.length], addedAt: now });
   }

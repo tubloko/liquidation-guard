@@ -19,12 +19,13 @@
 //   - unknown distance keeps the state, closed positions are dropped silently, "liquidated" is sent once.
 import { HYSTERESIS, type AlertEvent, type Tier, type Watched } from "./crossing";
 
-export type AlertProtocol = "jupiter" | "phoenix" | "gmtrade" | "kamino" | "marginfi" | "jlend";
-export const ALERT_PROTOCOLS: AlertProtocol[] = ["jupiter", "phoenix", "gmtrade", "kamino", "marginfi", "jlend"];
+export type AlertProtocol = "jupiter" | "phoenix" | "gmtrade" | "hyperliquid" | "kamino" | "marginfi" | "jlend";
+export const ALERT_PROTOCOLS: AlertProtocol[] = ["jupiter", "phoenix", "gmtrade", "hyperliquid", "kamino", "marginfi", "jlend"];
 export const PROTOCOL_LABEL: Record<AlertProtocol, string> = {
   jupiter: "Jupiter Perps",
   phoenix: "Phoenix",
   gmtrade: "GMTrade",
+  hyperliquid: "Hyperliquid",
   kamino: "Kamino",
   marginfi: "marginfi",
   jlend: "Jupiter Lend",
@@ -36,11 +37,14 @@ export const PROTOCOL_LABEL: Record<AlertProtocol, string> = {
  * BTC 3.5 %; Binance 5-min candles, secondary), so Danger at 5 % covers a late check plus time to act. Kamino and
  * marginfi liquidators use a fresher price than the one stored on chain that we read (Kamino: own Lazer post in the
  * liquidation slot; marginfi: own Pyth push, bank prices up to ~4-5 min old between pushes), so their lines are higher.
+ * Hyperliquid sends a position to the book as soon as its mark crosses (docs/hyperliquid.md: liquidations every
+ * block, the mark we read is the one it liquidates on), like the Solana perps, so it shares their line.
  */
 export const DEFAULT_LINE: Record<AlertProtocol, number> = {
   jupiter: 0.1,
   phoenix: 0.1,
   gmtrade: 0.1,
+  hyperliquid: 0.1,
   kamino: 0.12,
   marginfi: 0.12,
   jlend: 0.1,
@@ -50,6 +54,7 @@ export const DEFAULT_WHY: Record<AlertProtocol, string> = {
   jupiter: "Liquidation closes the whole position. Same line as the Watch level.",
   phoenix: "Same line as the Watch level.",
   gmtrade: "Same line as the other perps. GMTrade numbers are unverified.",
+  hyperliquid: "Sent to the book the moment the mark crosses, on the mark we read. Same line as the other perps.",
   kamino: "Liquidators act in the same slot on a fresher price than ours, so the line sits higher.",
   marginfi: "Liquidators push their own price in the same slot. The bank price we read can be 4 min old.",
   jlend: "Liquidated on the public oracle update itself, which our price follows within 0.1%.",
@@ -68,6 +73,7 @@ export function protocolOf(id: string): AlertProtocol {
   const pos = id.slice(id.lastIndexOf("|") + 1);
   if (pos.startsWith("phx:")) return "phoenix";
   if (pos.startsWith("gmt:")) return "gmtrade";
+  if (pos.startsWith("hl:")) return "hyperliquid";
   if (pos.startsWith("kamino:")) return "kamino";
   if (pos.startsWith("marginfi:")) return "marginfi";
   if (pos.startsWith("jlend:")) return "jlend";

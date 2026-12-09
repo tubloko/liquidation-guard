@@ -2,6 +2,8 @@
 // GMTrade: lib/gmtrade/wallet.ts on the server's RPC + GMTrade's keeper prices, labelled unverified) and
 // its borrow positions (Kamino, marginfi, Jupiter Lend: the same reader as the cockpit, lib/lending/wallet.ts, on the
 // server's RPC; the SOL distance to each protocol's threshold, "liquidated" when already past it).
+// Hyperliquid (an EVM account, lib/address.ts): only Hyperliquid is read for it (lib/hyperliquid/*, its public Info API),
+// and the Solana venues are not read for it; a Solana wallet is never sent to Hyperliquid.
 // Fail closed: a venue or protocol that cannot be read is reported as an error ("could not read"), never as "no
 // positions", and a position whose distance cannot be computed is "unknown", never "safe".
 import { readJupiterWalletChain } from "../jupiter/positions";
@@ -18,6 +20,10 @@ import { fmtPct, fmtPrice } from "../format";
 import { rpcGmtradeIo } from "../gmtrade/io";
 import { discover as discoverGmtrade, readWallets as readGmtradeWallets, type GmtradeWallet } from "../gmtrade/wallet";
 import { gmtradeRows, gmtradeWatched } from "../gmtrade/rows";
+import { isEvmAddress } from "../address";
+import { httpHlIo, parsePerpDexs } from "../hyperliquid/api";
+import { readAccount, type HlWallet } from "../hyperliquid/wallet";
+import { hyperliquidRows, hyperliquidWatched } from "../hyperliquid/rows";
 
 export interface ReadDeps {
   jupiter: typeof readJupiterWalletChain;
@@ -27,6 +33,18 @@ export interface ReadDeps {
   lending?: (wallet: string) => Promise<LendingWallet>;
   /** GMTrade positions; left out = not read. */
   gmtrade?: (wallet: string) => Promise<GmtradeWallet>;
+  /** Hyperliquid positions of an EVM account; left out = not read (an EVM wallet then reads as an error). */
+  hyperliquid?: (wallet: string) => Promise<HlWallet>;
+}
+
+/** One account's Hyperliquid positions on the server (the /status command): the HIP-3 dex list, then every dex
+ *  (about 12 requests, weight ~42 of Hyperliquid's 1,200 per minute). The scheduled run keeps listings in the store
+ *  instead (./hyperliquidBatch.ts). */
+export async function readHyperliquidWallet(wallet: string): Promise<HlWallet> {
+  const io = httpHlIo({ timeoutMs: LENDING_CALL_TIMEOUT_MS });
+  const all = parsePerpDexs(await io.info({ type: "perpDexs" }));
+  const r = await readAccount(wallet, io, { allDexes: all, discovery: undefined, discover: true, spot: false }, Date.now());
+  return { ...r.wallet, positions: r.wallet.positions.map((p) => ({ ...p, asset: null })) };
 }
 
 /** One wallet's GMTrade positions on the server (the /status command): one listing, one account read, one price
@@ -78,12 +96,30 @@ async function phoenixOrNull(wallet: string): Promise<PhoenixAccount | null> {
   }
 }
 
-const DEFAULT_DEPS: ReadDeps = { jupiter: readJupiterWalletChain, marks: fetchMarks, phoenix: phoenixOrNull, lending: readLendingWallet, gmtrade: readGmtradeWallet };
-/** The production reads, with the borrow / GMTrade positions replaced (the worker passes its batched readers). */
-export const readDeps = (lending?: ReadDeps["lending"], gmtrade?: ReadDeps["gmtrade"]): ReadDeps => ({ ...DEFAULT_DEPS, ...(lending ? { lending } : null), ...(gmtrade ? { gmtrade } : null) });
+const DEFAULT_DEPS: ReadDeps = { jupiter: readJupiterWalletChain, marks: fetchMarks, phoenix: phoenixOrNull, lending: readLendingWallet, gmtrade: readGmtradeWallet, hyperliquid: readHyperliquidWallet };
+/** The production reads, with the borrow / GMTrade / Hyperliquid positions replaced (the worker passes its batched readers). */
+export const readDeps = (lending?: ReadDeps["lending"], gmtrade?: ReadDeps["gmtrade"], hyperliquid?: ReadDeps["hyperliquid"]): ReadDeps => ({
+  ...DEFAULT_DEPS,
+  ...(lending ? { lending } : null),
+  ...(gmtrade ? { gmtrade } : null),
+  ...(hyperliquid ? { hyperliquid } : null),
+});
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 120);
 
+/** An EVM account: Hyperliquid only. Ids "hl:<market>" (the same in the alert link and in the cockpit). */
+async function readEvm(wallet: string, deps: ReadDeps): Promise<ReadResult> {
+  if (!deps.hyperliquid) return { items: [], errors: ["Hyperliquid: not read"] };
+  try {
+    const w = await deps.hyperliquid(wallet);
+    const items = hyperliquidRows(wallet, { data: w, at: Date.now() }, Date.now()).map((r) => hyperliquidWatched(r, r.venueId));
+    return { items, errors: [] };
+  } catch (e) {
+    return { items: [], errors: [`Hyperliquid: ${why(e)}`] };
+  }
+}
+
 export async function readWatched(wallet: string, deps: ReadDeps = DEFAULT_DEPS): Promise<ReadResult> {
+  if (isEvmAddress(wallet)) return readEvm(wallet, deps);
   const [jup, marks, phx, lend, gmt] = await Promise.allSettled([deps.jupiter(wallet), deps.marks(), deps.phoenix(wallet), deps.lending ? deps.lending(wallet) : Promise.resolve(null), deps.gmtrade ? deps.gmtrade(wallet) : Promise.resolve(null)]);
   const errors: string[] = [];
   const items: Watched[] = [];
@@ -125,6 +161,7 @@ export async function statusText(wallet: string, deps: ReadDeps = DEFAULT_DEPS, 
   const { items, errors } = await readWatched(wallet, deps);
   const head = `${wallet.slice(0, 4)}…${wallet.slice(-4)}`;
   const errLines = errors.map((e) => `• could not read ${e}`);
+  if (!items.length && !errors.length && isEvmAddress(wallet)) return `${head}: no open Hyperliquid positions.`;
   if (!items.length && !errors.length) return `${head}: no open Jupiter Perps${deps.gmtrade ? ", GMTrade" : ""} or Phoenix positions${deps.lending ? " and no borrow positions on Kamino, marginfi or Jupiter Lend" : ""}.`;
   const tier = (i: Watched) => {
     if (i.unknown) return "";
