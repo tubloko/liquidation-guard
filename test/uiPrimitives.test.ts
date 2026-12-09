@@ -41,6 +41,7 @@ const ALLOW: Allow[] = [
   { file: "components/board/BoardStory.tsx", kind: "colour", token: "#8fb0ff", count: 1, reason: "wallet label colour of a synthetic wallet (data, from the wallet palette)" },
   { file: "components/board/BoardStory.tsx", kind: "colour", token: "#10ad9e", count: 1, reason: "wallet label colour of a synthetic wallet (data)" },
   { file: "components/board/BoardStory.tsx", kind: "colour", token: "#e46fc4", count: 1, reason: "wallet label colour of a synthetic wallet (data)" },
+  { file: "components/phone/PhoneStory.tsx", kind: "colour", token: "#8fb0ff", count: 1, reason: "wallet label colour of a synthetic wallet (data, from the wallet palette)" },
   { file: "components/cockpit/Cockpit.tsx", kind: "colour", token: "#9aa5b8", count: 1, reason: "fallback wallet label colour (data: last entry of WALLET_COLORS)" },
 ];
 /** Whole files exempt from the colour check: Open Graph images are drawn by Satori, which has no CSS variables. */
