@@ -35,8 +35,11 @@ concurrency:
   group: snapshot
   cancel-in-progress: false
 
+# Release (docs/release-checklist.md): the job moves to the public data repo (ops/kroklabs-data/). Here it is skipped
+# once this repo is private (private minutes are limited) or when the repository variable SNAPSHOT_IN_APP_REPO is "off".
 jobs:
   snapshot:
+    if: ${{ vars.SNAPSHOT_IN_APP_REPO != 'off' && github.event.repository.private != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

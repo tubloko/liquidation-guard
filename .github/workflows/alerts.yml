@@ -12,7 +12,9 @@ permissions:
 
 jobs:
   run:
-    if: ${{ vars.ALERTS_URL != '' }}
+    # The QStash schedule calls ALERTS_URL directly every 5 min; this workflow is only a backup. Skipped once the repo
+    # is private (private Actions minutes are limited).
+    if: ${{ vars.ALERTS_URL != '' && github.event.repository.private != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:

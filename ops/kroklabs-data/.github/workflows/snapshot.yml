@@ -1,0 +1,104 @@
+# Market map snapshot, run from the PUBLIC data repo (template kept in the app repo at ops/kroklabs-data/; copied to the
+# data repo's default branch by ops/kroklabs-data/bootstrap.sh). Same job as the app repo's snapshot.yml before the app
+# repo went private: decode all open Jupiter Perps positions on SOL/BTC/ETH, aggregate their liquidation prices into
+# price buckets (no addresses), refresh the lending levels when older than ~3 h, commit to this repo's `data` branch.
+# Why here: GitHub-hosted runners are free in public repositories; a private repo's free allowance ($12/month, about
+# 2,000 Linux minutes) covers ~10 % of 4,320 runs/month x ~3.5 min.
+#
+# The collector code stays in the PRIVATE app repo: it is checked out read-only with a deploy key (secret
+# APP_DEPLOY_KEY; the public half is a read-only deploy key on the app repo). Nothing from the app repo is committed
+# here, and the logs print only counts (the collector scrubs URLs and keys).
+#
+# Trigger: workflow_dispatch from the Upstash QStash schedule (POST https://api.github.com/repos/<owner>/<this repo>/
+# actions/workflows/snapshot.yml/dispatches, body {"ref":"main"}), every 10 min at minutes 3-59/10. No `schedule:`
+# trigger: GitHub's scheduler started almost no runs of the app repo's schedules (see the app repo's decisions log),
+# and a second trigger would double the runs. No pull_request triggers: secrets never reach a fork's code.
+#
+# Repository settings (owner): variable APP_REPO = <owner>/<app repo>; optional APP_REF (default main);
+# secrets APP_DEPLOY_KEY, optional SOLANA_RPC_URL and LENDING_RPC_URL (the same values the app repo has today).
+name: Market map snapshot
+
+on:
+  workflow_dispatch:
+    inputs:
+      lending:
+        description: "Lending levels: auto (when older than ~3 h), force (this run), skip"
+        type: choice
+        options: [auto, force, skip]
+        default: auto
+
+permissions:
+  contents: write
+
+concurrency:
+  group: snapshot
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the data branch
+        uses: actions/checkout@v4
+        with:
+          ref: data
+          path: data-branch
+          fetch-depth: 1
+
+      - name: Check out the collector (private app repo, read-only deploy key)
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.APP_REPO }}
+          ref: ${{ vars.APP_REF || 'main' }}
+          ssh-key: ${{ secrets.APP_DEPLOY_KEY }}
+          persist-credentials: false
+          path: app
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: app
+
+      - name: Collect (fail-soft per market)
+        working-directory: app
+        env:
+          SOLANA_RPC_URL: ${{ secrets.SOLANA_RPC_URL }}
+        run: npx tsx scripts/snapshot.ts --out ../data-branch
+
+      - name: Lending levels (when older than ~3 h)
+        if: ${{ inputs.lending != 'skip' }}
+        continue-on-error: true
+        timeout-minutes: 8
+        working-directory: app
+        env:
+          LENDING_MODE: ${{ inputs.lending }}
+          LENDING_RPC_URL: ${{ secrets.LENDING_RPC_URL }}
+        run: |
+          if [ "$LENDING_MODE" = "force" ]; then gate=""; else gate="--if-older-than 170"; fi
+          npx tsx scripts/lending-snapshot.ts --out ../data-branch $gate
+
+      - name: No addresses in published files
+        run: |
+          if grep -rEl '[1-9A-HJ-NP-Za-km-z]{32,}' data-branch --include='*.json'; then
+            echo "base58 address-like string found in output; refusing to publish" >&2
+            exit 1
+          fi
+
+      - name: Commit and push
+        working-directory: data-branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes."
+            exit 0
+          fi
+          git commit --quiet -m "data: snapshot $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push origin HEAD:data

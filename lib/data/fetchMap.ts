@@ -1,5 +1,7 @@
-// Reads the collector's snapshot: the `data` branch on GitHub (raw, CORS *) first, the copy bundled with the
-// deployment (/data/*.json) as fallback. Uses whichever is newer.
+// Reads the collector's snapshot: NEXT_PUBLIC_DATA_BASE_URL (default: this repo's `data` branch on
+// raw.githubusercontent.com; at the release the public data repo's `data` branch, ops/kroklabs-data/) first, the copy
+// bundled with the deployment (/data/*.json) as fallback. Uses whichever is newer. Any base URL that serves the same
+// files with CORS works (a Blob store too); the CSP lists its origin (next.config.mjs).
 import { isMapIndex, isMarketMap, type MapIndex, type MarketMap } from "./mapSchema";
 import { parseLendingMap, type LendingMap } from "./lendingSchema";
 
