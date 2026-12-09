@@ -26,6 +26,7 @@ import { Alert, ArrowRight, Check, CheckCircle, External, Eye, Lock, Shield, Spi
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
 import { ChipButton, Field, LevelBox, Segmented, Select, Tile } from "@/components/ui/primitives";
+import LiqCostLine from "@/components/ui/LiqCostLine";
 
 const MAX_AGE_MS = 45_000;
 const TARGETS = [0.1, 0.2, 0.3];
@@ -259,6 +260,7 @@ export default function LendingActionSheet({ row, onClose, onDone, ownerTag, onS
             <b>Not yet proven on mainnet</b>: passes simulation on {ad.protocol} {ad.noun}s; no transaction from this app has landed yet.
           </span>
         </p>
+        <LiqCostLine cost={row.liqCost} className="mt-3" />
 
         {!fresh && !loadErr && (
           <p className="mt-4 flex items-center gap-2 text-[13px] text-muted" role="status">

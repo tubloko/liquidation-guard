@@ -25,6 +25,8 @@ import { SwitchPrompt } from "../wallet/WalletPrompts";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
 import { Field, LevelBox, Tile } from "@/components/ui/primitives";
+import LiqCostLine from "@/components/ui/LiqCostLine";
+import { jupiterLiqCost } from "@/lib/risk-core/liqCost";
 
 const MAX_AGE_MS = 45_000;
 const explorer = (kind: "tx" | "account", v: string) => `https://solscan.io/${kind}/${v}`;
@@ -209,6 +211,7 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
   }, [phase.k]);
 
   const title = `${position.market} ${position.side === "long" ? "Long" : "Short"}`;
+  const liqCost = useMemo(() => jupiterLiqCost(position), [position]);
   const stale = phase.k === "ready" && now - phase.p.preparedAt > MAX_AGE_MS;
   const unresolved = phase.k === "tracking" && (phase.st === null || !isTerminal(phase.st));
   const busy = phase.k === "preparing" || phase.k === "signing" || unresolved;
@@ -254,6 +257,7 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
         <p className="text-[13px] leading-relaxed text-muted">
           Deposits {col?.symbol ?? "?"} into this position. Size does not change.
         </p>
+        <LiqCostLine cost={liqCost} className="mt-2" />
         <p className="mt-2 flex items-start gap-2 rounded-lg bg-surface-2 p-2.5 text-[13px] leading-relaxed text-ink">
           <Alert size={14} className="mt-0.5 shrink-0 text-watch" />
           <span>

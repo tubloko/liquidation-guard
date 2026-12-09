@@ -23,6 +23,7 @@
 import { PublicKey } from "@solana/web3.js";
 import type { LendingProtocol } from "../data/lendingSchema";
 import { riskState, type RiskState } from "../risk-core/types";
+import { kaminoLiqCost, marginfiPremium, restoreLiqCost, scaleAtLiq, type LiqCost } from "../risk-core/liqCost";
 import { b58encode } from "../tx/base58";
 import { Le } from "./bytes";
 import { solLiquidation, type Exposure } from "./exposure";
@@ -135,6 +136,8 @@ export interface LendingPosition {
   /** The four weighted sums of the protocol's rule at its current prices (./exposure.ts); null when unpriced. */
   exposure: Exposure | null;
   notes: string[];
+  /** What a liquidation would cost at the liquidation price (an estimate; lib/risk-core/liqCost.ts). Absent when unpriced. */
+  liqCost?: LiqCost | null;
 }
 
 export interface Discovery {
@@ -317,6 +320,7 @@ function dependencies(f: Fetcher, accounts: { kamino: string[]; marginfi: string
     const acct = b && b.length >= M.ACCOUNT_SIZE ? tryParse(() => M.parseAccount(b)) : null;
     for (const x of acct?.balances ?? []) banks.add(x.bank);
   }
+  if (accounts.marginfi.length) out.add(M.FEE_STATE);
   for (const k of banks) {
     out.add(k);
     const bb = f.get(k);
@@ -412,6 +416,8 @@ interface Ctx {
   marginfiSol: { price: number; publishTime: number } | null;
   /** mint -> { price, ts, name } from Kamino main-market reserves (newest refresh wins). */
   mintPrice: Map<string, { price: number; ts: number; name: string }>;
+  /** marginfi FeeState liquidation max fee (receivership premium cap), null when not read. */
+  marginfiMaxFee: number | null;
 }
 
 function buildContext(f: Fetcher, nowSec: number): Ctx {
@@ -445,7 +451,7 @@ function buildContext(f: Fetcher, nowSec: number): Ctx {
     const cur = mintPrice.get(r.mint);
     if (!cur || r.priceTs > cur.ts) mintPrice.set(r.mint, { price: r.price, ts: r.priceTs, name: r.name });
   }
-  return { nowSec, reserves, kaminoSol, banks, bankPrices, marginfiSol, mintPrice };
+  return { nowSec, reserves, kaminoSol, banks, bankPrices, marginfiSol, mintPrice, marginfiMaxFee: M.parseFeeStateMaxFee(f.get(M.FEE_STATE)) };
 }
 
 /**
@@ -516,6 +522,27 @@ const unpricedPosition = (
   trigger: Trigger = "unpriced",
 ): LendingPosition => ({ ...base, health: null, buffer: null, ltv: null, liqLtv: null, trigger, solPrice: null, liqPrice: null, distance: null, state: "unknown", priceAgeS: null, exposure: null, notes: [why] });
 
+/** The position with its liquidation cost at its liquidation price (SOL legs scaled to it when SOL triggers it). */
+function withCost(p: LendingPosition, cost: (k: number) => LiqCost | null): LendingPosition {
+  if (p.exposure === null || p.trigger === "unpriced" || p.trigger === "in-liquidation") return p;
+  const k = p.liqPrice !== null && p.solPrice ? p.liqPrice / p.solPrice : 1;
+  try {
+    return { ...p, liqCost: cost(k) };
+  } catch {
+    return { ...p, liqCost: null };
+  }
+}
+
+/** Restore-to-threshold inputs from the protocol's weighted sums: average weights stay put when prices move. */
+const restoreInputs = (p: LendingPosition, k: number) => {
+  const e = p.exposure!;
+  return {
+    debtUsd: scaleAtLiq(p.debt, k).reduce((s, x) => s + x, 0),
+    wA: e.collateralUsd > 0 ? (e.collSol + e.collOther) / e.collateralUsd : NaN,
+    wL: e.debtUsd > 0 ? (e.debtSol + e.debtOther) / e.debtUsd : NaN,
+  };
+};
+
 const tooOld = (ageS: number | null, what: string) => (ageS !== null && ageS > MAX_PRICE_AGE_S ? `${what} is ${Math.round(ageS / 60)} min old: the numbers may be out of date, so the risk is shown as Unknown.` : null);
 
 // ---- Kamino ---------------------------------------------------------------------------------------------------------
@@ -539,6 +566,8 @@ function kaminoPosition(addr: string, owner: string, f: Fetcher, ctx: Ctx): Lend
     if (!r) throw new Error("Kamino: reserve not read");
     return f2(r);
   };
+  const depRes = ob.deposits.filter((d) => d.ctokens > 0).map((d) => ctx.reserves.get(d.reserve));
+  const borRes = ob.borrows.filter((x) => x.borrowedSf > 0).map((x) => ctx.reserves.get(x.reserve));
   const collateral = legs(
     ob.deposits.filter((d) => d.ctokens > 0).map((d) => ({ reserve: d.reserve, tokens: tok(d.reserve, (r) => (r.ctokenSupply ? (d.ctokens * (r.available + r.borrowed - r.fees)) / r.ctokenSupply : 0) / 10 ** r.decimals) })),
   );
@@ -561,7 +590,18 @@ function kaminoPosition(addr: string, owner: string, f: Fetcher, ctx: Ctx): Lend
   const used = [...ob.deposits, ...ob.borrows].map((x) => ctx.reserves.get(x.reserve)!).filter(Boolean);
   if (solRef && (r.exposure.collSol > 0 || r.exposure.debtSol > 0)) used.push(solRef);
   const priceAgeS = used.length ? ctx.nowSec - Math.min(...used.map((x) => x.priceTs)) : null;
-  return finish({ ...base, ltv: h.ltv, liqLtv: h.liquidationLtv, priceAgeS }, r.exposure, solRef?.price ?? null, tooOld(priceAgeS, "A reserve price"));
+  const pos = finish({ ...base, ltv: h.ltv, liqLtv: h.liquidationLtv, priceAgeS }, r.exposure, solRef?.price ?? null, tooOld(priceAgeS, "A reserve price"));
+  const ml = mb ? K.parseMarketLiq(mb) : null;
+  const bonus = (rs: (K.KReserve | undefined)[]) => rs.map((x) => x?.liqBonus?.minBps ?? NaN);
+  const collBonusBps = bonus(depRes), debtBonusBps = bonus(borRes);
+  if (!ml || [...collBonusBps, ...debtBonusBps].some((x) => !Number.isFinite(x))) return { ...pos, liqCost: null };
+  const g = ob.elevationGroup ? groups.get(ob.elevationGroup) : undefined;
+  return withCost(pos, (k) =>
+    kaminoLiqCost(
+      { collateral, debt, liqLtv: h.liquidationLtv, debtUsd: base.debtUsd, bfDebtUsd: r.exposure.debtSol + r.exposure.debtOther, k },
+      { ...ml, collBonusBps, debtBonusBps, emodeMaxBonusBps: g ? g.maxBonusBps : null },
+    ),
+  );
 }
 
 // ---- marginfi -------------------------------------------------------------------------------------------------------
@@ -597,7 +637,10 @@ function marginfiPosition(addr: string, owner: string, f: Fetcher, ctx: Ctx): Le
   const ts = acct.balances.map((b) => bankPriceTs(ctx.banks.get(b.bank)!, f)).filter((x): x is number => x !== null);
   if (ctx.marginfiSol && (r.exposure.collSol > 0 || r.exposure.debtSol > 0)) ts.push(ctx.marginfiSol.publishTime);
   const ageS = ts.length ? ctx.nowSec - Math.min(...ts) : null;
-  return finish({ ...base, collateralUsd: r.exposure.collateralUsd, debtUsd: r.exposure.debtUsd, ltv: null, liqLtv: null, priceAgeS: ageS }, r.exposure, ctx.marginfiSol?.price ?? null, tooOld(ageS, "An oracle price"));
+  const pos = finish({ ...base, collateralUsd: r.exposure.collateralUsd, debtUsd: r.exposure.debtUsd, ltv: null, liqLtv: null, priceAgeS: ageS }, r.exposure, ctx.marginfiSol?.price ?? null, tooOld(ageS, "An oracle price"));
+  const fees = acct.balances.filter((b) => b.liabShares > 0.0001).map((b) => ctx.banks.get(b.bank)?.liqFee ?? M.DEFAULT_LIQ_FEE);
+  const prem = marginfiPremium(ctx.marginfiMaxFee, fees);
+  return withCost(pos, (k) => restoreLiqCost("marginfi", { ...restoreInputs(pos, k), rate: prem.rate, upTo: prem.upTo }));
 }
 
 /** Time of a bank's oracle price: Pyth publish time or Scope entry time; null for setups without one (Fixed). */
@@ -642,7 +685,7 @@ function jlendPosition(addr: string, f: Fetcher, ctx: Ctx): LendingPosition | "d
     const e = jlNonSolExposure(p, v, px);
     if (!(e.debtUsd >= MIN_DEBT_USD)) return "deposit-only";
     const ageS = ctx.nowSec - Math.min(...[v.supplyToken, v.borrowToken].map((m) => ctx.mintPrice.get(m)?.ts ?? 0));
-    return finish({ ...withUsd, collateralUsd: e.collateralUsd, debtUsd: e.debtUsd, ltv: e.collateralUsd > 0 ? e.debtOther / e.collateralUsd : null, liqLtv: v.liquidationThreshold, priceAgeS: ageS }, e, null, tooOld(ageS, "A Kamino reserve price used for this vault"));
+    return jlCost(finish({ ...withUsd, collateralUsd: e.collateralUsd, debtUsd: e.debtUsd, ltv: e.collateralUsd > 0 ? e.debtOther / e.collateralUsd : null, liqLtv: v.liquidationThreshold, priceAgeS: ageS }, e, null, tooOld(ageS, "A Kamino reserve price used for this vault")), v);
   }
   if (!r.ok) {
     if (r.reason === "no-debt") return "deposit-only";
@@ -653,13 +696,19 @@ function jlendPosition(addr: string, f: Fetcher, ctx: Ctx): LendingPosition | "d
   if (r.exposure.collSol > 0 || r.exposure.debtSol > 0) ts.push(ctx.mintPrice.get(SOL_MINT)?.ts ?? 0);
   const priceAgeS = ctx.nowSec - Math.min(...ts);
   const wDebt = r.exposure.debtSol + r.exposure.debtOther;
-  return finish(
-    { ...withUsd, collateralUsd: r.exposure.collateralUsd, debtUsd: r.exposure.debtUsd, ltv: r.exposure.collateralUsd > 0 ? wDebt / r.exposure.collateralUsd : null, liqLtv: v.liquidationThreshold, priceAgeS },
-    r.exposure,
-    ctx.mintPrice.get(SOL_MINT)?.price ?? null,
-    tooOld(priceAgeS, "A Kamino reserve price used for this vault"),
+  return jlCost(
+    finish(
+      { ...withUsd, collateralUsd: r.exposure.collateralUsd, debtUsd: r.exposure.debtUsd, ltv: r.exposure.collateralUsd > 0 ? wDebt / r.exposure.collateralUsd : null, liqLtv: v.liquidationThreshold, priceAgeS },
+      r.exposure,
+      ctx.mintPrice.get(SOL_MINT)?.price ?? null,
+      tooOld(priceAgeS, "A Kamino reserve price used for this vault"),
+    ),
+    v,
   );
 }
+
+const jlCost = (p: LendingPosition, v: J.JVault) =>
+  v.liquidationPenalty === undefined ? { ...p, liqCost: null } : withCost(p, (k) => restoreLiqCost("jlend", { ...restoreInputs(p, k), rate: v.liquidationPenalty! }));
 
 /** Jupiter Lend vault with no SOL / JLP leg (e.g. JUP/USDC): the same rule, without the SOL axis. */
 function jlNonSolExposure(p: J.JPosition, v: J.JVault, px: (m: string) => number | undefined): Exposure {

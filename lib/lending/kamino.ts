@@ -39,6 +39,10 @@ export interface KReserve {
   borrowFactor: number;
   status: number;
   name: string;
+  /** ReserveConfig liquidation settings (lib/risk-core/liqCost.ts): min / max liquidation bonus (bps), the bad-debt
+   *  bonus (bps) and the share of the bonus the protocol keeps (%). Offsets: ReserveConfig @4856, klend v1.28.0
+   *  reserve.rs; checked on mainnet bytes 2026-12-09 (SOL 100 / 1000 / 99 bps, 50%; ETH min 500). */
+  liqBonus?: { minBps: number; maxBps: number; badDebtBps: number; protocolFeePct: number };
 }
 
 export function parseReserve(address: string, bytes: Uint8Array): KReserve {
@@ -63,17 +67,31 @@ export function parseReserve(address: string, bytes: Uint8Array): KReserve {
     borrowFactor: r.u64(5008) / 100,
     status: r.u8(4856),
     name: new TextDecoder().decode(z >= 0 ? nameBytes.subarray(0, z) : nameBytes),
+    liqBonus: { minBps: r.u16(4874), maxBps: r.u16(4876), badDebtBps: r.u16(4878), protocolFeePct: r.u8(4871) },
   };
 }
 
-/** LendingMarket.elevation_groups (32 x 72 B @200): id -> liquidation threshold. */
-export function parseElevationGroups(bytes: Uint8Array): Map<number, { lt: number; ltv: number }> {
-  const out = new Map<number, { lt: number; ltv: number }>();
+/**
+ * LendingMarket liquidation settings (klend v1.28.0 lending_market.rs; offsets checked on the main market 2026-12-09:
+ * 10%, 95%, $2, $2,500,000): close factor @126 (u8 %), insolvency LTV @127 (u8 %), min full-liquidation value @128
+ * (u64 USD), max liquidatable value at once @136 (u64 USD). The program logs "liquidation_close_factor_pct: 10,
+ * liquidation_max_value: 2500000" in every liquidation read (docs/liq-cost.md).
+ */
+export function parseMarketLiq(bytes: Uint8Array): { closeFactor: number; insolvencyLtv: number; minFullUsd: number; maxAtOnceUsd: number } | null {
+  if (bytes.length < 144) return null;
+  const r = new Le(bytes);
+  return { closeFactor: r.u8(126) / 100, insolvencyLtv: r.u8(127) / 100, minFullUsd: r.u64(128), maxAtOnceUsd: r.u64(136) };
+}
+
+/** LendingMarket.elevation_groups (32 x 72 B @200): id -> liquidation threshold (and the group's max liquidation
+ *  bonus, u16 bps at the start of each group). */
+export function parseElevationGroups(bytes: Uint8Array): Map<number, { lt: number; ltv: number; maxBonusBps: number }> {
+  const out = new Map<number, { lt: number; ltv: number; maxBonusBps: number }>();
   for (let k = 0; k < 32; k++) {
     const o = 200 + 72 * k;
     if (o + 72 > bytes.length) break;
     const id = bytes[o + 2];
-    if (id) out.set(id, { ltv: bytes[o + 3] / 100, lt: bytes[o + 4] / 100 });
+    if (id) out.set(id, { ltv: bytes[o + 3] / 100, lt: bytes[o + 4] / 100, maxBonusBps: bytes[o] | (bytes[o + 1] << 8) });
   }
   return out;
 }

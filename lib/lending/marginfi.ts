@@ -30,6 +30,15 @@ const CONF_MULT = 2.12;
 const MAX_CONF = 0.05;
 const U32_MAX = 2 ** 32 - 1;
 
+/** FeeState PDA (seed "feestate"): the global liquidation max fee caps the receivership premium (lib/risk-core/liqCost.ts). */
+export const FEE_STATE = "HoMNdUF3RDZDPKAARYK1mxcPFfUnPjLmpKYibZzAijev";
+/** FeeState.liquidation_max_fee (I80F48 @120, fee_state.rs order; 0.06 on mainnet 2026-12-09). */
+export function parseFeeStateMaxFee(bytes: Uint8Array | null | undefined): number | null {
+  if (!bytes || bytes.length < 136) return null;
+  const v = new Le(bytes).i80f48(120);
+  return Number.isFinite(v) && v >= 0 && v < 1 ? v : null;
+}
+
 const SETUPS = [
   "None", "PythLegacy", "SwitchboardV2", "PythPushOracle", "SwitchboardPull", "StakedWithPythPush", "KaminoPythPush",
   "KaminoSwitchboardPull", "Fixed", "DriftPythPull", "DriftSwitchboardPull", "SolendPythPull", "SolendSwitchboardPull",
@@ -55,6 +64,9 @@ export interface MBank {
   emodeTag: number;
   emodeOn: boolean;
   emodeEntries: { tag: number; maint: number }[];
+  /** Classic liquidation fees of this bank as a liability: liquidator + insurance (u32 @1544 / @1548, u32::MAX = 100%,
+   *  0 = the default 2.5%; offsets checked on mainnet bytes 2026-11-30, 165 of 166 main-group banks use the default). */
+  liqFee?: number;
 }
 
 export function parseBank(address: string, bytes: Uint8Array): MBank {
@@ -80,9 +92,13 @@ export function parseBank(address: string, bytes: Uint8Array): MBank {
     scopeIndex: r.u16(C + 506),
     maxConf: r.u32(C + 508),
     fixedPrice: r.i80f48(C + 512),
+    liqFee: bankFee(r.u32(1544)) + bankFee(r.u32(1548)),
     ...parseEmode(r),
   };
 }
+
+export const DEFAULT_LIQ_FEE = 0.05;
+const bankFee = (raw: number) => (raw === 0 ? 0.025 : raw / U32_MAX);
 
 /** Bank.emode (EmodeSettings @920): emode_tag u16, timestamp i64 @928, flags u64 @936 (bit 0 = on), 10 entries @944 of
  *  40 B (collateral tag u16, flags u8, init weight I80F48 @+8, maint weight I80F48 @+24). Offsets located on mainnet

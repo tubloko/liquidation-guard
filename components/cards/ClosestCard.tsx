@@ -14,6 +14,7 @@ import { walletName } from "@/components/watchlist/WalletChip";
 import { fmtPct, fmtPrice } from "@/lib/format";
 import { lendingLabel, lendingRisk } from "@/lib/lending/rows";
 import { Button } from "@/components/ui/Button";
+import LiqCostLine from "@/components/ui/LiqCostLine";
 
 const VENUE = { jupiter: "Jupiter", phoenix: "Phoenix", gmtrade: "GMTrade" } as const;
 const MAX_DOTS = 60;
@@ -96,6 +97,7 @@ export default function ClosestCard(slot: CardSlot) {
         </div>
         {level && <RiskBadge level={level} />}
       </div>
+      <LiqCostLine cost={lend ? lend.liqCost : c?.liqCost} />
       <DistanceBar distance={distance} level={level ?? "unknown"} />
       {dots.length > 1 && (
       <div>

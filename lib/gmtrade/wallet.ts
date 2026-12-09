@@ -14,6 +14,7 @@ import { decodeMarket, decodePosition, type GmMarket, type GmPosition, type Side
 import { borrowRatePerSecond, fundingRate, holdingPerHour, valuate, type Prices, type Valuation } from "./math";
 import { distance } from "../risk-core/unify";
 import { riskState, type BurnMethod, type RiskState } from "../risk-core/types";
+import { gmtradeLiqCost, type LiqCost } from "../risk-core/liqCost";
 
 export type Filter = { dataSize: number } | { memcmp: { offset: number; bytes: string } };
 export interface GmtradeIo {
@@ -90,6 +91,8 @@ export interface GmtradePosition {
   priceAgeS: number | null;
   /** Exact-input valuation (what-if model), null without prices. */
   valuation: Valuation | null;
+  /** What a liquidation would cost (lib/risk-core/liqCost.ts). */
+  liqCost?: LiqCost | null;
 }
 
 export interface GmtradeWallet {
@@ -143,6 +146,7 @@ export function positionRow(pos: GmPosition, m: GmMarket, px: Prices, nowSec: nu
     side: pos.side,
     sizeUsd: Number(pos.sizeInUsd) / 1e20,
     collateralSymbol: col?.name || "collateral",
+    liqCost: gmtradeLiqCost({ sizeUsd: Number(pos.sizeInUsd) / 1e20, liquidationFeeFactor: Number(m.cfg.liquidationFeeFactor) / 1e20 }),
   };
   const notes: string[] = [];
   if (!idx || !col) {

@@ -53,6 +53,17 @@ export default function MethodPage() {
       </ul>
       <p>Kamino markets other than the main market are read with the same rule and their own reserves, but only the main market was compared with Kamino&apos;s own numbers: those rows are marked Unverified. Deposit-only accounts (no debt) are not listed.</p>
 
+      <h2 id="liq-cost">If liquidated</h2>
+      <p>An estimate of what a liquidation would cost at the liquidation price: the penalty (what the position loses beyond the debt repaid, or beyond the fees a normal close pays) and how much is repaid or closed. Read from each protocol&apos;s own parameters on chain and checked against recorded liquidations (September–December 2026).</p>
+      <ul>
+        <li><b>Kamino:</b> one liquidation repays up to 10% of the debt (the market&apos;s close factor), at most the largest borrow and $2.5M at once; it repeats while the position stays past the threshold. Penalty = the larger minimum liquidation bonus of the collateral and debt reserves (1% for SOL and stablecoins, 5% for ETH), capped by an elevation group&apos;s max bonus; with several reserves the worst pair is shown. If the LTV at the threshold reaches the market&apos;s insolvency level (95%), or a borrow is under $2, all of it can go. In 60 recorded liquidations the bonus matched in 56 (the 4 others had several reserves and paid less) and 53 repaid exactly 10%; none repaid more.</li>
+        <li><b>marginfi:</b> liquidators may only bring the account back to its threshold, so the amount depends on how far the price goes past the liquidation price: shown per 1% past. Premium up to max(5%, marginfi&apos;s global liquidation max fee, now 6%), or the debt bank&apos;s classic fees (2.5% + 2.5%). Recorded receivership liquidations since 12 October 2026 paid 5.1–6.3%.</li>
+        <li><b>Jupiter Lend:</b> the same restore-to-threshold rule, penalty = the vault&apos;s liquidation penalty (1–5% in the vaults read). It equalled reward / repaid in all 1,609 recorded liquidations.</li>
+        <li><b>Jupiter Perps:</b> the whole position is closed and nothing is returned: on top of the close and borrow fees, the margin left (size / max leverage, 0.2% of size) is lost. In 24 recorded liquidations the amount kept was 75–100% of that (median 97.3%), as prices move past the liquidation price before execution.</li>
+        <li><b>GMTrade:</b> the whole position is closed with a liquidation fee of size × the market&apos;s liquidation fee factor (0.03–0.05%); the collateral left is returned. Exact in 300 of 300 recorded liquidations.</li>
+        <li><b>Phoenix:</b> not available: Phoenix publishes no liquidation fee or size rule.</li>
+      </ul>
+
       <h2 id="refresh">Refresh</h2>
       <p>Positions refresh every 20 s and Jupiter marks every 5 s, while the tab is visible. New borrow positions appear within about 5 minutes (Retry lists them now). The map is collected about every 10 minutes; its age is shown when it is stale.</p>
 

@@ -74,6 +74,7 @@ visible paragraph ≤ 2 sentences. Longer explanations belong on the Method or P
 | Watch · Danger · Imminent (alert tiers) | Liquidation risk · critical · liquidation close |
 | Auto (default alert line per protocol) | default threshold · smart |
 | Retrying. | It retries on its own |
+| If liquidated · penalty | Liquidation cost · bonus · premium · liquidation fee (GMTrade's own name, "fee", is kept) |
 
 ## Visuals
 

@@ -10,6 +10,7 @@ import type { CockpitRow } from "@/lib/multi/merge";
 import type { LendingRow } from "@/lib/lending/rows";
 import PhoneView, { type PhoneViewProps } from "@/components/phone/PhoneView";
 import { syntheticKey } from "./synthetic";
+import { jupiterLiqCost } from "@/lib/risk-core/liqCost";
 
 const OWNER = syntheticKey("jupiter/wallet-04");
 const row = (i: number, venue: "jupiter" | "phoenix", distance: number | null, over: Partial<CockpitRow> = {}): CockpitRow => ({
@@ -188,6 +189,17 @@ describe("phone view: rendered", () => {
     expect(html).not.toContain("From your alert");
     // the phone view has no board, map, what-if or wallet manager
     expect(html).not.toMatch(/data-card=|What-if|Full map/);
+  });
+  it("the top position shows what a liquidation would cost, one line with its info popover; rows do not", () => {
+    const liqCost = jupiterLiqCost({ sizeUsd: 1000, maxLossUsd: 2 + 0.6, closeFeeUsd: 0.6, borrowFeeUsd: 0 });
+    const html = render(props({ rows: [row(0, "jupiter", 0.3, { liqCost }), row(1, "jupiter", 0.06, { liqCost })] }));
+    const t = top(html);
+    expect(t).toContain('data-testid="liq-cost"');
+    expect(t).toContain("If liquidated");
+    expect(t).toContain("≈ $2.00 penalty · whole $1.0k position closed");
+    expect(t).toContain("How the liquidation cost is computed");
+    expect(html.match(/data-testid="liq-cost"/g)).toHaveLength(1);
+    expect(phoneItems([row(0, "jupiter", 0.3, { liqCost })], [], yes, yes)[0].liqCost).toBe(liqCost);
   });
   it("an alert link: its position on top with the one-line note", () => {
     const html = render(props({ alert: { id: `${OWNER}|t:0`, missing: null, venue: "Jupiter Perps" } }));

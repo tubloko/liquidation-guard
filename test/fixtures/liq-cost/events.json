@@ -1,0 +1,4591 @@
+{
+ "_about": "Recorded liquidations used to check lib/risk-core/liqCost.ts (2026-12-09). Numbers and token symbols only: no signatures, wallets, accounts or positions. Sources: Kamino = klend program logs of 60 random main-market liquidations (Sep-Nov 2026; borrow/deposit values from refresh_obligation, close factor, bonus and amount from the liquidation log) from research/keeper/2026-11-30-keyless-exact-solana k055_classified; reserve min bonus read from chain 2026-12-09. Jupiter Perps = LiquidateFullPositionEvent of the 24 latest liquidateFullPosition4 txs (2026-12-09). GMTrade = 300 latest liquidation TradeEvents (public indexer) + each market's liquidation fee factor read from chain. marginfi = 87 receivership liquidations Sep-Nov (research k149_exact_v2: seized - repaid); FeeState account bytes 2026-12-09 with everything but the discriminator and liquidation_max_fee (@120) zeroed. Jupiter Lend = reward / repaid of 1,609 liquidations (research k053 l2_events) grouped by the vault's liquidation penalty read from chain 2026-12-09.",
+ "kaminoMinBonusBps": {
+  "CASH": 100,
+  "CHAI": 500,
+  "ETH": 500,
+  "EURC": 100,
+  "FDUSD": 100,
+  "JITOSOL": 100,
+  "JLP": 500,
+  "JTO": 500,
+  "JUP": 500,
+  "JupSOL": 100,
+  "MSOL": 100,
+  "PYUSD": 100,
+  "SOL": 100,
+  "STEP": 500,
+  "STSOL": 500,
+  "USD1": 100,
+  "USDC": 100,
+  "USDG": 100,
+  "USDH": 100,
+  "USDS": 100,
+  "USDT": 100,
+  "UXD": 100,
+  "WBTC": 100,
+  "adraSOL": 100,
+  "bSOL": 100,
+  "bbSOL": 100,
+  "bnSOL": 100,
+  "bonkSOL": 100,
+  "cbBTC": 100,
+  "cdcSOL": 100,
+  "cgntSOL": 100,
+  "dSOL": 100,
+  "dfdvSOL": 100,
+  "fBTC": 200,
+  "fwdSOL": 100,
+  "hSOL": 100,
+  "hubSOL": 100,
+  "jSOL": 100,
+  "kSOLBSOLOrca": 500,
+  "kSOLJITOSOLOrca": 500,
+  "kSOLJITOSOLRaydium": 500,
+  "kSOLMSOLRaydium": 500,
+  "kUXDUSDCOrca": 500,
+  "laineSOL": 100,
+  "lanternSOL": 100,
+  "nxSOL": 100,
+  "pSOL": 100,
+  "picoSOL": 100,
+  "stkeSOL": 100,
+  "strongSOL": 100,
+  "tBTC": 500,
+  "vSOL": 100,
+  "wstETH": 500,
+  "xBTC": 100,
+  "xSTEP": 500
+ },
+ "kamino": [
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDC",
+     "usd": 7310.565,
+     "bfUsd": 7310.565
+    },
+    {
+     "symbol": "USDG",
+     "usd": 6615.0023,
+     "bfUsd": 6615.0023
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "SOL",
+     "usd": 17406.7311
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDC",
+   "repaidUsd": 1392.5567,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDC",
+     "usd": 3163.1151,
+     "bfUsd": 3163.1151
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "SOL",
+     "usd": 3953.2188
+    },
+    {
+     "symbol": "USDC",
+     "usd": 0.0
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDC",
+   "repaidUsd": 316.3036,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-10",
+   "borrows": [
+    {
+     "symbol": "USDG",
+     "usd": 38603.9775,
+     "bfUsd": 38603.9775
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "SOL",
+     "usd": 48191.9876
+    },
+    {
+     "symbol": "JUP",
+     "usd": 2.4714
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDG",
+   "repaidUsd": 3860.3977,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "PYUSD",
+     "usd": 3993.8224,
+     "bfUsd": 3993.8224
+    },
+    {
+     "symbol": "USDS",
+     "usd": 4142.4107,
+     "bfUsd": 4142.4107
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "cbBTC",
+     "usd": 9741.9133
+    },
+    {
+     "symbol": "SOL",
+     "usd": 427.5973
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDS",
+   "repaidUsd": 813.6232,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDC",
+     "usd": 11004.375,
+     "bfUsd": 11004.375
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "SOL",
+     "usd": 13752.9964
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDC",
+   "repaidUsd": 1100.4375,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDT",
+     "usd": 45331.2249,
+     "bfUsd": 45331.2249
+    },
+    {
+     "symbol": "USDC",
+     "usd": 1.0019,
+     "bfUsd": 1.0019
+    },
+    {
+     "symbol": "USDS",
+     "usd": 233087.6165,
+     "bfUsd": 233087.6165
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "SOL",
+     "usd": 346153.8627
+    },
+    {
+     "symbol": "cbBTC",
+     "usd": 0.0623
+    },
+    {
+     "symbol": "JITOSOL",
+     "usd": 1997.3392
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDT",
+   "repaidUsd": 19805.3416,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDG",
+     "usd": 121122.9418,
+     "bfUsd": 121122.9418
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "SOL",
+     "usd": 151370.1151
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDG",
+   "repaidUsd": 12112.2942,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDC",
+     "usd": 13890.6643,
+     "bfUsd": 13890.6643
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "SOL",
+     "usd": 17362.2079
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDC",
+   "repaidUsd": 1389.0539,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDC",
+     "usd": 1149.7393,
+     "bfUsd": 1149.7393
+    },
+    {
+     "symbol": "USDG",
+     "usd": 16448.8629,
+     "bfUsd": 16448.8629
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "SOL",
+     "usd": 0.1649
+    },
+    {
+     "symbol": "cbBTC",
+     "usd": 21980.1474
+    },
+    {
+     "symbol": "xBTC",
+     "usd": 9.0913
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDG",
+   "repaidUsd": 1759.25,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDG",
+     "usd": 76423.4683,
+     "bfUsd": 76423.4683
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "xBTC",
+     "usd": 95515.4469
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDG",
+   "repaidUsd": 7642.3468,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDC",
+     "usd": 11294.6531,
+     "bfUsd": 11294.6531
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "SOL",
+     "usd": 14117.936
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDC",
+   "repaidUsd": 1129.4653,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDC",
+     "usd": 3607.4987,
+     "bfUsd": 3607.4987
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "SOL",
+     "usd": 4509.3722
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDC",
+   "repaidUsd": 360.7499,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "PYUSD",
+     "usd": 164490.245,
+     "bfUsd": 164490.245
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "cbBTC",
+     "usd": 205607.6175
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "PYUSD",
+   "repaidUsd": 16449.0245,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-10",
+   "borrows": [
+    {
+     "symbol": "PYUSD",
+     "usd": 6652.9669,
+     "bfUsd": 6652.9669
+    },
+    {
+     "symbol": "USDS",
+     "usd": 12956.4143,
+     "bfUsd": 12956.4143
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "cbBTC",
+     "usd": 24509.5117
+    },
+    {
+     "symbol": "SOL",
+     "usd": 2.1159
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDS",
+   "repaidUsd": 1960.9344,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDC",
+     "usd": 28225.4173,
+     "bfUsd": 28225.4173
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "SOL",
+     "usd": 35281.5314
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDC",
+   "repaidUsd": 2822.5417,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "PYUSD",
+     "usd": 24004.0782,
+     "bfUsd": 24004.0782
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "SOL",
+     "usd": 30003.731
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "PYUSD",
+   "repaidUsd": 2400.4078,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDT",
+     "usd": 0.0,
+     "bfUsd": 0.0
+    },
+    {
+     "symbol": "USDC",
+     "usd": 1.002,
+     "bfUsd": 1.002
+    },
+    {
+     "symbol": "USDS",
+     "usd": 233139.0547,
+     "bfUsd": 233139.0547
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "SOL",
+     "usd": 289660.9153
+    },
+    {
+     "symbol": "cbBTC",
+     "usd": 0.0606
+    },
+    {
+     "symbol": "JITOSOL",
+     "usd": 1922.2245
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDS",
+   "repaidUsd": 23313.9702,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-09",
+   "borrows": [
+    {
+     "symbol": "MSOL",
+     "usd": 43849.309,
+     "bfUsd": 54811.6363
+    },
+    {
+     "symbol": "bSOL",
+     "usd": 44839.9975,
+     "bfUsd": 56049.9969
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "SOL",
+     "usd": 147815.3249
+    }
+   ],
+   "ltvPct": 75,
+   "liqLtvPct": 75,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "bSOL",
+   "repaidUsd": 8868.9307,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDG",
+     "usd": 2021.306,
+     "bfUsd": 2021.306
+    },
+    {
+     "symbol": "JupSOL",
+     "usd": 0.023,
+     "bfUsd": 0.0288
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "SOL",
+     "usd": 2526.5113
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDG",
+   "repaidUsd": 202.1329,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDC",
+     "usd": 3383.2074,
+     "bfUsd": 3383.2074
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "SOL",
+     "usd": 4228.2795
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDC",
+   "repaidUsd": 338.2897,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDT",
+     "usd": 90652.5089,
+     "bfUsd": 90652.5089
+    },
+    {
+     "symbol": "USDC",
+     "usd": 109731.2226,
+     "bfUsd": 109731.2226
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "cbBTC",
+     "usd": 250429.0602
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDC",
+   "repaidUsd": 13162.7635,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDG",
+     "usd": 20818.1072,
+     "bfUsd": 20818.1072
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "SOL",
+     "usd": 26020.3183
+    },
+    {
+     "symbol": "JUP",
+     "usd": 2.6114
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDG",
+   "repaidUsd": 2081.8107,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDG",
+     "usd": 83589.346,
+     "bfUsd": 83589.346
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "SOL",
+     "usd": 104485.1095
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDG",
+   "repaidUsd": 8358.9346,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDC",
+     "usd": 14085.4632,
+     "bfUsd": 14085.4632
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "SOL",
+     "usd": 17605.9934
+    },
+    {
+     "symbol": "USDT",
+     "usd": 0.0146
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDC",
+   "repaidUsd": 1408.5463,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDC",
+     "usd": 2579.5592,
+     "bfUsd": 2579.5592
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "SOL",
+     "usd": 3224.3481
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDC",
+   "repaidUsd": 257.9559,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDT",
+     "usd": 25398.3017,
+     "bfUsd": 25398.3017
+    },
+    {
+     "symbol": "USDC",
+     "usd": 137209.3207,
+     "bfUsd": 137209.3207
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "SOL",
+     "usd": 203238.9103
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDC",
+   "repaidUsd": 16260.7622,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "PYUSD",
+     "usd": 4537.581,
+     "bfUsd": 4537.581
+    },
+    {
+     "symbol": "USDT",
+     "usd": 8232.3088,
+     "bfUsd": 8232.3088
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "SOL",
+     "usd": 15323.8713
+    },
+    {
+     "symbol": "JITOSOL",
+     "usd": 698.1317
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDT",
+   "repaidUsd": 1276.5826,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDC",
+     "usd": 11252.2401,
+     "bfUsd": 11252.2401
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "SOL",
+     "usd": 14065.2861
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDC",
+   "repaidUsd": 1125.224,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDC",
+     "usd": 88546.2531,
+     "bfUsd": 88546.2531
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "JITOSOL",
+     "usd": 121294.3669
+    }
+   ],
+   "ltvPct": 73,
+   "liqLtvPct": 73,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDC",
+   "repaidUsd": 4815.6791,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "PYUSD",
+     "usd": 10618.0427,
+     "bfUsd": 10618.0427
+    },
+    {
+     "symbol": "USDT",
+     "usd": 12147.3803,
+     "bfUsd": 12147.3803
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "SOL",
+     "usd": 27018.3757
+    },
+    {
+     "symbol": "JupSOL",
+     "usd": 789.0493
+    },
+    {
+     "symbol": "JITOSOL",
+     "usd": 784.7335
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDT",
+   "repaidUsd": 2276.5423,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDG",
+     "usd": 17389.9468,
+     "bfUsd": 17389.9468
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "cbBTC",
+     "usd": 21736.7881
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDG",
+   "repaidUsd": 1738.9947,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDG",
+     "usd": 18376.2579,
+     "bfUsd": 18376.2579
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "cbBTC",
+     "usd": 22969.8035
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDG",
+   "repaidUsd": 1837.6258,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDC",
+     "usd": 751407.8777,
+     "bfUsd": 751407.8777
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "xBTC",
+     "usd": 938769.417
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDC",
+   "repaidUsd": 15389.8586,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDC",
+     "usd": 1151.1913,
+     "bfUsd": 1151.1913
+    },
+    {
+     "symbol": "USDG",
+     "usd": 6431.509,
+     "bfUsd": 6431.509
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "SOL",
+     "usd": 0.1406
+    },
+    {
+     "symbol": "cbBTC",
+     "usd": 9467.5771
+    },
+    {
+     "symbol": "xBTC",
+     "usd": 7.6869
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDG",
+   "repaidUsd": 758.27,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDT",
+     "usd": 1104.1895,
+     "bfUsd": 1104.1895
+    },
+    {
+     "symbol": "USDG",
+     "usd": 1453.4023,
+     "bfUsd": 1453.4023
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "cbBTC",
+     "usd": 3196.8627
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDG",
+   "repaidUsd": 255.7589,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDC",
+     "usd": 7866.1895,
+     "bfUsd": 7866.1895
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "xBTC",
+     "usd": 9832.4516
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDC",
+   "repaidUsd": 786.619,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDC",
+     "usd": 203245.667,
+     "bfUsd": 203245.667
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "JITOSOL",
+     "usd": 278391.0126
+    }
+   ],
+   "ltvPct": 73,
+   "liqLtvPct": 73,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDC",
+   "repaidUsd": 19627.9951,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDC",
+     "usd": 23031.6802,
+     "bfUsd": 23031.6802
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "xBTC",
+     "usd": 28788.9192
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDC",
+   "repaidUsd": 2303.168,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDG",
+     "usd": 203944.1116,
+     "bfUsd": 203944.1116
+    },
+    {
+     "symbol": "ETH",
+     "usd": 156.323,
+     "bfUsd": 195.4038
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "SOL",
+     "usd": 255067.9996
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDG",
+   "repaidUsd": 20410.0435,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDC",
+     "usd": 6490.2808,
+     "bfUsd": 6490.2808
+    },
+    {
+     "symbol": "USDT",
+     "usd": 6370.684,
+     "bfUsd": 6370.684
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "SOL",
+     "usd": 16065.7317
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDC",
+   "repaidUsd": 1286.0965,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDC",
+     "usd": 1856.3579,
+     "bfUsd": 1856.3579
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "SOL",
+     "usd": 2320.4315
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDC",
+   "repaidUsd": 185.6358,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDC",
+     "usd": 16663.771,
+     "bfUsd": 16663.771
+    },
+    {
+     "symbol": "USDT",
+     "usd": 28794.4714,
+     "bfUsd": 28794.4714
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "SOL",
+     "usd": 56815.0504
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDT",
+   "repaidUsd": 4545.8219,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDT",
+     "usd": 16484.0551,
+     "bfUsd": 16484.0551
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "cbBTC",
+     "usd": 7980.2491
+    },
+    {
+     "symbol": "USDC",
+     "usd": 8644.348
+    },
+    {
+     "symbol": "SOL",
+     "usd": 2899.7171
+    }
+   ],
+   "ltvPct": 84,
+   "liqLtvPct": 84,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDT",
+   "repaidUsd": 1648.4055,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "bSOL",
+     "usd": 0.0,
+     "bfUsd": 0.0
+    },
+    {
+     "symbol": "PYUSD",
+     "usd": 7162.2275,
+     "bfUsd": 7162.2275
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "JITOSOL",
+     "usd": 9811.1653
+    }
+   ],
+   "ltvPct": 73,
+   "liqLtvPct": 73,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "PYUSD",
+   "repaidUsd": 319.405,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDC",
+     "usd": 41313.3848,
+     "bfUsd": 41313.3848
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "cbBTC",
+     "usd": 51640.7511
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDC",
+   "repaidUsd": 4131.3385,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDC",
+     "usd": 3295.962,
+     "bfUsd": 3295.962
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "cbBTC",
+     "usd": 3520.6598
+    },
+    {
+     "symbol": "ETH",
+     "usd": 599.1652
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDC",
+   "repaidUsd": 329.5962,
+   "bonusBps": 500
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDC",
+     "usd": 50312.4819,
+     "bfUsd": 50312.4819
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "SOL",
+     "usd": 62886.133
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDC",
+   "repaidUsd": 5031.2482,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDC",
+     "usd": 3176.3041,
+     "bfUsd": 3176.3041
+    },
+    {
+     "symbol": "USDT",
+     "usd": 7226.5857,
+     "bfUsd": 7226.5857
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "SOL",
+     "usd": 11307.1914
+    },
+    {
+     "symbol": "PYUSD",
+     "usd": 1507.1463
+    }
+   ],
+   "ltvPct": 81,
+   "liqLtvPct": 81,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDT",
+   "repaidUsd": 1040.289,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDC",
+     "usd": 3014.7069,
+     "bfUsd": 3014.7069
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "SOL",
+     "usd": 28.4793
+    },
+    {
+     "symbol": "USDC",
+     "usd": 982.8166
+    },
+    {
+     "symbol": "cbBTC",
+     "usd": 1057.9214
+    },
+    {
+     "symbol": "USDT",
+     "usd": 784.6143
+    },
+    {
+     "symbol": "ETH",
+     "usd": 693.1671
+    }
+   ],
+   "ltvPct": 85,
+   "liqLtvPct": 85,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDC",
+   "repaidUsd": 301.4707,
+   "bonusBps": 500
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDC",
+     "usd": 12336.425,
+     "bfUsd": 12336.425
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "SOL",
+     "usd": 9685.9675
+    },
+    {
+     "symbol": "JITOSOL",
+     "usd": 0.2668
+    },
+    {
+     "symbol": "cbBTC",
+     "usd": 5657.6152
+    },
+    {
+     "symbol": "ETH",
+     "usd": 74.3473
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDC",
+   "repaidUsd": 1233.6425,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDG",
+     "usd": 385.6811,
+     "bfUsd": 385.6811
+    },
+    {
+     "symbol": "PYUSD",
+     "usd": 14215.3549,
+     "bfUsd": 14215.3549
+    },
+    {
+     "symbol": "USDC",
+     "usd": 350.9934,
+     "bfUsd": 350.9934
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "SOL",
+     "usd": 369.8716
+    },
+    {
+     "symbol": "JupSOL",
+     "usd": 193.2173
+    },
+    {
+     "symbol": "JITOSOL",
+     "usd": 959.9391
+    },
+    {
+     "symbol": "cbBTC",
+     "usd": 17261.9821
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "PYUSD",
+   "repaidUsd": 1495.2029,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDG",
+     "usd": 480470.9927,
+     "bfUsd": 480470.9927
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "USDT",
+     "usd": 7769.7219
+    },
+    {
+     "symbol": "SOL",
+     "usd": 300053.4875
+    },
+    {
+     "symbol": "xBTC",
+     "usd": 291782.4562
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDG",
+   "repaidUsd": 48047.099,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDC",
+     "usd": 30341.1344,
+     "bfUsd": 30341.1344
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "SOL",
+     "usd": 37924.8814
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDC",
+   "repaidUsd": 3034.1134,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDC",
+     "usd": 62626.1001,
+     "bfUsd": 62626.1001
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "SOL",
+     "usd": 78281.0368
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDC",
+   "repaidUsd": 6262.61,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-10",
+   "borrows": [
+    {
+     "symbol": "USDC",
+     "usd": 3991.4346,
+     "bfUsd": 3991.4346
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "JupSOL",
+     "usd": 1664.524
+    },
+    {
+     "symbol": "cbBTC",
+     "usd": 3224.3716
+    },
+    {
+     "symbol": "SOL",
+     "usd": 550.9148
+    }
+   ],
+   "ltvPct": 73,
+   "liqLtvPct": 73,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDC",
+   "repaidUsd": 399.1435,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDC",
+     "usd": 14287.7583,
+     "bfUsd": 14287.7583
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "USDT",
+     "usd": 210.6453
+    },
+    {
+     "symbol": "SOL",
+     "usd": 17622.1335
+    }
+   ],
+   "ltvPct": 80,
+   "liqLtvPct": 80,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDC",
+   "repaidUsd": 1428.7758,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-10",
+   "borrows": [
+    {
+     "symbol": "bSOL",
+     "usd": 0.0,
+     "bfUsd": 0.0
+    },
+    {
+     "symbol": "PYUSD",
+     "usd": 28677.2526,
+     "bfUsd": 28677.2526
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "JITOSOL",
+     "usd": 39241.7989
+    }
+   ],
+   "ltvPct": 73,
+   "liqLtvPct": 73,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "PYUSD",
+   "repaidUsd": 2867.7014,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDG",
+     "usd": 385.7003,
+     "bfUsd": 385.7003
+    },
+    {
+     "symbol": "PYUSD",
+     "usd": 10165.5386,
+     "bfUsd": 10165.5386
+    },
+    {
+     "symbol": "USDC",
+     "usd": 351.0176,
+     "bfUsd": 351.0176
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "SOL",
+     "usd": 338.1323
+    },
+    {
+     "symbol": "JupSOL",
+     "usd": 176.6279
+    },
+    {
+     "symbol": "JITOSOL",
+     "usd": 877.5198
+    },
+    {
+     "symbol": "cbBTC",
+     "usd": 12326.2937
+    }
+   ],
+   "ltvPct": 79,
+   "liqLtvPct": 79,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "PYUSD",
+   "repaidUsd": 1090.2256,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-10",
+   "borrows": [
+    {
+     "symbol": "USDT",
+     "usd": 14851.7048,
+     "bfUsd": 14851.7048
+    },
+    {
+     "symbol": "PYUSD",
+     "usd": 100030.9205,
+     "bfUsd": 100030.9205
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "MSOL",
+     "usd": 157320.7953
+    },
+    {
+     "symbol": "USDC",
+     "usd": 0.3816
+    }
+   ],
+   "ltvPct": 73,
+   "liqLtvPct": 73,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDT",
+   "repaidUsd": 7366.8798,
+   "bonusBps": 100
+  },
+  {
+   "month": "2026-11",
+   "borrows": [
+    {
+     "symbol": "USDT",
+     "usd": 14843.8703,
+     "bfUsd": 14843.8703
+    }
+   ],
+   "deposits": [
+    {
+     "symbol": "cbBTC",
+     "usd": 8783.5196
+    },
+    {
+     "symbol": "USDC",
+     "usd": 6112.7612
+    },
+    {
+     "symbol": "SOL",
+     "usd": 2893.0436
+    }
+   ],
+   "ltvPct": 83,
+   "liqLtvPct": 83,
+   "closeFactorPct": 10,
+   "maxAtOnceUsd": 2500000,
+   "repaidSymbol": "USDT",
+   "repaidUsd": 1484.387,
+   "bonusBps": 100
+  }
+ ],
+ "jupiter": [
+  {
+   "sizeUsd": 2550.522908,
+   "liquidationFeeUsd": 4.601748,
+   "closeFeesUsd": 1.786038,
+   "lossUsd": 18.824566,
+   "originalCollateralUsd": 25.212352,
+   "returnedUsd": 0.0
+  },
+  {
+   "sizeUsd": 6249.419394,
+   "liquidationFeeUsd": 12.042924,
+   "closeFeesUsd": 4.384037,
+   "lossUsd": 17.825832,
+   "originalCollateralUsd": 34.252793,
+   "returnedUsd": 0.0
+  },
+  {
+   "sizeUsd": 61678.791313,
+   "liquidationFeeUsd": 122.86921,
+   "closeFeesUsd": 43.230665,
+   "lossUsd": 400.616392,
+   "originalCollateralUsd": 566.716267,
+   "returnedUsd": 0.0
+  },
+  {
+   "sizeUsd": 1953.01962,
+   "liquidationFeeUsd": 3.831222,
+   "closeFeesUsd": 1.370497,
+   "lossUsd": 9.406762,
+   "originalCollateralUsd": 14.608481,
+   "returnedUsd": 0.0
+  },
+  {
+   "sizeUsd": 32434.22175,
+   "liquidationFeeUsd": 48.414171,
+   "closeFeesUsd": 22.710087,
+   "lossUsd": 63.429511,
+   "originalCollateralUsd": 134.553769,
+   "returnedUsd": 0.0
+  },
+  {
+   "sizeUsd": 1389.867,
+   "liquidationFeeUsd": 2.66931,
+   "closeFeesUsd": 0.973286,
+   "lossUsd": 1.916951,
+   "originalCollateralUsd": 5.559547,
+   "returnedUsd": 0.0
+  },
+  {
+   "sizeUsd": 2375.572,
+   "liquidationFeeUsd": 4.70011,
+   "closeFeesUsd": 1.663125,
+   "lossUsd": 3.49199,
+   "originalCollateralUsd": 9.855225,
+   "returnedUsd": 0.0
+  },
+  {
+   "sizeUsd": 9396.07725,
+   "liquidationFeeUsd": 18.693006,
+   "closeFeesUsd": 6.577622,
+   "lossUsd": 13.680966,
+   "originalCollateralUsd": 38.951594,
+   "returnedUsd": 0.0
+  },
+  {
+   "sizeUsd": 5740.750501,
+   "liquidationFeeUsd": 11.3736,
+   "closeFeesUsd": 4.029313,
+   "lossUsd": 64.201529,
+   "originalCollateralUsd": 79.604442,
+   "returnedUsd": 0.0
+  },
+  {
+   "sizeUsd": 1818.304446,
+   "liquidationFeeUsd": 3.582626,
+   "closeFeesUsd": 1.291283,
+   "lossUsd": 7.659326,
+   "originalCollateralUsd": 12.533235,
+   "returnedUsd": 0.0
+  },
+  {
+   "sizeUsd": 7441.0631,
+   "liquidationFeeUsd": 14.481637,
+   "closeFeesUsd": 5.247394,
+   "lossUsd": 54.978618,
+   "originalCollateralUsd": 74.707649,
+   "returnedUsd": 0.0
+  },
+  {
+   "sizeUsd": 1375.0181,
+   "liquidationFeeUsd": 2.658354,
+   "closeFeesUsd": 0.966142,
+   "lossUsd": 18.973889,
+   "originalCollateralUsd": 22.598385,
+   "returnedUsd": 0.0
+  },
+  {
+   "sizeUsd": 6407.474306,
+   "liquidationFeeUsd": 12.478033,
+   "closeFeesUsd": 4.513708,
+   "lossUsd": 78.433025,
+   "originalCollateralUsd": 95.424766,
+   "returnedUsd": 0.0
+  },
+  {
+   "sizeUsd": 1197.374,
+   "liquidationFeeUsd": 2.364934,
+   "closeFeesUsd": 0.841824,
+   "lossUsd": 20.755747,
+   "originalCollateralUsd": 23.962505,
+   "returnedUsd": 0.0
+  },
+  {
+   "sizeUsd": 1050.188043,
+   "liquidationFeeUsd": 2.033884,
+   "closeFeesUsd": 0.74544,
+   "lossUsd": 7.492917,
+   "originalCollateralUsd": 10.272241,
+   "returnedUsd": 0.0
+  },
+  {
+   "sizeUsd": 18459.4157,
+   "liquidationFeeUsd": 36.162731,
+   "closeFeesUsd": 12.979739,
+   "lossUsd": 320.495557,
+   "originalCollateralUsd": 369.638027,
+   "returnedUsd": 0.0
+  },
+  {
+   "sizeUsd": 3545.875725,
+   "liquidationFeeUsd": 6.89052,
+   "closeFeesUsd": 2.489603,
+   "lossUsd": 38.048226,
+   "originalCollateralUsd": 47.428349,
+   "returnedUsd": 0.0
+  },
+  {
+   "sizeUsd": 6495.5137,
+   "liquidationFeeUsd": 12.124835,
+   "closeFeesUsd": 4.579663,
+   "lossUsd": 48.591503,
+   "originalCollateralUsd": 65.296001,
+   "returnedUsd": 0.0
+  },
+  {
+   "sizeUsd": 6502.8678,
+   "liquidationFeeUsd": 12.781409,
+   "closeFeesUsd": 4.58094,
+   "lossUsd": 48.004611,
+   "originalCollateralUsd": 65.36696,
+   "returnedUsd": 0.0
+  },
+  {
+   "sizeUsd": 1233.9742,
+   "liquidationFeeUsd": 2.356142,
+   "closeFeesUsd": 0.867526,
+   "lossUsd": 21.491248,
+   "originalCollateralUsd": 24.714916,
+   "returnedUsd": 0.0
+  },
+  {
+   "sizeUsd": 1864.200301,
+   "liquidationFeeUsd": 3.580649,
+   "closeFeesUsd": 1.306644,
+   "lossUsd": 6.90568,
+   "originalCollateralUsd": 11.792973,
+   "returnedUsd": 0.0
+  },
+  {
+   "sizeUsd": 20885.362306,
+   "liquidationFeeUsd": 41.768416,
+   "closeFeesUsd": 14.77959,
+   "lossUsd": 84.961619,
+   "originalCollateralUsd": 141.509625,
+   "returnedUsd": 0.0
+  },
+  {
+   "sizeUsd": 1055.468755,
+   "liquidationFeeUsd": 2.045302,
+   "closeFeesUsd": 0.741592,
+   "lossUsd": 16.432526,
+   "originalCollateralUsd": 19.21942,
+   "returnedUsd": 0.0
+  },
+  {
+   "sizeUsd": 2393.924,
+   "liquidationFeeUsd": 4.706408,
+   "closeFeesUsd": 1.676243,
+   "lossUsd": 3.547421,
+   "originalCollateralUsd": 9.930072,
+   "returnedUsd": 0.0
+  }
+ ],
+ "gmtrade": [
+  {
+   "sizeUsd": 10852.452871561749,
+   "liquidationFeeUsd": 5.426226833727,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 20.143122485651,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 13543.035962280817,
+   "liquidationFeeUsd": 6.771518229162,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 26.314948644450002,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 7147.586520000001,
+   "liquidationFeeUsd": 3.57379368831,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 64.056693044295,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 6680.951519999999,
+   "liquidationFeeUsd": 3.3404759453910002,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 12.329028526854001,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 9530.0,
+   "liquidationFeeUsd": 4.765000441591,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 17.587152831495,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 49875.0,
+   "liquidationFeeUsd": 14.962500480776,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 33.562800574356004,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 6580.279651532164,
+   "liquidationFeeUsd": 3.290140255248,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 11.9395380562,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 7598.000000000001,
+   "liquidationFeeUsd": 3.7990000575450003,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 15.0743785689,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 18000.0,
+   "liquidationFeeUsd": 9.00000093489,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 22.315823993715,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5500.0,
+   "liquidationFeeUsd": 2.75000023011,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 6.81873035865,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5677.0,
+   "liquidationFeeUsd": 2.8385007069299997,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 7.1056079719800005,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 6823.0,
+   "liquidationFeeUsd": 3.411500997765,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 12.361596175005,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 7841.000000000001,
+   "liquidationFeeUsd": 3.9205007291099996,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 8.658869933490001,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5000.0,
+   "liquidationFeeUsd": 2.500000493973,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 6.4729478100149995,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 9022.02264,
+   "liquidationFeeUsd": 4.511011949583,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 13.716903838776,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5000.0,
+   "liquidationFeeUsd": 2.500000493973,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 39.413149661031,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 16099.999999999998,
+   "liquidationFeeUsd": 8.050000429039,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 13.818793205602,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5702.0186732019765,
+   "liquidationFeeUsd": 2.851009591095,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 8.881732008565,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5000.0,
+   "liquidationFeeUsd": 2.5000004934719997,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 7.653517650692,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5757.0,
+   "liquidationFeeUsd": 2.878500189003,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 10.409536086583,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 6010.0,
+   "liquidationFeeUsd": 3.0050007371459997,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 8.893596403450001,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 27497.999999999996,
+   "liquidationFeeUsd": 13.749000765198,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 21.193986051583,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 22052.52288,
+   "liquidationFeeUsd": 11.026262439684,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 35.915673770094,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 6000.0,
+   "liquidationFeeUsd": 3.000000991198,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 11.371240919829999,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5290.0,
+   "liquidationFeeUsd": 2.64500044674,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 7.194549802799,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 6300.0,
+   "liquidationFeeUsd": 3.150000528254,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 11.393521259239,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 22382.53140165475,
+   "liquidationFeeUsd": 11.191266047815,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 32.436965508386,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 2620.146272261024,
+   "liquidationFeeUsd": 1.31007318286,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 3.584422185145,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 19741.761840130457,
+   "liquidationFeeUsd": 9.870881558798,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 37.85107023156,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 49875.0,
+   "liquidationFeeUsd": 14.962500817739999,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 33.588287041428,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 6699.999999999999,
+   "liquidationFeeUsd": 3.350000298372,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 11.1365549904,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 11653.0,
+   "liquidationFeeUsd": 5.826500697688,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 22.441721193232,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 8150.327127860986,
+   "liquidationFeeUsd": 4.075163871625,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 13.64421333373,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 6920.0,
+   "liquidationFeeUsd": 3.4600000992199997,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 11.58456222896,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 7700.000000000001,
+   "liquidationFeeUsd": 3.8500002491300003,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 13.114220283744999,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 48080.55975,
+   "liquidationFeeUsd": 14.424168308668,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 32.757072625384,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 9458.28946226657,
+   "liquidationFeeUsd": 4.729145466951,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 4.977299415222,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 491.4926190406014,
+   "liquidationFeeUsd": 0.24574672896,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 0.649825907506,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 4279.664771753767,
+   "liquidationFeeUsd": 2.1398328915300002,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 1.51082887716,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 7980.0,
+   "liquidationFeeUsd": 3.9900001392160003,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 29.308446676001996,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 16095.734325223224,
+   "liquidationFeeUsd": 4.828721081456,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 148.65195921657,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 21686.13335101764,
+   "liquidationFeeUsd": 6.505840892756,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 200.03878123712397,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 13000.0,
+   "liquidationFeeUsd": 3.900000199984,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 123.54972490005599,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 92802.81686558564,
+   "liquidationFeeUsd": 27.840845112719997,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 64.018793865306,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 7675.0,
+   "liquidationFeeUsd": 2.302500277311,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 72.648900154014,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 79141.93324117229,
+   "liquidationFeeUsd": 23.742580314854,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 55.08112426542,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 8204.83008,
+   "liquidationFeeUsd": 2.46144969269,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 77.559493200595,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5909.409777296767,
+   "liquidationFeeUsd": 1.7728237280599999,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 56.57822277657,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 78543.6616788211,
+   "liquidationFeeUsd": 23.563098675735,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 53.89001942064,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 19950.0,
+   "liquidationFeeUsd": 9.97500039744,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 24.904083528288,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 82394.39036985356,
+   "liquidationFeeUsd": 24.718317407795,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 54.92092939398,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5931.971119974688,
+   "liquidationFeeUsd": 2.965985707729,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 11.771086609966,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5334.0,
+   "liquidationFeeUsd": 2.667000343737,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 37.125321264729,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 10902.947830624365,
+   "liquidationFeeUsd": 5.4514748146250005,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 9.82994661733,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 18700.0,
+   "liquidationFeeUsd": 9.350000802927,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 148.32670044807,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 29331.296515171012,
+   "liquidationFeeUsd": 14.665649005578,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 42.77360835681,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 9424.859870991551,
+   "liquidationFeeUsd": 4.7124307252460005,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 2.47176516932,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 7999.999999999999,
+   "liquidationFeeUsd": 4.00000098839,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 25.021118067417998,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 7420.000000000001,
+   "liquidationFeeUsd": 3.7100003292,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 12.972052453007999,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 18000.0,
+   "liquidationFeeUsd": 9.000000980166,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 5.097267560316,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5882.183921463438,
+   "liquidationFeeUsd": 2.94109235166,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 55.651779162836995,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5743.549946711249,
+   "liquidationFeeUsd": 2.87177586837,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 25.628463081394003,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 27000.0,
+   "liquidationFeeUsd": 8.100000943347,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 18.653221841715002,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 6984.000000000001,
+   "liquidationFeeUsd": 2.095200726612,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 4.852619392134,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 10720.0,
+   "liquidationFeeUsd": 3.2160009137279997,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 7.4484545208899995,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 6700.0,
+   "liquidationFeeUsd": 3.3500009341999997,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 12.391873894740002,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 21074.0,
+   "liquidationFeeUsd": 10.53700061336,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 38.40055716924,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 32210.000000000004,
+   "liquidationFeeUsd": 16.10500098416,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 58.41399289592,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 34171.0,
+   "liquidationFeeUsd": 10.25130023292,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 15.556700574679999,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 49875.0,
+   "liquidationFeeUsd": 14.96250094383,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 28.55754332465,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 13146.52448208793,
+   "liquidationFeeUsd": 6.573262337565,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 25.210446904167,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 8800.0,
+   "liquidationFeeUsd": 2.64000069246,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 6.07956982062,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5000.0,
+   "liquidationFeeUsd": 1.5000009842920001,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 3.4740986057940004,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 10152.0,
+   "liquidationFeeUsd": 3.045600041056,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 6.26650840056,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 13329.999999999998,
+   "liquidationFeeUsd": 3.999000019236,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 8.228184204503,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 12700.0,
+   "liquidationFeeUsd": 6.350000647186,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 23.046755007981,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 49570.0,
+   "liquidationFeeUsd": 14.871000119475,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 28.37190004845,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 9727.0,
+   "liquidationFeeUsd": 2.918100243075,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 5.50956565725,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 40323.97841040082,
+   "liquidationFeeUsd": 12.097193620575,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 22.840281251175,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 6000.0,
+   "liquidationFeeUsd": 1.80000057894,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 3.269264881256,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 10000.0,
+   "liquidationFeeUsd": 3.0000009649000003,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 5.82048631958,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5710.0,
+   "liquidationFeeUsd": 2.855000626628,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 11.10175588086,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 7176.015129765344,
+   "liquidationFeeUsd": 3.588008453232,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 10.827109545868,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 86229.5609732095,
+   "liquidationFeeUsd": 25.868868860396002,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 50.54065601958,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 23386.263126831716,
+   "liquidationFeeUsd": 11.693132005339999,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 34.011804328376,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 11000.0,
+   "liquidationFeeUsd": 5.50000093574,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 16.041394342284,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 6968.000000000001,
+   "liquidationFeeUsd": 3.484000687284,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 12.340792050500001,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 10805.737030117307,
+   "liquidationFeeUsd": 5.402869427076,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 20.819999197216,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 93670.95786732373,
+   "liquidationFeeUsd": 28.10128819032,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 25.616890639239998,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5401.0,
+   "liquidationFeeUsd": 2.700500239728,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 7.721855510296,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 76649.5833888753,
+   "liquidationFeeUsd": 22.994875204308,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 50.228834964756004,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 61683.80107650269,
+   "liquidationFeeUsd": 18.505141058402,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 38.765490932624,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 75529.30125439267,
+   "liquidationFeeUsd": 22.658790939345,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 46.18819574658,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 72684.01981778437,
+   "liquidationFeeUsd": 21.805206781952,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 50.83780672599,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 17850.0,
+   "liquidationFeeUsd": 8.925000089946,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 60.812972084281,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 24700.0,
+   "liquidationFeeUsd": 12.350000568918999,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 35.261582580441,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 32053.046396358528,
+   "liquidationFeeUsd": 16.026523407726,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 40.242438803166,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 6404.68468,
+   "liquidationFeeUsd": 3.202343050612,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 28.594209842077003,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 32493.90061800111,
+   "liquidationFeeUsd": 16.246950888446,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 51.514644066953,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 6400.0,
+   "liquidationFeeUsd": 3.200000184751,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 5.489198219187,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 6200.000000000001,
+   "liquidationFeeUsd": 3.10000027651,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 6.879625420511999,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 11200.0,
+   "liquidationFeeUsd": 5.600000694784,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 11.456482246876,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 9272.438158990251,
+   "liquidationFeeUsd": 4.6362196945120004,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 34.579100158107,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5470.041532512754,
+   "liquidationFeeUsd": 1.641013169589,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 3.56138215008,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 28700.0,
+   "liquidationFeeUsd": 8.610000206334,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 19.755805277238,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 12900.0,
+   "liquidationFeeUsd": 3.8700003818999997,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 8.989873256700001,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 7940.000000000001,
+   "liquidationFeeUsd": 2.382000628662,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 5.552552028228,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 8531.339261814428,
+   "liquidationFeeUsd": 4.26566992196,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 75.982824902044,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 7999.999999999999,
+   "liquidationFeeUsd": 2.400000962375,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 5.571983415,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 9286.481226306016,
+   "liquidationFeeUsd": 2.7859447133749997,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 6.216343859875,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 20000.0,
+   "liquidationFeeUsd": 6.000000931199001,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 12.048892630526002,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 9284.163882240638,
+   "liquidationFeeUsd": 2.785249946364,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 5.538030367339,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 8970.0,
+   "liquidationFeeUsd": 2.6910000321839997,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 5.665316746239,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 30000.0,
+   "liquidationFeeUsd": 9.00000085699,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 20.954194438789997,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 6000.0,
+   "liquidationFeeUsd": 3.000000944376,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 11.515519676304,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 12337.000000000002,
+   "liquidationFeeUsd": 6.168500351133999,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 24.538134982261997,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 51576.42525972534,
+   "liquidationFeeUsd": 25.788213014415,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 101.28610275852,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5082.0,
+   "liquidationFeeUsd": 2.5410004592,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 9.79070890354,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5000.0,
+   "liquidationFeeUsd": 2.5000004444229997,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 9.631810646346,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 9045.769414389939,
+   "liquidationFeeUsd": 4.522885094847,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 36.338347764626995,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 22500.0,
+   "liquidationFeeUsd": 6.750000405954,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 12.459264633270001,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5478.9321351753315,
+   "liquidationFeeUsd": 2.739466498944,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 6.222279966252,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 20211.0,
+   "liquidationFeeUsd": 10.105500381504001,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 7.220829604936,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 21412.0,
+   "liquidationFeeUsd": 10.706000404815,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 41.997360499605,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 8600.0,
+   "liquidationFeeUsd": 4.300000529471999,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 6.75985462784,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 11731.4284,
+   "liquidationFeeUsd": 5.8657143699,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 106.30028090879999,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 6300.0,
+   "liquidationFeeUsd": 3.150000913834,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 7.426298301049,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 46847.052360323956,
+   "liquidationFeeUsd": 23.423526414469,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 68.987956498727,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 19081.5956,
+   "liquidationFeeUsd": 9.540798482468,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 34.886489852135995,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 2447.999922882196,
+   "liquidationFeeUsd": 1.224000793636,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 2.444599954688,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 9487.0,
+   "liquidationFeeUsd": 2.846100741201,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 5.570501749119,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 7659.999999999999,
+   "liquidationFeeUsd": 2.298000490641,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 4.498682590143,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 18470.0,
+   "liquidationFeeUsd": 5.541000965055,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 12.450083792930998,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 24296.116554662894,
+   "liquidationFeeUsd": 7.28883543033,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 16.534740516813,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 50999.99999999999,
+   "liquidationFeeUsd": 15.300000118188,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 34.597956411648,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 10000.0,
+   "liquidationFeeUsd": 3.000000964248,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 4.018983883002,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 16914.0,
+   "liquidationFeeUsd": 8.45700052533,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 148.14516323552402,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 7200.0,
+   "liquidationFeeUsd": 3.6000004970790003,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 65.47659258546,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 18100.0,
+   "liquidationFeeUsd": 5.430000496603999,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 11.574722794916001,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 2906.1523340048184,
+   "liquidationFeeUsd": 1.45307620286,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 3.255097820225,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 19485.0,
+   "liquidationFeeUsd": 5.845500333275,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 13.42349875719,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5600.0,
+   "liquidationFeeUsd": 2.800000923605,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 19.549070870995,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 11789.090134657401,
+   "liquidationFeeUsd": 3.5367274546829996,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 8.15994046953,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 30000.0,
+   "liquidationFeeUsd": 9.000000884966,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 18.941205401902,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5000.0,
+   "liquidationFeeUsd": 1.5000004629480002,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 3.396270701772,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 6172.869395994581,
+   "liquidationFeeUsd": 1.851861212136,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 3.92997289737,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 13400.0,
+   "liquidationFeeUsd": 4.020000760776,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 8.369766740283,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 120000.0,
+   "liquidationFeeUsd": 36.000000112479,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 83.606989641474,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 20000.0,
+   "liquidationFeeUsd": 6.000000851949,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 12.852117900648,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 8262.0,
+   "liquidationFeeUsd": 2.47860079857,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 5.756348111436,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5889.507519999999,
+   "liquidationFeeUsd": 2.944754600931,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 24.468777798659996,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 7000.0,
+   "liquidationFeeUsd": 3.5000004136500005,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 23.987676343449,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 6936.0,
+   "liquidationFeeUsd": 3.46800032118,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 7.6512470870669995,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 26088.0,
+   "liquidationFeeUsd": 7.8264000925440005,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 16.205648411456,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5000.0,
+   "liquidationFeeUsd": 2.500000958912,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 21.661330994688,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 7981.0,
+   "liquidationFeeUsd": 3.9905001505919997,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 72.612204448,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 6438.327582647354,
+   "liquidationFeeUsd": 3.219163894272,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 59.890546028736004,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 6000.0,
+   "liquidationFeeUsd": 3.00000096807,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 26.347698907461,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 6899.999999999999,
+   "liquidationFeeUsd": 2.070000767958,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 4.717947001401,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 7832.0,
+   "liquidationFeeUsd": 3.916000610388,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 31.722705224781,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 8925.99224,
+   "liquidationFeeUsd": 4.462996264031999,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 33.420700313271,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 11400.0,
+   "liquidationFeeUsd": 5.700000766431,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 19.778690397299,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 36244.79085412797,
+   "liquidationFeeUsd": 18.122395721202,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 71.531289484722,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 8142.189252226452,
+   "liquidationFeeUsd": 4.071094954812001,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 35.19942345387,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 7980.0,
+   "liquidationFeeUsd": 3.99000017862,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 35.400045849936,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 8410.48309317995,
+   "liquidationFeeUsd": 2.5231451838949996,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 5.815650193626,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 19791.0,
+   "liquidationFeeUsd": 5.937300149088,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 13.703198249055001,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 96855.5029812,
+   "liquidationFeeUsd": 29.056651731185,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 64.31441627715,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 14554.36186781896,
+   "liquidationFeeUsd": 7.277180979564,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 19.146592944612,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 81851.61767851085,
+   "liquidationFeeUsd": 24.555485721095998,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 56.2893200968,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 14562.683582508187,
+   "liquidationFeeUsd": 7.281342530068001,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 13.976135414339998,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 7999.999999999999,
+   "liquidationFeeUsd": 2.40000097085,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 5.01660511273,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 25760.0,
+   "liquidationFeeUsd": 7.728000826390001,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 16.77018607659,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 25117.828299708413,
+   "liquidationFeeUsd": 7.53534902042,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 16.3023765413,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 49875.0,
+   "liquidationFeeUsd": 14.96250077244,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 34.31681235632,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 50000.00000000001,
+   "liquidationFeeUsd": 15.000000754112,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 33.116678522496,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 52000.0,
+   "liquidationFeeUsd": 15.600000944256,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 35.183864888768,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 55642.00000000001,
+   "liquidationFeeUsd": 16.692600073664,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 37.86824224448,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 80000.0,
+   "liquidationFeeUsd": 24.000000606656,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 52.669480443455996,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5836.0,
+   "liquidationFeeUsd": 2.918000477609,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 7.1219681721259995,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 23827.0,
+   "liquidationFeeUsd": 11.913500955428,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 28.148031692133,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5933.0,
+   "liquidationFeeUsd": 2.966500056038,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 10.563926471920999,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 6880.0,
+   "liquidationFeeUsd": 3.4400005993689997,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 12.190653544593,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5823.911798041383,
+   "liquidationFeeUsd": 2.911956402494,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 9.04094652351,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 10000.0,
+   "liquidationFeeUsd": 5.0000008828019995,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 15.250268351894,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 10432.0,
+   "liquidationFeeUsd": 5.216000829753,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 14.422001096176,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5683.0,
+   "liquidationFeeUsd": 2.841500183945,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 10.14333783183,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 6000.0,
+   "liquidationFeeUsd": 3.00000092962,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 10.631376150541,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 9104.352662163821,
+   "liquidationFeeUsd": 4.552176410431,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 75.069217652135,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5837.1622800000005,
+   "liquidationFeeUsd": 2.918581388716,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 48.12572563723,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5800.0,
+   "liquidationFeeUsd": 2.900000033862,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 50.649646748304,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 75774.36372181508,
+   "liquidationFeeUsd": 22.732309902807,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 48.862543641627006,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 13337.33804,
+   "liquidationFeeUsd": 6.668669301056,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 109.526972752768,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 7076.074880000001,
+   "liquidationFeeUsd": 3.538038073152,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 11.171413875968,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 14386.49312,
+   "liquidationFeeUsd": 7.193247146496,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 22.744429340352,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 23788.0,
+   "liquidationFeeUsd": 11.894000246464001,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 46.335393550812,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 9466.0,
+   "liquidationFeeUsd": 4.733000536716,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 18.506346559496002,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 13779.987255705446,
+   "liquidationFeeUsd": 6.88999410148,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 125.06322361204,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 8219.999999999998,
+   "liquidationFeeUsd": 4.110000961059,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 25.199229984507,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 6527.112640000001,
+   "liquidationFeeUsd": 3.2635571967840002,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 48.717007170822,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 11376.64896,
+   "liquidationFeeUsd": 5.68832524716,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 84.85123823379,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 10261.0,
+   "liquidationFeeUsd": 5.1305006875979995,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 75.150431195376,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 6909.0,
+   "liquidationFeeUsd": 3.454500935715,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 4.233770484232,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5684.900756005999,
+   "liquidationFeeUsd": 2.842450471449,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 8.871763156423999,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 10980.120825103457,
+   "liquidationFeeUsd": 5.490060809021999,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 8.791362655339999,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 28166.624021096548,
+   "liquidationFeeUsd": 14.083312798239,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 23.453890613965,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5000.0,
+   "liquidationFeeUsd": 2.500000946564,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 9.276444441346,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5000.0,
+   "liquidationFeeUsd": 2.500000946564,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 9.05684250791,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 10410.0,
+   "liquidationFeeUsd": 5.205000958894,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 18.856350570815998,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 9899.999999999998,
+   "liquidationFeeUsd": 4.950000361632,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 75.893083820856,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 7699.999999999999,
+   "liquidationFeeUsd": 3.8500001701680002,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 54.041140961064,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 93693.35555487525,
+   "liquidationFeeUsd": 28.108007277672,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 54.934680322679995,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 6899.999999999999,
+   "liquidationFeeUsd": 3.450000373248,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 61.859989841807995,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 6447.0,
+   "liquidationFeeUsd": 3.223500307008,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 61.108156009008,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 7000.0,
+   "liquidationFeeUsd": 3.500000972808,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 64.672077356328,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 6040.0,
+   "liquidationFeeUsd": 3.020000503424,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 11.889395119649999,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 6000.0,
+   "liquidationFeeUsd": 3.0000009834980004,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 11.786895705168,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5085.0,
+   "liquidationFeeUsd": 2.542500841014,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 10.009535239576,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 6719.999999999999,
+   "liquidationFeeUsd": 3.3600003415740005,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 13.201327029504,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 16982.469756552517,
+   "liquidationFeeUsd": 8.491235111184,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 74.004293743296,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 59014.71448561747,
+   "liquidationFeeUsd": 17.704415257383,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 40.501067960280004,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 9975.0,
+   "liquidationFeeUsd": 4.987500003138,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 32.369196133711,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 9164.763168253077,
+   "liquidationFeeUsd": 4.582381878646,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 35.451135421834,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 16340.4403918035,
+   "liquidationFeeUsd": 8.17022033008,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 31.38467302528,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 7590.000000000001,
+   "liquidationFeeUsd": 3.795000074727,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 32.80998022392,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 9880.0,
+   "liquidationFeeUsd": 4.940000068592,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 43.31780113356,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 10580.0,
+   "liquidationFeeUsd": 5.290000529138,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 39.926615808158,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 7870.7437858900985,
+   "liquidationFeeUsd": 3.9353722957160002,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 27.417113859502,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 16745.340519675487,
+   "liquidationFeeUsd": 8.372671151632,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 22.424201640464,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 17965.222857947763,
+   "liquidationFeeUsd": 8.982611819400999,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 22.621309755869,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 3711.2658400000005,
+   "liquidationFeeUsd": 1.11338051467,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 35.980829673319995,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5100.0,
+   "liquidationFeeUsd": 1.530000499352,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 48.299715582996,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5662.16965129492,
+   "liquidationFeeUsd": 2.8310856416109997,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 11.024534254645001,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 19950.0,
+   "liquidationFeeUsd": 9.975000959471,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 37.568268723728,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 8488.4026,
+   "liquidationFeeUsd": 2.546520963504,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 80.028732459888,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 10000.0,
+   "liquidationFeeUsd": 3.000000979746,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 6.9588473277239995,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 73000.0,
+   "liquidationFeeUsd": 21.900000398112,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 48.338681041088,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 31999.999999999996,
+   "liquidationFeeUsd": 9.600000311488,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 20.982234512096,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 6700.0,
+   "liquidationFeeUsd": 3.3500001844960003,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 7.262828094104,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5000.0,
+   "liquidationFeeUsd": 2.5000009883720002,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 5.421805292168,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 33121.68843979893,
+   "liquidationFeeUsd": 16.560844603719,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 53.364644743809,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 83697.2085037841,
+   "liquidationFeeUsd": 41.848604786634,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 29.910625168990002,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 18208.798906020278,
+   "liquidationFeeUsd": 9.104400234258,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 33.756912919242005,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5922.044841128005,
+   "liquidationFeeUsd": 2.9610226728990003,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 10.632818273295,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5200.0,
+   "liquidationFeeUsd": 2.600000361885,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 9.336414157176,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 9000.0,
+   "liquidationFeeUsd": 4.500000434055,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 16.159172503512,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5300.0,
+   "liquidationFeeUsd": 2.650000311159,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 9.515954430174,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 11573.01402389881,
+   "liquidationFeeUsd": 5.786507747832,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 22.79093196351,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 19200.0,
+   "liquidationFeeUsd": 5.760000955542,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 12.979763258585999,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 9640.000000000002,
+   "liquidationFeeUsd": 4.82000081992,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 16.482530173824,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 7300.000000000001,
+   "liquidationFeeUsd": 3.650000740096,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 14.55379187616,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 7500.0,
+   "liquidationFeeUsd": 3.750000938432,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 13.308388308224,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 17323.0,
+   "liquidationFeeUsd": 8.661500186048,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 31.28653981024,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5250.0,
+   "liquidationFeeUsd": 2.625000336522,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 10.246401035439,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5287.0,
+   "liquidationFeeUsd": 2.64350009778,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 9.760519834179,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 9374.0,
+   "liquidationFeeUsd": 4.687000804272,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 17.23143474408,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 8330.0,
+   "liquidationFeeUsd": 4.1650008116479995,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 16.136201301824002,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 6453.41544,
+   "liquidationFeeUsd": 3.226708614777,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 12.144427995063001,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 6700.0,
+   "liquidationFeeUsd": 3.3500008101059997,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 12.898381923108001,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 7265.216187862897,
+   "liquidationFeeUsd": 3.6326084025510004,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 9.919180272447,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 9050.0,
+   "liquidationFeeUsd": 2.7150005825,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 6.287464968625001,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 88848.44219904588,
+   "liquidationFeeUsd": 26.654532897884,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 61.484689392056005,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 30000.0,
+   "liquidationFeeUsd": 9.000000936412,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 20.789814508876,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 7858.722005327393,
+   "liquidationFeeUsd": 3.92936132565,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 11.50939206148,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 7999.999999999999,
+   "liquidationFeeUsd": 2.40000098817,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 76.13263734231,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 12725.14244,
+   "liquidationFeeUsd": 3.8175433891710004,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 121.411915157921,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 10000.0,
+   "liquidationFeeUsd": 5.0000009314380005,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 11.241939539165001,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5000.0,
+   "liquidationFeeUsd": 2.500000968528,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 5.922963553776,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 12400.000000000002,
+   "liquidationFeeUsd": 6.200000528952001,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 14.422909583528998,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 28745.849054337534,
+   "liquidationFeeUsd": 14.372925193634,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 34.126500940225,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 23600.000000000004,
+   "liquidationFeeUsd": 11.80000011271,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 24.315896653032,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 8199.999999999998,
+   "liquidationFeeUsd": 4.100000656431,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 12.014758352412,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 4747.277235111241,
+   "liquidationFeeUsd": 2.3736396123,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 5.6824726959000005,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 10700.0,
+   "liquidationFeeUsd": 5.350000488689,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 14.598173828248,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 6300.0,
+   "liquidationFeeUsd": 3.150000315212,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 1.643328449928,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 6650.0,
+   "liquidationFeeUsd": 3.32500020974,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 2.59358967375,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 19480.0,
+   "liquidationFeeUsd": 9.740000703684,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 3.7489070614080005,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 49875.0,
+   "liquidationFeeUsd": 14.962500044412002,
+   "marketLiquidationFeeFactor": 0.0003,
+   "returnedUsd": 28.976427775592,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 33480.749409963726,
+   "liquidationFeeUsd": 16.740374819936,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 48.43228251872,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 26000.0,
+   "liquidationFeeUsd": 13.000000658666,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 26.842168864083998,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 23475.281010876584,
+   "liquidationFeeUsd": 11.737641194034,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 15.010793857388,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5376.0,
+   "liquidationFeeUsd": 2.688000646584,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 4.0472700762719995,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5656.0,
+   "liquidationFeeUsd": 2.8280007143190002,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 7.466794030728001,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5309.483899525453,
+   "liquidationFeeUsd": 2.654742601512,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 0.702895376052,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 7999.999999999999,
+   "liquidationFeeUsd": 4.0000009523669995,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 0.986693438691,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 17180.0,
+   "liquidationFeeUsd": 8.590000587867,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 2.244400333695,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 4564.703509759204,
+   "liquidationFeeUsd": 2.2823524793080003,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 19.49985378832,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 13583.866755759534,
+   "liquidationFeeUsd": 6.791933391963999,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 60.72788567994,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 6128.56244,
+   "liquidationFeeUsd": 3.064281372126,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 8.204363770824,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 18300.0,
+   "liquidationFeeUsd": 9.15000017256,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 2.714943598848,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5000.0,
+   "liquidationFeeUsd": 2.500000478331,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 20.909473238126,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 4963.220716832033,
+   "liquidationFeeUsd": 2.481610439268,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 5.337000879796,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 36261.466383426225,
+   "liquidationFeeUsd": 18.130733915712,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 52.161496695111,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 17380.0,
+   "liquidationFeeUsd": 8.690000382708,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 14.665086309819,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 8240.0,
+   "liquidationFeeUsd": 4.12000075006,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 15.71722791473,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 7008.89762062137,
+   "liquidationFeeUsd": 3.5044495405440004,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 8.705747168032001,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5000.0,
+   "liquidationFeeUsd": 2.500000976864,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 5.89276923984,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 4937.163566393019,
+   "liquidationFeeUsd": 2.46858262164,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 6.810712852059999,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 5000.0,
+   "liquidationFeeUsd": 2.5000009536239998,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 3.21754235472,
+   "sizeAfterUsd": 0.0
+  },
+  {
+   "sizeUsd": 6000.0,
+   "liquidationFeeUsd": 3.0000009230400004,
+   "marketLiquidationFeeFactor": 0.0005,
+   "returnedUsd": 6.860351168159999,
+   "sizeAfterUsd": 0.0
+  }
+ ],
+ "marginfi": {
+  "feeState": "P+AQVcEk69wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAj8L1KFwPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+  "feeChange": "2026-10-12",
+  "events": [
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 92.1409,
+    "premiumUsd": 9.1133
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 80.9439,
+    "premiumUsd": 8.0055
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 440.974,
+    "premiumUsd": 43.613
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 157.1295,
+    "premiumUsd": 15.5402
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 85.2979,
+    "premiumUsd": 8.0794
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 366.538,
+    "premiumUsd": 35.6433
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 119.588,
+    "premiumUsd": 11.6
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 57.6938,
+    "premiumUsd": 5.706
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 402.7882,
+    "premiumUsd": 39.8642
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 64.2332,
+    "premiumUsd": 6.3569
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 165.419,
+    "premiumUsd": 16.059
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 73.0294,
+    "premiumUsd": 7.0838
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 58.5969,
+    "premiumUsd": 5.806
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 130.3284,
+    "premiumUsd": 12.6372
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 342.3772,
+    "premiumUsd": 33.8675
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 1033.9339,
+    "premiumUsd": 100.3672
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 134.9409,
+    "premiumUsd": 13.1033
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 185.0645,
+    "premiumUsd": 18.3033
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 109.1528,
+    "premiumUsd": 5.6787
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 95.605,
+    "premiumUsd": 9.4638
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 60.8677,
+    "premiumUsd": 5.9086
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 461.9677,
+    "premiumUsd": 44.8603
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 59.24,
+    "premiumUsd": 5.8558
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 1864.0482,
+    "premiumUsd": 181.0027
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 128.6946,
+    "premiumUsd": 12.7283
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 70.0028,
+    "premiumUsd": 6.7945
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 111.775,
+    "premiumUsd": 11.0616
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 245.4936,
+    "premiumUsd": 24.2796
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 63.95,
+    "premiumUsd": 6.2186
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 71.9299,
+    "premiumUsd": 7.1151
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 314.7792,
+    "premiumUsd": 31.132
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 244.1681,
+    "premiumUsd": 24.1486
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 402.7422,
+    "premiumUsd": 39.8317
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 2065.8032,
+    "premiumUsd": 204.3505
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 160.802,
+    "premiumUsd": 15.9029
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 74.7579,
+    "premiumUsd": 7.3944
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 52.9365,
+    "premiumUsd": 5.2359
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 88.5358,
+    "premiumUsd": 8.7563
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 110.5066,
+    "premiumUsd": 10.9302
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 113.4378,
+    "premiumUsd": 10.5206
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 89.6965,
+    "premiumUsd": 8.4941
+   },
+   {
+    "month": "2026-09",
+    "afterFeeChange": false,
+    "repaidUsd": 221.9924,
+    "premiumUsd": 21.5328
+   },
+   {
+    "month": "2026-11",
+    "afterFeeChange": true,
+    "repaidUsd": 3162.552,
+    "premiumUsd": 181.265
+   },
+   {
+    "month": "2026-11",
+    "afterFeeChange": true,
+    "repaidUsd": 140.6653,
+    "premiumUsd": 8.046
+   },
+   {
+    "month": "2026-11",
+    "afterFeeChange": true,
+    "repaidUsd": 986.6795,
+    "premiumUsd": 56.5519
+   },
+   {
+    "month": "2026-11",
+    "afterFeeChange": true,
+    "repaidUsd": 211.1598,
+    "premiumUsd": 12.6242
+   },
+   {
+    "month": "2026-11",
+    "afterFeeChange": true,
+    "repaidUsd": 212.4006,
+    "premiumUsd": 12.6936
+   },
+   {
+    "month": "2026-11",
+    "afterFeeChange": true,
+    "repaidUsd": 150.9964,
+    "premiumUsd": 9.0286
+   },
+   {
+    "month": "2026-11",
+    "afterFeeChange": true,
+    "repaidUsd": 111.9958,
+    "premiumUsd": 6.6953
+   },
+   {
+    "month": "2026-11",
+    "afterFeeChange": true,
+    "repaidUsd": 92.3142,
+    "premiumUsd": 5.5189
+   },
+   {
+    "month": "2026-11",
+    "afterFeeChange": true,
+    "repaidUsd": 95.2703,
+    "premiumUsd": 5.696
+   },
+   {
+    "month": "2026-11",
+    "afterFeeChange": true,
+    "repaidUsd": 267.987,
+    "premiumUsd": 15.2747
+   },
+   {
+    "month": "2026-11",
+    "afterFeeChange": true,
+    "repaidUsd": 149.5217,
+    "premiumUsd": 8.9379
+   },
+   {
+    "month": "2026-11",
+    "afterFeeChange": true,
+    "repaidUsd": 177.797,
+    "premiumUsd": 10.6212
+   },
+   {
+    "month": "2026-11",
+    "afterFeeChange": true,
+    "repaidUsd": 129.3532,
+    "premiumUsd": 7.4142
+   },
+   {
+    "month": "2026-11",
+    "afterFeeChange": true,
+    "repaidUsd": 123.4017,
+    "premiumUsd": 7.3751
+   },
+   {
+    "month": "2026-11",
+    "afterFeeChange": true,
+    "repaidUsd": 274.2111,
+    "premiumUsd": 16.3778
+   },
+   {
+    "month": "2026-11",
+    "afterFeeChange": true,
+    "repaidUsd": 249.0054,
+    "premiumUsd": 14.8876
+   },
+   {
+    "month": "2026-11",
+    "afterFeeChange": true,
+    "repaidUsd": 138.8403,
+    "premiumUsd": 8.2979
+   },
+   {
+    "month": "2026-11",
+    "afterFeeChange": true,
+    "repaidUsd": 130.5907,
+    "premiumUsd": 7.8081
+   },
+   {
+    "month": "2026-11",
+    "afterFeeChange": true,
+    "repaidUsd": 159.345,
+    "premiumUsd": 9.1142
+   },
+   {
+    "month": "2026-11",
+    "afterFeeChange": true,
+    "repaidUsd": 94.8645,
+    "premiumUsd": 5.6716
+   },
+   {
+    "month": "2026-11",
+    "afterFeeChange": true,
+    "repaidUsd": 97.6505,
+    "premiumUsd": 5.8204
+   },
+   {
+    "month": "2026-11",
+    "afterFeeChange": true,
+    "repaidUsd": 89.8766,
+    "premiumUsd": 5.3654
+   },
+   {
+    "month": "2026-11",
+    "afterFeeChange": true,
+    "repaidUsd": 91.6631,
+    "premiumUsd": 5.4795
+   },
+   {
+    "month": "2026-11",
+    "afterFeeChange": true,
+    "repaidUsd": 163.7348,
+    "premiumUsd": 9.7838
+   },
+   {
+    "month": "2026-11",
+    "afterFeeChange": true,
+    "repaidUsd": 453.1834,
+    "premiumUsd": 27.0949
+   },
+   {
+    "month": "2026-11",
+    "afterFeeChange": true,
+    "repaidUsd": 206.0428,
+    "premiumUsd": 11.7444
+   },
+   {
+    "month": "2026-11",
+    "afterFeeChange": true,
+    "repaidUsd": 90.5466,
+    "premiumUsd": 5.4136
+   },
+   {
+    "month": "2026-11",
+    "afterFeeChange": true,
+    "repaidUsd": 246.395,
+    "premiumUsd": 14.7071
+   },
+   {
+    "month": "2026-10",
+    "afterFeeChange": false,
+    "repaidUsd": 93.5602,
+    "premiumUsd": 9.0753
+   },
+   {
+    "month": "2026-10",
+    "afterFeeChange": true,
+    "repaidUsd": 575.592,
+    "premiumUsd": 32.7559
+   },
+   {
+    "month": "2026-10",
+    "afterFeeChange": false,
+    "repaidUsd": 183.9553,
+    "premiumUsd": 17.8437
+   },
+   {
+    "month": "2026-10",
+    "afterFeeChange": true,
+    "repaidUsd": 100.3813,
+    "premiumUsd": 5.7217
+   },
+   {
+    "month": "2026-10",
+    "afterFeeChange": true,
+    "repaidUsd": 133.7997,
+    "premiumUsd": 7.6266
+   },
+   {
+    "month": "2026-10",
+    "afterFeeChange": true,
+    "repaidUsd": 25936.0765,
+    "premiumUsd": 1641.976
+   },
+   {
+    "month": "2026-10",
+    "afterFeeChange": false,
+    "repaidUsd": 268.3805,
+    "premiumUsd": 26.0329
+   },
+   {
+    "month": "2026-10",
+    "afterFeeChange": false,
+    "repaidUsd": 218.8732,
+    "premiumUsd": 21.2583
+   },
+   {
+    "month": "2026-10",
+    "afterFeeChange": true,
+    "repaidUsd": 93.4532,
+    "premiumUsd": 5.3268
+   },
+   {
+    "month": "2026-10",
+    "afterFeeChange": false,
+    "repaidUsd": 223.7004,
+    "premiumUsd": 21.6989
+   },
+   {
+    "month": "2026-10",
+    "afterFeeChange": true,
+    "repaidUsd": 170.5195,
+    "premiumUsd": 9.7196
+   },
+   {
+    "month": "2026-10",
+    "afterFeeChange": false,
+    "repaidUsd": 113.7717,
+    "premiumUsd": 11.0359
+   },
+   {
+    "month": "2026-10",
+    "afterFeeChange": false,
+    "repaidUsd": 66.357,
+    "premiumUsd": 6.4366
+   },
+   {
+    "month": "2026-10",
+    "afterFeeChange": false,
+    "repaidUsd": 139.5832,
+    "premiumUsd": 13.5396
+   },
+   {
+    "month": "2026-10",
+    "afterFeeChange": true,
+    "repaidUsd": 152.7384,
+    "premiumUsd": 7.7253
+   },
+   {
+    "month": "2026-10",
+    "afterFeeChange": false,
+    "repaidUsd": 1170.6801,
+    "premiumUsd": 113.6978
+   },
+   {
+    "month": "2026-10",
+    "afterFeeChange": true,
+    "repaidUsd": 6462.9849,
+    "premiumUsd": 409.1843
+   }
+  ]
+ },
+ "jlend": {
+  "byPenaltyBps": {
+   "100": {
+    "n": 628,
+    "rates": {
+     "0.01000": 628
+    }
+   },
+   "300": {
+    "n": 336,
+    "rates": {
+     "0.03000": 336
+    }
+   },
+   "500": {
+    "n": 645,
+    "rates": {
+     "0.05000": 645
+    }
+   }
+  }
+ }
+}
