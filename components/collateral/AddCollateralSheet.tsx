@@ -4,6 +4,7 @@
 // The sign button exists only when the connected wallet owns the position AND the guard and simulation passed.
 // A pasted (not connected) wallet gets the preview and simulation, never the sign button.
 import { useEffect, useMemo, useRef, useState } from "react";
+import { trackAction } from "@/lib/metrics/client";
 import { useWallet } from "@solana/wallet-adapter-react";
 import type { JupiterPosition } from "@/lib/jupiter/positions";
 import type { Custody } from "@/lib/jupiter/layout";
@@ -85,6 +86,8 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose, phase.k]);
   useEffect(() => () => ctrl.current?.abort(), []);
+  // Usage counts (lib/metrics): the sheet opened, a simulation finished, a signed deposit was sent. Counts only.
+  useEffect(() => trackAction("jupiter.preview"), []);
 
   // Watches a signed request; `send` only for a broadcast started in this sheet. Closing the sheet stops watching,
   // never the broadcast; the stored record brings the status back when the sheet is opened again.
@@ -149,6 +152,7 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
       } catch {}
       setNow(Date.now());
       setPhase({ k: "ready", p: { ...prepared, liqAfter } });
+      trackAction("jupiter.simulate");
     } catch (e) {
       if (!ctrl.current.signal.aborted) setPhase({ k: "error", msg: e instanceof Error ? e.message : String(e) });
     }
@@ -187,6 +191,7 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
       setPhase({ k: "error", msg: "This browser blocks local storage, so the app cannot remember the request across a reload and cannot guarantee it will not send a second one. Nothing was sent." });
       return;
     }
+    trackAction("jupiter.sign");
     watch(rec, sendSigned(v.base64), p);
   };
 
