@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { BrandIcon, BrandLockup, BrandMark } from "@/components/ui/Brand";
 import { LOGO_PLAY_SCRIPT, MOTION_SCRIPT } from "@/lib/ui/motion";
 import { THEME_SCRIPT } from "@/lib/ui/theme";
+import { BRAND, TAGLINE } from "@/lib/brand/name";
 
 const css = fs.readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
 const layout = fs.readFileSync(new URL("../app/layout.tsx", import.meta.url), "utf8");
@@ -60,8 +61,9 @@ describe("logo motion", () => {
 
 describe("names", () => {
   it("the site is Krok Labs; the old product name is gone from the shell", () => {
-    expect(layout).toContain('const BRAND = "Krok Labs";');
-    expect(layout).toContain('const TAGLINE = "Liquidation risk cockpit for Solana";');
+    expect(BRAND).toBe("Krok Labs");
+    expect(TAGLINE).toBe("Liquidation risk cockpit for Solana");
+    expect(layout).toContain("siteName: BRAND");
     expect(layout).not.toMatch(/Liquidation Guard/);
   });
 });

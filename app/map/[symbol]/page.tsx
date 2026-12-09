@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import MapView from "@/components/map/MapView";
+import { BRAND } from "@/lib/brand/name";
 import type { MarketSymbol } from "@/lib/jupiter/constants";
 import { waitlistEnv } from "@/lib/waitlist/waitlist";
 
@@ -25,12 +26,12 @@ function mapMeta(symbol: string): { title: string; description: string } {
 export async function generateMetadata({ params }: { params: Promise<{ symbol: string }> }): Promise<Metadata> {
   const { symbol } = await params;
   const { title, description } = mapMeta(symbol);
-  const cardTitle = `${title} · Liquidation Guard`;
+  const cardTitle = `${title} · ${BRAND}`;
   return {
     title,
     description,
     // The og:image itself comes from ./opengraph-image.tsx (file metadata wins over these fields).
-    openGraph: { title: cardTitle, description, type: "website", siteName: "Liquidation Guard" },
+    openGraph: { title: cardTitle, description, type: "website", siteName: BRAND },
     twitter: { card: "summary_large_image", title: cardTitle, description },
   };
 }

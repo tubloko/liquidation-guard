@@ -5,7 +5,7 @@ import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Privacy",
-  description: "What Liquidation Guard stores, what leaves your browser and how to delete it.",
+  description: "What Krok Labs stores, what leaves your browser and how to delete it.",
 };
 
 export default function PrivacyPage() {

@@ -13,6 +13,7 @@ import MarkTicker from "@/components/ui/MarkTicker";
 import { LOGO_PLAY_SCRIPT, MOTION_SCRIPT } from "@/lib/ui/motion";
 import { Github, Layers } from "@/components/ui/icons";
 import { BrandIcon, BrandLockup, BrandMark } from "@/components/ui/Brand";
+import { BRAND, TAGLINE } from "@/lib/brand/name";
 import SiteAnalytics from "@/components/SiteAnalytics";
 import { ButtonLink } from "@/components/ui/Button";
 import Feedback from "@/components/feedback/Feedback";
@@ -21,8 +22,6 @@ import FeedbackLink from "@/components/feedback/FeedbackLink";
 const sans = Geist({ subsets: ["latin"], variable: "--font-sans-loaded", display: "swap" });
 const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-mono-loaded", display: "swap" });
 
-const BRAND = "Krok Labs";
-const TAGLINE = "Liquidation risk cockpit for Solana";
 // Domain stays until the release (docs/release-checklist.md): kroklabs.com replaces it there.
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://solana-liquidation-guard.vercel.app";
 const DESCRIPTION =

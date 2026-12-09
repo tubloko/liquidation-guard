@@ -7,7 +7,7 @@ import { LENDING_PROTOCOLS } from "@/lib/data/lendingSchema";
 
 export const metadata: Metadata = {
   title: "How this is computed",
-  description: "How Liquidation Guard computes liquidation prices, distances, carry, the liquidation map and the lending levels, and how often each number refreshes.",
+  description: "How Krok Labs computes liquidation prices, distances, carry, the liquidation map and the lending levels, and how often each number refreshes.",
 };
 
 export default function MethodPage() {

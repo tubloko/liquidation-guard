@@ -65,10 +65,10 @@ describe("/map/[symbol] metadata", () => {
   it("has its own og: / twitter: title and description (not the site's wallet-cockpit text)", async () => {
     const { generateMetadata } = await import("../app/map/[symbol]/page");
     const m = await generateMetadata({ params: Promise.resolve({ symbol: "sol" }) });
-    expect(m.openGraph?.title).toBe("SOL liquidation map · Liquidation Guard");
+    expect(m.openGraph?.title).toBe("SOL liquidation map · Krok Labs");
     expect(m.openGraph?.description).toContain("Kamino");
     expect((m.twitter as { card?: string })?.card).toBe("summary_large_image");
-    expect(m.twitter?.title).toBe("SOL liquidation map · Liquidation Guard");
+    expect(m.twitter?.title).toBe("SOL liquidation map · Krok Labs");
     const b = await generateMetadata({ params: Promise.resolve({ symbol: "btc" }) });
     expect(b.openGraph?.description).toContain("Jupiter Perps BTC");
   });
