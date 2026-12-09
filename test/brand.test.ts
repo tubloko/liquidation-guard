@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { BrandIcon, BrandLockup, BrandMark } from "@/components/ui/Brand";
 import { LOGO_PLAY_SCRIPT, MOTION_SCRIPT } from "@/lib/ui/motion";
 import { THEME_SCRIPT } from "@/lib/ui/theme";
-import { BRAND, TAGLINE } from "@/lib/brand/name";
+import { BRAND, CHAINS_LINE, TAGLINE } from "@/lib/brand/name";
 
 const css = fs.readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
 const layout = fs.readFileSync(new URL("../app/layout.tsx", import.meta.url), "utf8");
@@ -62,7 +62,10 @@ describe("logo motion", () => {
 describe("names", () => {
   it("the site is Krok Labs; the old product name is gone from the shell", () => {
     expect(BRAND).toBe("Krok Labs");
-    expect(TAGLINE).toBe("Liquidation risk cockpit for Solana");
+    expect(TAGLINE).toBe("Liquidation risk cockpit for perps and lending");
+    expect(TAGLINE).not.toMatch(/solana|hyperliquid/i); // the brand is not tied to one chain (owner 2026-12-09)
+    expect(CHAINS_LINE).toBe("Live on Solana");
+    expect(layout).toMatch(/const DESCRIPTION =\s*"[^"]*Solana/); // search still finds Solana
     expect(layout).toContain("siteName: BRAND");
     expect(layout).not.toMatch(/Liquidation Guard/);
   });

@@ -1,8 +1,8 @@
 // Static Open Graph / Twitter card (1200×630), rendered at build time. Brand block top-left and tagline bottom-left
-// (lib/og/brand.tsx, the brand's OG template); the headline and the bars between them. The bars are a decorative
+// with the chains line under it (lib/og/brand.tsx, the brand's OG template); the headline and the bars between them. The bars are a decorative
 // motif, not data.
 import { ImageResponse } from "next/og";
-import { OG, OgLockup, OgTagline, TAGLINE_BOX } from "@/lib/og/brand";
+import { OG, OgLockup, OgTagline, TAGLINE_BLOCK_TOP } from "@/lib/og/brand";
 
 export const alt = "Krok Labs — know your liquidation price before the market does";
 export const size = { width: 1200, height: 630 };
@@ -41,7 +41,7 @@ export default function OgImage() {
             <div style={{ position: "absolute", left: 270, top: 0, background: "#ff5a4f", color: "#07090c", fontSize: 16, fontWeight: 700, padding: "3px 10px", borderRadius: 7, display: "flex" }}>YOUR LIQ</div>
           </div>
         </div>
-        <div style={{ position: "absolute", left: 72, top: 630 - 72 - TAGLINE_BOX.ascent, display: "flex" }}>
+        <div style={{ position: "absolute", left: 72, top: TAGLINE_BLOCK_TOP, display: "flex" }}>
           <OgTagline />
         </div>
       </div>

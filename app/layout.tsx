@@ -25,7 +25,7 @@ const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-mono-loaded", di
 // Domain stays until the release (docs/release-checklist.md): kroklabs.com replaces it there.
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://solana-liquidation-guard.vercel.app";
 const DESCRIPTION =
-  "Every Jupiter Perps and Phoenix position of a wallet on one screen: exact liquidation price, distance, carry per hour, and the real on-chain positions that get liquidated before you. No keys or accounts; reads only, except adding collateral, which you sign in your own wallet.";
+  "Every Jupiter Perps and Phoenix position of a wallet on one screen, live on Solana: exact liquidation price, distance, carry per hour, and the real on-chain positions that get liquidated before you. No keys or accounts; reads only, except adding collateral, which you sign in your own wallet.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
