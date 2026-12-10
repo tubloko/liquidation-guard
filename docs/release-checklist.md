@@ -52,8 +52,9 @@ State found on 2026-12-09 (read-only checks):
 
 - [ ] **owner** — Vercel → project → Settings → Domains → Add `kroklabs.com` (Vercel suggests `www.kroklabs.com` too:
       add both). They show "Invalid configuration" until DNS changes; the live site is not affected.
-- [ ] **owner** — Vercel → Analytics → Enable Web Analytics for the project (production answered "Web Analytics not
-      found" on 2026-12-09; the component ships with the merge).
+- [x] **owner** — Vercel → Analytics → Enable Web Analytics for the project — DONE 2026-12-08 (owner, 2FA step;
+      `/_vercel/insights/script.js` answers 200 on production and preview, re-checked 2026-12-10). Production counts
+      visitors only after the merge: the `<Analytics />` component ships with it.
 - [x] **owner** — Google Admin → Directory → Users → (your user) → User information → Alternate email addresses →
       add `hello@kroklabs.com` (done 2026-12-10). Send a test mail to it.
 - [ ] **owner** — (if decided in 0) create the waitlist/feedback Upstash database and add its two env vars to
