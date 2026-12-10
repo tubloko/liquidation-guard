@@ -31,10 +31,10 @@ function words(o: LineOption, l: Line): { what: string; then: string } {
   const after = l.metric === "buffer" ? `buffer ${fmtPct(o.after)}` : o.liqAfter === null ? "no liq. price" : `liq. ${l.sol ? "SOL " : ""}${fmtPrice(o.liqAfter)}`;
   const fee = o.feeUsd !== null ? `fee ${fmtUsd(o.feeUsd)} · ` : "";
   if (o.kind === "reduce") return { what: `Reduce ${fmtPct(o.share ?? null, 0)}`, then: `${fee}${after}` };
-  const usd = o.symbol && !STABLE.has(o.symbol) ? `${fmtUsd(o.usd)} · ` : "";
+  const usd = o.symbol && !STABLE.has(o.symbol.toUpperCase()) ? `${fmtUsd(o.usd, { compact: true })} · ` : "";
   if (o.kind === "repay") return { what: `Repay ${tokens(o.amount)} ${o.symbol}`, then: `${usd}${after}` };
   if (o.symbol) return { what: `Add ${tokens(o.amount)} ${o.symbol}`, then: `${usd}${after}` };
-  return { what: `${l.protocol === "hyperliquid" ? "Add margin" : "Add"} ${fmtUsd(o.usd)}`, then: after };
+  return { what: `${l.protocol === "hyperliquid" ? "Add margin" : "Add"} ${fmtUsd(o.usd, { compact: true })}`, then: after };
 }
 
 export default function DeRiskLine({ id, line, derisk, open }: { id: string; line: Line; derisk: DeRiskProps; open: Openers }) {
@@ -55,13 +55,13 @@ export default function DeRiskLine({ id, line, derisk, open }: { id: string; lin
         const w = words(o, line);
         const body = (
           <>
-            <b className="num font-semibold">{w.what}</b>
+            <b className="font-semibold">{w.what}</b>
             <span className="num text-muted">{w.then}</span>
           </>
         );
         const opener = o.open ? openerOf(o.open, open) : undefined;
         return opener ? (
-          <Button key={o.kind} variant="ghost" size="xs" className="gap-1.5" onClick={() => (derisk.prefill(id, o.open!), opener(id))} data-option={o.kind} title="Opens the sheet with this amount">
+          <Button key={o.kind} size="xs" className="gap-1.5" onClick={() => (derisk.prefill(id, o.open!), opener(id))} data-option={o.kind} title="Opens the sheet with this amount">
             {body}
           </Button>
         ) : (
