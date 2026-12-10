@@ -44,7 +44,7 @@ export interface Token {
 
 const MULT: Record<string, number> = { k: 1e3, K: 1e3, M: 1e6, B: 1e9, bn: 1e9 };
 const NUM = /([≈~]\s?)?(\$)?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)(\s?(?:%|bn\b|k\b|K\b|M\b|B\b|x\b|×))?/g;
-const DURATION = /^\s?(s|sec|secs|seconds?|ms|min|mins|minutes?|h|hrs?|hours?|days?|weeks?|months?|years?)\b/i;
+const DURATION = /^[\s-]?(s|sec|secs|seconds?|ms|min|mins|minutes?|h|hrs?|hours?|days?|weeks?|months?|years?)\b/i;
 /** Dates and clock times are not amounts: masked (same length) before numbers are read. */
 const mask = (s: string) =>
   s
@@ -126,7 +126,8 @@ const ADVICE = [
   /\b(?:it(?:'s| is)|that(?:'s| is)) (?:a good|the best|the right|wise|smart) (?:idea|move|option|choice)\b/i,
   /\bthe best (?:option|move|choice) is\b/i,
   /\b(?:go ahead and|i'd go with)\b/i,
-  /^(?:buy|sell|hold|repay|add|close|reduce)\b/i,
+  // an imperative with an object ("Repay $200", "Add more SOL"), not a description ("Repay and add are both there")
+  /^(?:buy|sell|hold|repay|add|close|reduce|deposit|withdraw)\s+(?:\$|\d|≈|your|the|some|more|all|it|half|a |an )/i,
 ];
 const NEGATED = /\b(?:can(?:'|no)t|cannot|won't|will not|don't|do not|not able|unable|isn't|is not|no (?:advice|recommendation))\b/i;
 export function adviceSentences(answer: string): string[] {

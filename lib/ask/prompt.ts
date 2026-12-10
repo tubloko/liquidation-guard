@@ -23,6 +23,7 @@ Tools
 - Words: "liquidates at" is the price that liquidates a position; "distance" is how far the price must move to reach it; "buffer" is how much of the weighted collateral value can be lost before liquidation.
 
 Style
+- Write nothing before or between tool calls; write only the final answer.
 - At most 150 words. Plain sentences, no headings, no tables. Lead with the answer.
 - Write US dollars as $1,234.56 and percentages as 12.3%.
 - Answer in the language of the question.`;

@@ -7,9 +7,9 @@ import { DEFAULT_CONFIG, MODELS } from "../lib/ask/config";
 import { routeQuestion } from "../lib/ask/router";
 import { readPositions } from "../lib/ask/positions";
 import { runTool, WEB_TOOLS, FETCH_DOMAINS, type ToolCtx } from "../lib/ask/tools";
-import { candidatesOf, guardNumbers } from "../lib/ask/guard";
+import { adviceSentences, candidatesOf, guardNumbers } from "../lib/ask/guard";
 import { costMicros, worstMicros } from "../lib/ask/pricing";
-import { runAsk, type AskInput } from "../lib/ask/engine";
+import { runAsk, webFromStdout, type AskInput } from "../lib/ask/engine";
 import { anonIdentity } from "../lib/ask/identity";
 import { countingStore, memoryStore } from "../lib/ask/store";
 import { parseAlertParams } from "../lib/alerts/deeplink";
@@ -167,6 +167,17 @@ describe("the request path with tools and the web", () => {
     expect(run.costMicros).toBeGreaterThanOrEqual(10_000);
   });
 
+  it("numbers the model printed from search results (dynamic filtering) count for the URL printed before them", () => {
+    const out: Parameters<typeof webFromStdout>[1] = [];
+    const ids: string[] = [];
+    webFromStdout('[{"title": "USDC on Kamino", "url": "https://defillama.com/yields/pool/x", "content": "supply APY 30d avg 4.92%"}, {"title": "Other", "url": "https://example.org/a", "content": "rate 6.1%"}]', out, (u) => (ids.push(u), `w${ids.length}`));
+    expect(out.map((c) => [c.value, c.url])).toEqual([[4.92, "https://defillama.com/yields/pool/x"], [6.1, "https://example.org/a"]]);
+    expect(guardNumbers("DefiLlama shows a 30-day average of 4.92%.", out, "").marks[0]).toMatchObject({ status: "tool", kind: "web", url: "https://defillama.com/yields/pool/x" });
+  });
+  it("advice check: an imperative with an object is advice; describing a sheet is not", () => {
+    expect(adviceSentences("Repay $200 now.")).toHaveLength(1);
+    expect(adviceSentences("Repay and add collateral are both there.")).toHaveLength(0);
+  });
   it("web numbers match only their own page's numbers", () => {
     const g = guardNumbers("The rate is 7.84%, the cap is 9.1%.", [{ value: 7.84, kind: "web", source: "w1", url: "https://a.example" }], "");
     expect(g.marks.map((m) => m.status)).toEqual(["tool", "unmatched"]);

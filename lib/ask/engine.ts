@@ -252,22 +252,24 @@ export async function runAsk(input: AskInput, id: Identity, deps: AskDeps, emit:
       run.calls++;
       const s = deps.stream(params, { signal });
       const turn: { u: Usage | null } = { u: null };
-      let turnText = false;
+      let prevText = false;
       let msg: BetaMessage;
       try {
         for await (const ev of s) {
           const e = ev as BetaRawMessageStreamEvent;
           if (e.type === "message_start") turn.u = { ...e.message.usage };
           else if (e.type === "message_delta" && turn.u) turn.u = { ...turn.u, output_tokens: e.usage.output_tokens ?? turn.u.output_tokens };
-          else if (e.type === "content_block_start" && (e.content_block.type === "tool_use" || e.content_block.type === "server_tool_use")) progress(TOOL_PROGRESS[e.content_block.name] ?? PROGRESS.start);
-          else if (e.type === "content_block_start" && e.content_block.type === "text") {
-            // A new turn's text after earlier text starts a new paragraph; blocks within one turn (citations split
-            // them) continue the same text.
-            if (!turnText && run.text && !/\s$/.test(run.text)) {
+          else if (e.type === "content_block_start" && e.content_block.type !== "text") {
+            prevText = false;
+            if (e.content_block.type === "tool_use" || e.content_block.type === "server_tool_use") progress(TOOL_PROGRESS[e.content_block.name] ?? PROGRESS.start);
+          } else if (e.type === "content_block_start" && e.content_block.type === "text") {
+            // Text after a tool call or a new turn starts a new paragraph; consecutive text blocks (citations split
+            // one answer into several) continue the same text.
+            if (!prevText && run.text && !/\s$/.test(run.text)) {
               run.text += "\n\n";
               emit({ t: "text", d: "\n\n" });
             }
-            turnText = true;
+            prevText = true;
           } else if (e.type === "content_block_delta" && e.delta.type === "text_delta" && e.delta.text) {
             if (!wrote) {
               wrote = true;
@@ -368,9 +370,26 @@ function collectWeb(content: BetaContentBlock[], out: Candidate[], source: (url:
         const sid = source(r.url, r.content?.title ?? null);
         if (r.content?.source?.type === "text" && typeof r.content.source.data === "string") out.push(...webCandidates(sid, r.url, r.content.source.data));
       }
+    } else if ((b.type === "code_execution_tool_result" || b.type === "bash_code_execution_tool_result") && typeof (b.content as { stdout?: unknown })?.stdout === "string") {
+      // Web search with dynamic filtering: the model reads the results through code it runs at Anthropic; what it
+      // printed (titles, URLs, page text) is what it saw. Each number counts for the URL printed before it.
+      webFromStdout((b.content as { stdout: string }).stdout, out, source);
     }
-    // Search results without a citation are not listed: only what the answer quotes counts as read.
+    // Search results without a citation or a printout are not listed: only what the model read counts.
   }
+}
+
+const URL_RE = /https?:\/\/[^\s"'\\)\]<>]+/g;
+export function webFromStdout(stdout: string, out: Candidate[], source: (url: string, title?: string | null) => string) {
+  const text = stdout.slice(0, 200_000);
+  const hits = [...text.matchAll(URL_RE)];
+  hits.forEach((m, i) => {
+    const url = m[0].replace(/[.,;]+$/, "");
+    const seg = text.slice(m.index! + m[0].length, i + 1 < hits.length ? hits[i + 1].index : text.length);
+    const before = text.slice(i ? hits[i - 1].index! + hits[i - 1][0].length : 0, m.index);
+    const title = /"title":\s*"([^"]{1,200})"[^{}]*$/.exec(before)?.[1] ?? null;
+    out.push(...webCandidates(source(url, title), url, seg));
+  });
 }
 
 function addUsage(run: AskRun, model: string, u: Usage) {
