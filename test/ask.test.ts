@@ -12,7 +12,9 @@ import { readFixture } from "./helpers";
 import { syntheticKey } from "./synthetic";
 import { b64ToBytes } from "@kroklabs/core/jupiter/bytes";
 import { KAMINO_MAIN_MARKET } from "@kroklabs/core/lending/kamino";
-import { askEnv, DEFAULT_CONFIG, MODELS, type AskConfig } from "../lib/ask/config";
+import { askEnv, DEFAULT_CONFIG, devStoreAllowed, MODELS, type AskConfig } from "../lib/ask/config";
+import { askStream } from "../lib/ask/client";
+import { chipsFor, orderPositions } from "../components/ask/AskPanel";
 import { costMicros, worstMicros } from "../lib/ask/pricing";
 import { normalizeQuestion, scrubQuestion, topicOf } from "../lib/ask/scrub";
 import { adviceSentences, candidatesOf, guardNumbers, tokens } from "../lib/ask/guard";
@@ -139,8 +141,27 @@ describe("config: Ask is off unless the flag, the key and the store are all set"
   it("on: the owner's caps by default; the store of its own wins over the shared one", () => {
     const e = askEnv(full)!;
     expect(e.config).toMatchObject({ dailyMicros: 1_000_000, degradeAt: 0.8, anonPerDay: 1, userPerDay: 5, logDays: 90, model: "auto" });
-    expect(askEnv({ ...full, ASK_REDIS_REST_URL: "https://own.upstash.io", ASK_REDIS_REST_TOKEN: "o" })!.redis.url).toBe("https://own.upstash.io");
+    expect(askEnv({ ...full, ASK_REDIS_REST_URL: "https://own.upstash.io", ASK_REDIS_REST_TOKEN: "o" })!.redis!.url).toBe("https://own.upstash.io");
     expect(askEnv({ ...full, ASK_DAILY_USD: "0.5", ASK_MODEL: "haiku" })!.config).toMatchObject({ dailyMicros: 500_000, model: "haiku" });
+  });
+});
+
+describe("local development store", () => {
+  const local = { ASK_ENABLED: "on", ANTHROPIC_API_KEY: "k" };
+  it("only under next dev, never in a production or preview build or function", () => {
+    expect(devStoreAllowed({ NODE_ENV: "development" })).toBe(true);
+    expect(devStoreAllowed({ NODE_ENV: "production" })).toBe(false);
+    expect(devStoreAllowed({})).toBe(false);
+    for (const k of ["VERCEL", "VERCEL_ENV", "VERCEL_URL"]) expect(devStoreAllowed({ NODE_ENV: "development", [k]: "1" })).toBe(false);
+    expect(askEnv({ ...local, NODE_ENV: "development" })!.redis).toBeNull();
+    expect(askEnv({ ...local, NODE_ENV: "production" })).toBeNull();
+    expect(askEnv({ ...local, NODE_ENV: "production", VERCEL: "1", VERCEL_ENV: "preview" })).toBeNull();
+    expect(askEnv({ ...local, NODE_ENV: "development", VERCEL: "1", VERCEL_ENV: "preview" })).toBeNull();
+    expect(askEnv({ NODE_ENV: "development", ANTHROPIC_API_KEY: "k" })).toBeNull(); // the flag is still needed
+  });
+  it("the route builds its store from the env: Upstash when configured, the in-memory one only without it", () => {
+    const src = fs.readFileSync(path.join(process.cwd(), "app/api/ask/route.ts"), "utf8");
+    expect(src).toMatch(/env\.redis \? upstashMetricsStore\(env\.redis\.url, env\.redis\.token\) : \(devStore \?\?= memoryStore\(\)\)/);
   });
 });
 
@@ -431,5 +452,30 @@ describe("Anthropic spend limit / billing errors (recorded-shape responses throu
     expect(count()).toBe(1);
     expect(isSpendLimit(new Anthropic.APIError(529, undefined, "x", undefined))).toBe(false);
     expect((await precheck(mem, anon("198.51.100.2"), NOW, CFG)).ok).toBe(true);
+  });
+});
+
+describe("browser side", () => {
+  it("reads the NDJSON stream into events, across chunk boundaries; a JSON refusal becomes one error event", async () => {
+    const lines = [{ t: "progress", text: "Reading the question…" }, { t: "text", d: "SOL $98" }, { t: "done", text: "SOL $98", marks: [], sources: [], estimate: false, left: 0 }].map((e) => JSON.stringify(e) + "\n").join("");
+    const chunks = [lines.slice(0, 17), lines.slice(17, 60), lines.slice(60)];
+    const body = new ReadableStream<Uint8Array>({ start(c) { for (const x of chunks) c.enqueue(new TextEncoder().encode(x)); c.close(); } });
+    const got: AskEvent[] = [];
+    await askStream({ question: "q" }, (e) => got.push(e), undefined, (async () => new Response(body, { headers: { "content-type": "application/x-ndjson" } })) as typeof fetch);
+    expect(got.map((e) => e.t)).toEqual(["progress", "text", "done"]);
+    const refused: AskEvent[] = [];
+    await askStream({ question: "q" }, (e) => refused.push(e), undefined, (async () => Response.json({ ok: false, code: "quota" }, { status: 429 })) as typeof fetch);
+    expect(refused).toEqual([{ t: "error", code: "quota", message: "No questions left today. More at 00:00 UTC." }]);
+    const cut: AskEvent[] = [];
+    const half = new ReadableStream<Uint8Array>({ start(c) { c.enqueue(new TextEncoder().encode(JSON.stringify({ t: "text", d: "x" }) + "\n")); c.close(); } });
+    await askStream({ question: "q" }, (e) => cut.push(e), undefined, (async () => new Response(half, { headers: { "content-type": "application/x-ndjson" } })) as typeof fetch);
+    expect(cut.at(-1)).toMatchObject({ t: "error", code: "error" });
+  });
+  it("suggested questions follow the page; the position a card asked about is sent first (K1)", () => {
+    const a = { rowId: "w|kamino:a", account: "a", pair: "SOL / USDC" }, b = { rowId: "w|kamino:b", account: "b", pair: "JitoSOL / USDC" };
+    expect(chipsFor({ page: "w", wallet: "w", kamino: [a] }, a)[0]).toBe("How far is my SOL / USDC loan from liquidation?");
+    expect(chipsFor({ page: "map", wallet: null, kamino: [] }, undefined)[0]).toBe("What is a liquidation wall?");
+    expect(orderPositions([a, b], "w|kamino:b").map((p) => p.account)).toEqual(["b", "a"]);
+    expect(orderPositions([a, b]).map((p) => p.account)).toEqual(["a", "b"]);
   });
 });

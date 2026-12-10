@@ -20,6 +20,8 @@ import { ButtonLink } from "@/components/ui/Button";
 import Feedback from "@/components/feedback/Feedback";
 import FeedbackLink from "@/components/feedback/FeedbackLink";
 import PulseChip from "@/components/pulse/PulseChip";
+import AskEntry from "@/components/ask/AskEntry";
+import { askEnv } from "@/lib/ask/config";
 
 const sans = Geist({ subsets: ["latin"], variable: "--font-sans-loaded", display: "swap" });
 const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-mono-loaded", display: "swap" });
@@ -45,6 +47,9 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  // Ask Krok (docs/ask.md): its header entry replaces the header's Feedback link only when Ask is on; off, the header
+  // is as before. The floating Feedback button stays either way.
+  const ask = !!askEnv(process.env);
   return (
     <html lang="en" data-theme={DEFAULT_THEME} className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
@@ -70,10 +75,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <WalletsLink />
               <div className="ml-auto flex items-center gap-1">
                 <PulseChip place="header" className="mr-1" />
-                <FeedbackLink place="header" />
+                {ask ? <AskEntry /> : <FeedbackLink place="header" />}
                 <MarkTicker className="mr-1" />
                 <RpcSettingsButton header />
-                <ThemeSwitcher />
+                {/* With Ask on, phones below 420 px keep the header switcher's room for Ask; the footer picker stays. */}
+                {ask ? (
+                  <span className="hidden min-[420px]:contents">
+                    <ThemeSwitcher />
+                  </span>
+                ) : (
+                  <ThemeSwitcher />
+                )}
                 <ConnectButton />
               </div>
             </nav>

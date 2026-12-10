@@ -67,3 +67,5 @@ export const Expand = (p: P) => <svg {...base(p)}><path d="M14 4.500h5.500V10M19
 export const Play = (p: P) => <svg {...base(p)}><path d="M8 5.500v13l10.500-6.500L8 5.500Z" /></svg>;
 export const Pause = (p: P) => <svg {...base(p)}><path d="M8.500 5.500v13M15.500 5.500v13" /></svg>;
 export const Hourglass = (p: P) => <svg {...base(p)}><path d="M7 4h10M7 20h10M8 4c0 4 8 4.500 8 8s-8 4-8 8M16 4c0 4-8 4.500-8 8s8 4 8 8" /></svg>;
+/** Ask Krok (the AI assistant): a four-point sparkle with a small one beside it. */
+export const Sparkle = (p: P) => <svg {...base(p)}><path d="M10 3.500c.600 3.700 2.800 5.900 6.500 6.500-3.700.600-5.900 2.800-6.500 6.500-.600-3.700-2.800-5.900-6.500-6.500 3.700-.600 5.900-2.800 6.500-6.500Z" /><path d="M18 14.500c.300 1.700 1.300 2.700 3 3-1.700.300-2.700 1.300-3 3-.300-1.700-1.300-2.700-3-3 1.700-.300 2.700-1.300 3-3Z" /></svg>;

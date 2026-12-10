@@ -1,0 +1,35 @@
+/* Ask Krok: the AI colour tokens and the few Ask-only styles. Every Ask colour goes through --ai-* (owner 2026-12-10:
+   AI features get their own accent; the designer's pass restyles from here). Defined for all four themes
+   (lib/ui/theme.ts THEMES). Elements carry data-ask="<part>" so the pass can target them without touching markup.
+   Motion: the global reduce-motion rules in app/globals.css stop every animation and transition here too. */
+:root {
+  --ai-from: #8fb0ff;
+  --ai-to: #c3a6ff;
+  --ai-glow: color-mix(in srgb, var(--ai-to) 32%, transparent);
+}
+:root[data-theme="light"] {
+  --ai-from: #2b50df;
+  --ai-to: #7a45d6;
+  --ai-glow: color-mix(in srgb, var(--ai-to) 20%, transparent);
+}
+:root[data-theme="ember"] {
+  --ai-from: #ff9d52;
+  --ai-to: #ff7aa8;
+  --ai-glow: color-mix(in srgb, var(--ai-to) 30%, transparent);
+}
+:root[data-theme="graphite"] {
+  --ai-from: #f1f0ea;
+  --ai-to: #a9b8ff;
+  --ai-glow: color-mix(in srgb, var(--ai-to) 26%, transparent);
+}
+
+/* Entry points: the sparkle carries the AI colour; the label stays ink. */
+[data-ask="entry"] svg,
+[data-ask="chip"] svg { color: var(--ai-to); }
+
+/* Numbers in an answer: an AI estimate is dotted, an unmatched number is flagged in the Watch colour. */
+[data-ask-mark="estimate"] { text-decoration: underline dotted; text-underline-offset: 3px; }
+[data-ask-mark="unmatched"] { color: var(--watch); text-decoration: underline wavy; text-underline-offset: 3px; }
+
+/* The row an answer is about, briefly. */
+[data-ask-hit] { background: var(--ai-glow); transition: background 600ms ease-out; }

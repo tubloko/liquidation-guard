@@ -15,6 +15,8 @@ import { fmtPct, fmtPrice } from "@/lib/format";
 import { lendingLabel, lendingRisk } from "@/lib/lending/rows";
 import { Button } from "@/components/ui/Button";
 import LiqCostLine from "@/components/ui/LiqCostLine";
+import AskChip from "@/components/ask/AskChip";
+import { positionPair } from "@/lib/lending/labels";
 
 const VENUE = { jupiter: "Jupiter", phoenix: "Phoenix", gmtrade: "GMTrade", hyperliquid: "Hyperliquid" } as const;
 const MAX_DOTS = 60;
@@ -135,6 +137,7 @@ export default function ClosestCard(slot: CardSlot) {
             {lendLabel(lend.wallet?.access)}
           </Button>
         )}
+        {lend?.protocol === "kamino" && <AskChip owner={lend.owner} rowId={lend.rowId} question={`How far is my ${positionPair(lend)} loan from liquidation?`} />}
         {lend && (
           <Button variant="ghost" size="sm" onClick={() => b.focusCard("borrow")}>
             Borrow positions

@@ -9,6 +9,7 @@ import LiquidationHistogram from "@/components/map/LiquidationHistogram";
 import LendingBoundary from "@/components/map/LendingBoundary";
 import { ArrowDown, ArrowUp, Eye, Plus, Reset } from "@/components/ui/icons";
 import { lendLabel } from "./ClosestCard";
+import AskChip from "@/components/ask/AskChip";
 import { usePolling } from "@/lib/hooks/usePolling";
 import { fetchLendingMap } from "@/lib/data/fetchMap";
 import { lendingFreshness } from "@/lib/data/freshness";
@@ -206,6 +207,11 @@ function BorrowRow({ r, showWallet, focused, onAct }: { r: LendingRow; showWalle
             {lendLabel(r.wallet?.access) === "Preview" ? <Eye size={13} /> : <Plus size={13} />}
             {lendLabel(r.wallet?.access)}
           </Button>
+        )}
+        {r.protocol === "kamino" && (
+          <span className="ml-1.5 inline-flex">
+            <AskChip owner={r.owner} rowId={r.rowId} question={`What does repaying $200 change for my ${positionPair(r)} loan?`} />
+          </span>
         )}
       </td>
       <td role="cell" className="num" data-l="Collateral">

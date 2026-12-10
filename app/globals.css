@@ -597,6 +597,12 @@ body {
 .thud { animation: thud 320ms cubic-bezier(0.3, 0.7, 0.3, 1); }
 .flash { animation: flash 520ms ease-out both; }
 .sheet-in { animation: sheet-up 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+/* Drawer (components/ui/Sheet.tsx): slides in from the right edge. */
+.drawer-in { animation: drawer-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes drawer-in {
+  from { transform: translateX(24px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
 .fade-in { animation: fade 180ms ease-out both; }
 .spin { animation: spin 0.8s linear infinite; }
 .bars-grow { transform-origin: bottom; transform-box: fill-box; animation: grow 620ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }

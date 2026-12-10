@@ -64,7 +64,7 @@ export const ERRORS: Record<AskErrorCode, string> = {
 export interface AskBody {
   question: string;
   wallet?: string;
-  kamino?: string[];
+  kamino?: { account: string; pair: string }[];
   /** Page section ("w"). */
   page?: string;
 }

@@ -91,3 +91,38 @@ export function Sheet({ labelledBy, heading, onClose, locked, children, ...rest 
     </Backdrop>
   );
 }
+
+/**
+ * Drawer: a panel on the right edge (wider screens; phones use Sheet). No dimmed backdrop: the page stays visible and
+ * clickable. A pointer press outside the panel (except on an element marked data-drawer-keep, e.g. the control that
+ * opens it) and Escape close it; Tab stays inside; focus returns to the opener on close.
+ */
+export function Drawer({ labelledBy, heading, onClose, locked, children, ...rest }: ShellProps) {
+  const panel = useRef<HTMLDivElement>(null);
+  useFocusContain(panel);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !locked && onClose();
+    const onDown = (e: PointerEvent) => {
+      const t = e.target;
+      if (locked || !(t instanceof Element) || panel.current?.contains(t) || t.closest("[data-drawer-keep]")) return;
+      onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onDown, true);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onDown, true);
+    };
+  }, [onClose, locked]);
+  return (
+    <div ref={panel} role="dialog" aria-modal="true" aria-labelledby={labelledBy} className="card drawer-in fixed top-0 right-0 bottom-0 z-40 flex w-[420px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-r-none" {...rest}>
+      <div className="flex items-start justify-between gap-3 px-5 pt-5">
+        <div className="min-w-0">{heading}</div>
+        <Button variant="ghost" icon className="shrink-0" onClick={onClose} aria-label="Close" disabled={locked}>
+          <Close size={18} />
+        </Button>
+      </div>
+      {children}
+    </div>
+  );
+}

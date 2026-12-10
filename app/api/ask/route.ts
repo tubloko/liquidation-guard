@@ -13,6 +13,7 @@ import { AskMemory } from "@/lib/ask/quota";
 import { askRpc } from "@/lib/ask/rpc";
 import { ERRORS, type AskErrorCode, type AskEvent } from "@/lib/ask/shared";
 import { upstashMetricsStore } from "@/lib/metrics/metrics";
+import { memoryStore, type AskStore } from "@/lib/ask/store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,6 +22,8 @@ export const maxDuration = 60;
 const NO_STORE = { "cache-control": "no-store", "x-robots-tag": "noindex" };
 const memory = new AskMemory();
 let client: ReturnType<typeof anthropicClient> | null = null;
+/** `next dev` without Redis only (lib/ask/config.ts devStoreAllowed): caps and log in this process. */
+let devStore: AskStore | null = null;
 
 const refuse = (status: number, code: AskErrorCode, extra: Record<string, string> = {}) =>
   Response.json({ ok: false, code, error: ERRORS[code] }, { status, headers: { ...NO_STORE, ...extra } });
@@ -43,7 +46,7 @@ export async function POST(req: Request): Promise<Response> {
 
   client ??= anthropicClient();
   const deps = {
-    store: upstashMetricsStore(env.redis.url, env.redis.token),
+    store: env.redis ? upstashMetricsStore(env.redis.url, env.redis.token) : (devStore ??= memoryStore()),
     stream: anthropicStream(client),
     rpc: askRpc(),
     config: env.config,

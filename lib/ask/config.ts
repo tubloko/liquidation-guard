@@ -1,6 +1,9 @@
 // Ask Krok configuration from the environment. OFF unless ASK_ENABLED is "on" (or "1" / "true") AND an Anthropic key
 // AND a Redis REST store are present: without the store the caps cannot be enforced, so Ask stays off (fail closed).
 // The owner set ANTHROPIC_API_KEY on every Vercel environment, so the flag alone decides whether the model is called.
+// Local development only (`next dev`, NODE_ENV=development, not on Vercel): without a Redis store Ask runs on an
+// in-memory store (caps and log in the process, lost on restart). Production and preview builds run with
+// NODE_ENV=production and VERCEL=1, so that path cannot be taken there (test/ask.test.ts).
 import { createHash } from "node:crypto";
 
 export const MODELS = { haiku: "claude-haiku-5-5", sonnet: "claude-sonnet-5-5" } as const;
@@ -37,10 +40,14 @@ export const DEFAULT_CONFIG: AskConfig = {
 };
 
 export interface AskEnv {
-  redis: { url: string; token: string };
+  /** null: the local development store (see devStoreAllowed). */
+  redis: { url: string; token: string } | null;
   salt: string;
   config: AskConfig;
 }
+
+/** The in-memory store is allowed only under `next dev` on a machine that is not a Vercel build or function. */
+export const devStoreAllowed = (env: Record<string, string | undefined>) => env.NODE_ENV === "development" && !env.VERCEL && !env.VERCEL_ENV && !env.VERCEL_URL;
 
 const on = (v?: string) => /^(on|1|true|yes)$/i.test(v?.trim() ?? "");
 const num = (v: string | undefined, d: number, min: number, max: number) => {
@@ -58,10 +65,11 @@ export function askEnv(env: Record<string, string | undefined>): AskEnv | null {
   const own = env.ASK_REDIS_REST_URL?.trim() && env.ASK_REDIS_REST_TOKEN?.trim();
   const url = (own ? env.ASK_REDIS_REST_URL : env.UPSTASH_REDIS_REST_URL)?.trim().replace(/\/+$/, "");
   const token = (own ? env.ASK_REDIS_REST_TOKEN : env.UPSTASH_REDIS_REST_TOKEN)?.trim();
-  if (!url || !token || !/^https:\/\//.test(url)) return null;
-  const salt = env.ASK_SALT?.trim() || createHash("sha256").update(`ask-salt\n${token}`).digest("hex");
+  const store = url && token && /^https:\/\//.test(url) ? { url, token } : null;
+  if (!store && !devStoreAllowed(env)) return null;
+  const salt = env.ASK_SALT?.trim() || createHash("sha256").update(`ask-salt\n${token ?? "local-dev"}`).digest("hex");
   return {
-    redis: { url, token },
+    redis: store,
     salt,
     config: {
       ...DEFAULT_CONFIG,

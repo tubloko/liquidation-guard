@@ -179,9 +179,9 @@ describe("primitives render the classes they own", () => {
 
 describe("modal shells keep focus inside and return it", () => {
   const src = fs.readFileSync(path.join(ROOT, "components/ui/Sheet.tsx"), "utf8");
-  it("both shells use the focus hook on their panel; Tab wraps, focus goes back to the opener on close", () => {
-    expect(src.match(/useFocusContain\(panel\);/g)).toHaveLength(2);
-    expect(src.match(/<div ref=\{panel\} role="dialog" aria-modal="true"/g)).toHaveLength(2);
+  it("every shell (Dialog, Sheet, Drawer) uses the focus hook on its panel; Tab wraps, focus goes back to the opener on close", () => {
+    expect(src.match(/useFocusContain\(panel\);/g)).toHaveLength(3);
+    expect(src.match(/<div ref=\{panel\} role="dialog" aria-modal="true"/g)).toHaveLength(3);
     expect(src).toContain("else if (!e.shiftKey && at === last) (e.preventDefault(), first.focus());");
     expect(src).toContain("else if (e.shiftKey && at === first) (e.preventDefault(), last.focus());");
     expect(src).toContain("opener.focus({ preventScroll: true })");

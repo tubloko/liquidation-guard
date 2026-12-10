@@ -1,4 +1,5 @@
 "use client";
+import { publishAskContext } from "@/lib/ask/bus";
 import { TLink } from "@/components/ui/RouteTransition";
 import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
@@ -49,6 +50,8 @@ const SERIES: { id: SeriesMode; label: string }[] = [
 type WithOrigin<T> = T & { origin?: Origin };
 
 export default function MapView({ symbol, waitlistEnabled = false, initial }: { symbol: MarketSymbol; waitlistEnabled?: boolean; /** A shared /at or /replay URL. */ initial?: HistoryView }) {
+  // Ask Krok's page context (lib/ask/bus.ts): the map page, for its suggested questions.
+  useEffect(() => (publishAskContext({ page: "map", wallet: null, kamino: [] }), () => publishAskContext(null)), []);
   const map = usePolling(`map:${symbol}`, (s) => fetchMarketMap(symbol, s), 120_000);
   const live = useLiveMark(symbol);
   const lendingPoll = usePolling(LENDING_SYMBOLS.includes(symbol) ? `lending:${symbol}` : null, (s) => fetchLendingMap(symbol, s), 300_000);

@@ -80,6 +80,7 @@ import { Tile } from "@/components/ui/primitives";
 import { usePhoneView } from "@/lib/hooks/usePhoneView";
 import type { PhoneAlert } from "@/components/phone/PhoneView";
 import { trackWallets } from "@/lib/metrics/client";
+import { publishAskContext } from "@/lib/ask/bus";
 import type { WalletVenue } from "@/lib/metrics/shared";
 
 const EMPTY = {};
@@ -512,6 +513,15 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
   const phonePending = onWalletPage && !hydrated;
   const customRpc = useCustomRpc() !== null;
   const sel = only ? tags[only] : null;
+  // Ask Krok's page context (lib/ask/bus.ts): the Solana wallet of /w/<wallet> and its Kamino positions. Nothing is
+  // sent anywhere from here; the Ask panel sends it only when "Use this wallet" is ticked for a question.
+  const askWallet = onWalletPage && sel && chainOf(sel.address) === "solana" ? sel.address : null;
+  const askKamino = useMemo(
+    () => (askWallet ? lendAll.filter((r) => r.owner === askWallet && r.protocol === "kamino").map((r) => ({ rowId: r.rowId, account: r.account, pair: positionPair(r) })) : []),
+    [askWallet, lendAll],
+  );
+  useEffect(() => publishAskContext(askWallet ? { page: "w", wallet: askWallet, kamino: askKamino } : null), [askWallet, askKamino]);
+  useEffect(() => () => publishAskContext(null), []);
   const [copied, copy] = useCopy();
   // A clock for ages ("stale · 7 h", "read 40 s ago") and for a failed venue turning stale after 60 s: the loader
   // state does not change while reads keep failing, so the venue state is recomputed every 15 s as well.
