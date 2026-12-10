@@ -274,6 +274,54 @@
 [data-ask-mark="unmatched"] { color: var(--risk); text-decoration: underline wavy; text-underline-offset: 3px; }
 /* source labels: ink text on an AI-tinted chip */
 [data-ask="sources"] .chip { color: var(--text); background: color-mix(in srgb, var(--ai-from) 12%, var(--surface-2)); }
+/* web sources: the "From the web" label, then one link chip per page: domain in bold ink, title in ink, cut short
+   (muted text falls under AA on this tint in Graphite, so weight separates the two) */
+[data-ask="web-label"] { font-size: 13px; font-weight: 500; color: var(--text); }
+[data-ask="web-source"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  color: var(--text);
+  background: color-mix(in srgb, var(--ai-from) 12%, var(--surface-2));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ai-to) 26%, transparent);
+  transition: box-shadow var(--t-base) var(--ease-out), background-color var(--t-fast);
+}
+[data-ask="web-source"]:hover {
+  background: color-mix(in srgb, var(--ai-from) 18%, var(--surface-2));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ai-to) 55%, transparent), 0 6px 18px -8px var(--ai-glow);
+}
+[data-ask="web-source"] svg { flex: none; color: var(--ai-to); }
+[data-ask="web-host"] { flex: none; font-weight: 600; }
+[data-ask="web-title"] { min-width: 0; max-width: 20ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* action buttons under an answer (propose_action): a secondary button with the gradient edge; wraps on a narrow panel */
+[data-ask="action"] {
+  height: auto;
+  min-height: 32px;
+  padding: 5px 12px;
+  line-height: 18px;
+  text-align: left;
+  white-space: normal;
+  color: var(--text);
+  border-color: transparent;
+  background:
+    linear-gradient(color-mix(in srgb, var(--ai-to) 12%, var(--surface)), color-mix(in srgb, var(--ai-to) 12%, var(--surface))) padding-box,
+    linear-gradient(120deg, var(--ai-from), var(--ai-to)) border-box;
+  box-shadow: 0 6px 18px -10px var(--ai-glow);
+  transition: box-shadow var(--t-base) var(--ease-out), transform var(--t-fast) var(--ease-out);
+}
+[data-ask="action"]:hover:not(:disabled) {
+  background:
+    linear-gradient(color-mix(in srgb, var(--ai-to) 18%, var(--surface)), color-mix(in srgb, var(--ai-to) 18%, var(--surface))) padding-box,
+    linear-gradient(120deg, var(--ai-from), var(--ai-to)) border-box;
+  box-shadow: 0 8px 24px -8px var(--ai-glow);
+  transform: translateY(-1px);
+}
+[data-ask="action"] svg { flex: none; align-self: flex-start; margin-top: 2px; color: var(--ai-to); }
 /* The row an answer is about, briefly. */
 [data-ask-hit] { background: var(--ai-glow); transition: background 600ms ease-out; }
 

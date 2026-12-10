@@ -28,6 +28,7 @@ type Phase =
 export function chipsFor(ctx: AskContext, first: AskPosition | undefined): string[] {
   // One about a position, one about a protocol, one about the market (owner 2026-12-10: Ask is wider than liquidations).
   if (ctx.wallet && first) return [`How far is my ${first.pair || "Kamino"} loan from liquidation?`, "How does Kamino liquidate a loan?", "Why do funding rates turn negative?"];
+  if (ctx.wallet) return ["Which of my positions is closest to liquidation?", "How does Jupiter Perps liquidate a position?", "Why do funding rates turn negative?"];
   if (ctx.page === "map") return ["What is a liquidation wall?", "How does Hyperliquid liquidate a position?", "How does a liquidation cascade start?"];
   return ["How do I lower my liquidation price?", "How does Jupiter Perps set funding?", "What makes a stablecoin lose its peg?"];
 }

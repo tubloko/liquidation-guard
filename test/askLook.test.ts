@@ -167,8 +167,37 @@ describe.each(THEMES)("Ask look contrast, %s theme", (theme) => {
     expect(contrast(c("--muted"), mix(c("--ai-to"), c("--surface"), 0.11))).toBeGreaterThanOrEqual(4.5);
     expect(contrast(c("--muted"), c("--surface"))).toBeGreaterThanOrEqual(4.5);
   });
+  it("web source chips and action buttons: ink text AA on their tints (rest and hover)", () => {
+    for (const p of [0.12, 0.18]) {
+      const web = mix(c("--ai-from"), c("--surface-2"), p);
+      expect(contrast(c("--text"), web), `web host ${p}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(c("--text"), mix(c("--ai-to"), c("--surface"), p)), `action ${p}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+  it('the "Unchecked number" badge and the flagged number keep the Watch colour and stay readable in the panel', () => {
+    expect(contrast(c("--risk"), mix(c("--risk"), c("--surface"), 0.13))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(c("--risk"), c("--surface"))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(c("--text"), c("--surface")), '"From the web" label').toBeGreaterThanOrEqual(7);
+  });
   it('the "New" tag is AA (gradient colour on the ink)', () => {
     expect(contrast(c("--ai-from"), mix(c("--ai-ink"), c("--ai-from"), 0.86))).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe("Ask look: the scope round's components", () => {
+  it("web sources show the label, then link chips with the domain first; links open in a new tab without a referrer", () => {
+    const src = read("components/ask/AskWebSources.tsx");
+    expect(src).toContain("{SOURCE_LABEL.web}");
+    expect(src.indexOf('data-ask="web-host"')).toBeLessThan(src.indexOf('data-ask="web-title"'));
+    expect(src).toContain('target="_blank" rel="noreferrer nofollow"');
+    for (const part of ["web-label", "web-source", "web-host", "web-title", "action"]) expect(ask, part).toContain(`[data-ask="${part}"]`);
+  });
+  it("action buttons keep their safety line and never act by themselves", () => {
+    const src = read("components/ask/AskActions.tsx");
+    expect(src).toContain("You review and sign there.");
+    expect(src).toContain('data-ask="action"');
+    expect(src).not.toMatch(/useEffect|autoFocus/);
+    expect(rules.find((r) => r.selector === '[data-ask="web-title"]')?.body).not.toContain("--muted");
   });
 });
 
@@ -180,9 +209,10 @@ describe("Ask copy: wider than liquidations", () => {
     expect(ASK_PLACEHOLDER.split(/\s+/).length).toBeLessThanOrEqual(12);
     expect(read("components/ask/AskField.tsx")).toContain("placeholder={ASK_PLACEHOLDER}");
   });
-  it("three suggested questions on every page: a position, a protocol, the market; none longer than 12 words", () => {
+  it("three suggested questions on every page (a wallet without a Kamino loan gets an any-venue question): a position, a protocol, the market; none longer than 12 words", () => {
     const a = { rowId: "w|kamino:a", account: "a", pair: "SOL / USDC" };
-    const sets = [chipsFor({ page: "w", wallet: "w", kamino: [a] }, a), chipsFor({ page: "map", wallet: null, kamino: [] }, undefined), chipsFor({ page: "other", wallet: null, kamino: [] }, undefined)];
+    const sets = [chipsFor({ page: "w", wallet: "w", kamino: [a] }, a), chipsFor({ page: "w", wallet: "w", kamino: [] }, undefined), chipsFor({ page: "map", wallet: null, kamino: [] }, undefined), chipsFor({ page: "other", wallet: null, kamino: [] }, undefined)];
+    expect(sets[1][0]).toBe("Which of my positions is closest to liquidation?");
     for (const chips of sets) {
       expect(chips).toHaveLength(3);
       expect(new Set(chips).size).toBe(3);
