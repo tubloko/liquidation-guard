@@ -16,9 +16,9 @@ import { parseContact, type Contact } from "./contact";
 export { CONSENT_TEXT, CONSENT_VERSION, CONTACT_ERROR, DELETED, HONEYPOT_FIELD, JOINED, parseContact, type Contact, type ContactKind } from "./contact";
 import { CONSENT_VERSION, CONTACT_ERROR, DELETED, HONEYPOT_FIELD, JOINED } from "./contact";
 
-export const RATE_LIMIT = 5; // join + delete requests per IP hash (IPv6: per /64) per window
+export const RATE_LIMIT = 3; // join + delete requests per IP hash (IPv6: per /64) per window (owner 2026-12-10: lower)
 export const RATE_WINDOW_S = 3600;
-export const GLOBAL_RATE_LIMIT = 300; // join + delete requests per window from all networks together
+export const GLOBAL_RATE_LIMIT = 100; // join + delete requests per window from all networks together (owner 2026-12-10: lower)
 export const MAX_ENTRIES = 20_000; // total sign-ups kept; new ones are refused (503) above it
 export const RETENTION_S = 31_536_000; // 365 days: every entry expires on its own (SET ... EX)
 export const MAX_BODY_BYTES = 2048;

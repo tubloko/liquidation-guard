@@ -20,11 +20,14 @@ State found on 2026-12-09 (read-only checks):
 
 ## 0. Pre-merge decisions (owner decides; recommendations below)
 
-- [ ] **Waitlist limits** (`lib/waitlist/waitlist.ts`: 5 requests per IP per hour, 300 per hour in total, 20,000
+- [x] **Waitlist limits** — DECIDED 2026-12-10: lowered to 3 per IP per hour and 100 per hour in total (owner: «на годину
+      можна даже менше»). Was (`lib/waitlist/waitlist.ts`): 5 requests per IP per hour, 300 per hour in total, 20,000
       entries, 12-month expiry). Owner OK'd these on 2026-12-04. **Recommendation: keep.** Nothing changed since: the
       goal is audience, and 300 sign-ups an hour is far above any realistic launch spike. Change only if the waitlist
       shows "busy" in the first week.
-- [ ] **Separate Upstash database for waitlist + feedback.** On 2026-12-04 the owner chose the shared database
+- [x] **Separate Upstash database for waitlist + feedback (+ metrics)** — DECIDED 2026-12-10: yes, on a SECOND FREE
+      Upstash account (owner: no paid database). Owner creates it and sets `WAITLIST_REDIS_REST_*` and
+      `METRICS_REDIS_REST_*` (same database is fine). On 2026-12-04 the owner chose the shared database
       (`UPSTASH_*`, also used by Telegram alerts). Since then feedback writes there too (`feedback:v1` + its rate
       windows). **Recommendation: separate it before the public launch.** Reason: every waitlist/feedback request,
       including refused ones, spends 2–6 Redis commands *before* the global limit refuses it (the counters are in
@@ -33,12 +36,15 @@ State found on 2026-12-09 (read-only checks):
       a second one means either a pay-as-you-go database with a budget cap (cost at our volume: cents) or a second free
       account. Code is ready: set `WAITLIST_REDIS_REST_URL` + `WAITLIST_REDIS_REST_TOKEN`; feedback follows the
       waitlist's database automatically. If the owner keeps the shared database, nothing changes in code.
-- [ ] **marginfi fixed-price banks** (two banks with `Fixed` oracle setup, prices 1.193 / 1.342, left out of the SOL
+- [x] **marginfi fixed-price banks** — DECIDED 2026-12-10: keep them out. (two banks with `Fixed` oracle setup, prices 1.193 / 1.342, left out of the SOL
       group on 2026-12-04, owner «ok»). **Recommendation: keep them out.** A fixed price does not move with SOL, so a
       borrower in those banks has no SOL liquidation trigger; drawing them on the SOL map would be wrong. Revisit only
       if marginfi switches them to a live oracle. (Their deposits were not measured: unverified.)
-- [ ] **Licence** (owner): `LICENSE` stays MIT and untouched on this branch. Already published MIT code stays MIT; the
+- [x] **Licence** — DECIDED 2026-12-10: open core under MIT, the private app all rights reserved (see stage 6). Was (owner): `LICENSE` stays MIT and untouched on this branch. Already published MIT code stays MIT; the
       owner decides whether later code gets a different licence (and then updates `LICENSE` and `package.json`).
+
+- [x] **marginfi signed transaction without `pulse_health`** — DECIDED 2026-12-10: keep as built (marginfi's own app omits it).
+- [x] **Jupiter Reduce** — DECIDED 2026-12-10: allow closing 100% of a position; longs may receive the payout in USDC.
 
 ## 1. Prepare (any day before; nothing user-visible)
 
