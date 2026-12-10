@@ -1,0 +1,97 @@
+name: Publish to npm
+
+# Publishes @kroklabs/core when a vX.Y.Z tag arrives (the private app repo's core-mirror.yml forwards its core-vX.Y.Z
+# tags here). npm generates provenance only for a package built in a PUBLIC repository and requires package.json
+# "repository" to match it, so the field is set from this repository at publish time.
+#
+# Credentials (repository settings of THIS public repo), checked in this order; without either the job skips:
+#   secret   NPM_TOKEN                   npm granular access token, publish rights on @kroklabs/core (needed for the
+#                                        very first publish; npm ends publishing with tokens in January 2027)
+#   variable NPM_TRUSTED_PUBLISHING=on   npm trusted publishing (OIDC, no token): configure it on npmjs.com for this
+#                                        repository and workflow file (publish.yml) after the package exists
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  id-token: write # provenance and trusted publishing (OIDC)
+
+concurrency:
+  group: npm-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check configuration
+        id: cfg
+        env:
+          HAS_TOKEN: ${{ secrets.NPM_TOKEN != '' }}
+          TRUSTED: ${{ vars.NPM_TRUSTED_PUBLISHING }}
+          PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          if [ "$PRIVATE" = "true" ]; then
+            echo "::notice title=npm publish skipped::npm makes provenance only in a public repository."
+            echo "mode=skip" >> "$GITHUB_OUTPUT"
+          elif [ "$HAS_TOKEN" = "true" ]; then
+            echo "mode=token" >> "$GITHUB_OUTPUT"
+          elif [ "$TRUSTED" = "on" ]; then
+            echo "mode=oidc" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice title=npm publish skipped::Set the secret NPM_TOKEN or the variable NPM_TRUSTED_PUBLISHING=on."
+            echo "mode=skip" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.cfg.outputs.mode != 'skip'
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        if: steps.cfg.outputs.mode != 'skip'
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+
+      - name: npm CLI with trusted publishing support (>= 11.5.1)
+        if: steps.cfg.outputs.mode == 'oidc'
+        run: npm install -g npm@11.13.0
+
+      - name: Version check (tag vX.Y.Z = package.json version)
+        if: steps.cfg.outputs.mode != 'skip' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          have="$(node -p 'require("./package.json").version')"
+          if [ "${TAG#v}" != "$have" ]; then
+            echo "::error::tag $TAG but package.json says $have"
+            exit 1
+          fi
+
+      - name: Install, test, build
+        if: steps.cfg.outputs.mode != 'skip'
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund
+          npm run typecheck
+          npm test
+          npm run build
+
+      - name: Repository field = this repository (provenance check)
+        if: steps.cfg.outputs.mode != 'skip'
+        run: |
+          npm pkg set repository.type=git "repository.url=git+https://github.com/${GITHUB_REPOSITORY}.git"
+          npm pack --dry-run
+
+      - name: Publish (token)
+        if: steps.cfg.outputs.mode == 'token'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --provenance --access public
+
+      - name: Publish (trusted publishing)
+        if: steps.cfg.outputs.mode == 'oidc'
+        run: npm publish --access public

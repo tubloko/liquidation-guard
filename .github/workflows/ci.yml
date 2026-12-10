@@ -21,4 +21,7 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run typecheck
       - run: npm test
+      # The open core (packages/core) on its own: NodeNext typecheck and the dist/ build the npm package ships.
+      - run: npm run typecheck -w @kroklabs/core
+      - run: npm run build -w @kroklabs/core
       - run: npm run build
