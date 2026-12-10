@@ -2,7 +2,7 @@
 // Lending cards. "Lending levels": borrower debt liquidated by a 5% / 10% SOL move and the step-area chart, from
 // the market-wide lending snapshot. "Borrow positions": the watched wallets' own positions on Kamino, marginfi and
 // Jupiter Lend (packages/core/src/lending/wallet.ts, loaded by the cockpit like the perps positions; docs/lending-positions.md).
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import Card, { type CardState } from "@/components/card/Card";
 import { frame, type CardSlot } from "@/components/card/meta";
 import LiquidationHistogram from "@/components/map/LiquidationHistogram";
@@ -25,6 +25,9 @@ import { positionPair, PROTOCOL_NAME, RULE } from "@/lib/lending/labels";
 import type { LendingLeg, Trigger } from "@kroklabs/core/lending/wallet";
 import { Badge, Tile, Well } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/Button";
+import dynamic from "next/dynamic";
+import type { DeRiskProps } from "@/components/cockpit/DeRiskLine";
+const DeRiskLine = dynamic(() => import("@/components/cockpit/DeRiskLine"), { ssr: false });
 
 export function LendingLevelsCard(slot: CardSlot) {
   const poll = usePolling("lending:SOL", (s) => fetchLendingMap("SOL", s), 300_000);
@@ -123,7 +126,7 @@ export function BorrowPositionsCard(slot: CardSlot) {
       }
       onRetry={L.retryAll}
     >
-      <BorrowTable rows={rows} showWallet={!b.only} highlightId={b.highlight ?? null} onAct={b.lendingAction} canAct={b.canActLending} />
+      <BorrowTable rows={rows} showWallet={!b.only} highlightId={b.highlight ?? null} onAct={b.lendingAction} canAct={b.canActLending} derisk={b.derisk} />
     </Card>
   );
 }
@@ -148,7 +151,7 @@ const legsText = (legs: LendingLeg[]) =>
     .join(" + ") + (legs.length > 2 ? ` + ${legs.length - 2} more` : "");
 
 /** Lending rows in the positions-table shell (.pos: columns from 640 px of card width, stacked rows below). */
-export function BorrowTable({ rows, showWallet, highlightId, onAct, canAct }: { rows: LendingRow[]; showWallet: boolean; highlightId: string | null; onAct?: (rowId: string) => void; canAct?: (r: LendingRow) => boolean }) {
+export function BorrowTable({ rows, showWallet, highlightId, onAct, canAct, derisk }: { rows: LendingRow[]; showWallet: boolean; highlightId: string | null; onAct?: (rowId: string) => void; canAct?: (r: LendingRow) => boolean; derisk?: DeRiskProps }) {
   if (!rows.length) return null;
   return (
     <section aria-label="Borrow positions" className="pos-wrap" data-testid="borrow-positions">
@@ -164,9 +167,21 @@ export function BorrowTable({ rows, showWallet, highlightId, onAct, canAct }: { 
           </tr>
         </thead>
         <tbody role="rowgroup">
-          {rows.map((r) => (
-            <BorrowRow key={r.rowId} r={r} showWallet={showWallet} focused={r.rowId === highlightId} onAct={onAct && canAct?.(r) ? onAct : undefined} />
-          ))}
+          {rows.map((r) => {
+            const line = derisk?.lines.get(r.rowId);
+            return (
+              <Fragment key={r.rowId}>
+                <BorrowRow r={r} showWallet={showWallet} focused={r.rowId === highlightId} onAct={onAct && canAct?.(r) ? onAct : undefined} />
+                {line && derisk && (
+                  <tr role="row" className="derisk" data-level={riskLevel(r.state, line.metric === "buffer" ? r.buffer : r.distance)}>
+                    <td role="cell" colSpan={6}>
+                      <DeRiskLine id={r.rowId} line={line} derisk={derisk} open={{ lend: onAct && canAct?.(r) ? onAct : undefined }} />
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            );
+          })}
         </tbody>
       </table>
     </section>

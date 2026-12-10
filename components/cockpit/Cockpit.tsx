@@ -81,6 +81,8 @@ import { usePhoneView } from "@/lib/hooks/usePhoneView";
 import type { PhoneAlert } from "@/components/phone/PhoneView";
 import { trackWallets } from "@/lib/metrics/client";
 import { ASK_ACT_EVENT, publishAskContext, type AskActOpen } from "@/lib/ask/bus";
+import { useDeRisk } from "@/lib/derisk/useDeRisk";
+import type { Prefill } from "@/lib/derisk/target";
 import type { WalletVenue } from "@/lib/metrics/shared";
 
 const EMPTY = {};
@@ -349,6 +351,10 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
   const [hlSheet, setHlSheet] = useState<{ id: string; action: HyperliquidAction } | null>(null);
   const openAdd = useCallback((id: string) => (isHl(id) ? setHlSheet({ id, action: "add" }) : (setJupAction("add"), setAddId(id))), []);
   const openReduce = useCallback((id: string) => (isHl(id) ? setHlSheet({ id, action: "reduce" }) : (setJupAction("reduce"), setAddId(id))), []);
+  // A de-risk line's amount for the sheet its option opens (lib/derisk/lines.ts). The option's click stores it and then
+  // calls the same opener as the row's own button; the plain buttons open the sheets empty. Dropped once no sheet is open.
+  const [init, setInit] = useState<{ id: string; p: Prefill } | null>(null);
+  const initFor = (id: string | null | undefined) => (init && id && init.id === id ? init.p : null);
   const findJup = useCallback(
     (id: string) => {
       const owner = ownerOf(id);
@@ -384,6 +390,7 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
   if (sheet && addId) lastSheet.current = { id: addId, v: sheet };
   else if (addId && lastSheet.current?.id === addId) sheet = lastSheet.current.v;
   else if (!addId) lastSheet.current = null;
+  const jupInit = initFor(addId);
   const sheetProps = sheet
     ? {
         owner: sheet.owner,
@@ -397,6 +404,8 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
         onClose: () => setAddId(null),
         onDone: () => multi.refreshOne(sheet!.owner),
         onAction: setJupAction,
+        initialAmount: jupInit?.to === "jupiter" && jupInit.action === "add" ? jupInit.text : undefined,
+        initialPct: jupInit?.to === "jupiter" && jupInit.action === "reduce" ? jupInit.pct : undefined,
       }
     : null;
   const addSheet = sheetProps ? (
@@ -407,12 +416,14 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
   const lastHl = useRef<CockpitRow | null>(null);
   const hlRow = hlSheet ? all.rows.find((r) => r.id === hlSheet.id) ?? (lastHl.current?.id === hlSheet.id ? lastHl.current : null) : null;
   lastHl.current = hlRow;
+  const hlInit = initFor(hlRow?.id);
   const hlSheetEl =
     hlSheet && hlRow ? (
       <HyperliquidActionSheet
         key={hlRow.id}
         row={hlRow}
         action={hlSheet.action}
+        initial={hlInit?.to === "hyperliquid" && hlInit.action === hlSheet.action ? hlInit.value : undefined}
         onAction={(a) => setHlSheet({ id: hlRow.id, action: a })}
         ownerTag={tags[hlRow.owner]}
         onClose={() => setHlSheet(null)}
@@ -429,16 +440,29 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
   const kamRow = kamId ? lendAll.find((r) => r.rowId === kamId) ?? (lastKam.current?.rowId === kamId ? lastKam.current : null) : null;
   lastKam.current = kamRow;
   const LendSheet = kamRow?.protocol === "marginfi" ? MarginfiActionSheet : KaminoActionSheet;
+  const kamInit = initFor(kamRow?.rowId);
   const kamSheet = kamRow ? (
     <LendSheet
       key={kamRow.rowId}
       row={kamRow}
       ownerTag={tags[kamRow.owner]}
       onSwitchWallet={stepFor(kamRow.owner) === "switch-wallet" && tags[kamRow.owner]?.via ? () => void ext.use(tags[kamRow.owner].via!) : undefined}
+      initial={kamInit?.to === "lending" ? { kind: kamInit.kind, reserve: kamInit.reserve, text: kamInit.text } : undefined}
       onClose={() => setKamId(null)}
       onDone={() => lend.retry(kamRow.owner)}
     />
   ) : null;
+
+  // De-risk lines (lib/derisk/lines.ts): per row closer than the target, what each action takes to get back to it. An
+  // option opens the row's own sheet with that amount filled in; the sheet re-reads, simulates and asks to sign as always.
+  const derisk = useDeRisk({ rows: all.rows, lending: lendAll, multi: multi.state, hl: hl.state, marks: marks.data, canAdd, canActLending, clock });
+  useEffect(() => {
+    if (!addId && !hlSheet && !kamId) setInit(null);
+  }, [addId, hlSheet, kamId]);
+  const deriskProps = useMemo(
+    () => ({ lines: derisk.lines, choice: derisk.choice, onChoice: derisk.setChoice, prefill: (id: string, p: Prefill) => setInit({ id, p }) }),
+    [derisk.lines, derisk.choice, derisk.setChoice],
+  );
 
   // Alert -> action: /w/<wallet>?pos=<position>&act=add (the link in a Telegram alert, lib/alerts/deeplink.ts).
   // The position is scrolled to and highlighted and a banner offers the add-collateral PREVIEW behind a button.
@@ -658,6 +682,7 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
     reduce: openReduce,
     canAdd,
     lendingAction: setKamId,
+    derisk: deriskProps,
     canActLending,
     onRowAlert,
     retry: retryOne,
@@ -688,6 +713,8 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
           canActLending={canActLending}
           onAdd={openAdd}
           onLend={setKamId}
+          onReduce={board.reduce}
+          derisk={deriskProps}
           alert={phoneAlert}
           loadingFirst={loadingFirst}
           lendLoading={lendLoading}

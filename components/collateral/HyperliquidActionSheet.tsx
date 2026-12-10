@@ -14,7 +14,7 @@ import { fmtPct, fmtPrice, fmtUsd } from "@/lib/format";
 import { tradeUrl } from "@/lib/hyperliquid/rows";
 import { readFresh, sendAction, track, type HlFresh, type SendOutcome } from "@/lib/hyperliquid/act/exchange";
 import { addIsolatedMargin, nextNonce, priceWire, reduceOrder, sizeWire, toPerpTransfer, type HlAction } from "@kroklabs/core/hyperliquid/act/build";
-import { addForDistance, afterAdd, afterReduce, boundPrice, BOUNDS, DEFAULT_BOUND, distanceOf, reduceForDistance, type HlAfter } from "@kroklabs/core/hyperliquid/act/math";
+import { addForDistance, afterAdd, afterReduce, BASE_TAKER, boundPrice, BOUNDS, DEFAULT_BOUND, distanceOf, reduceForDistance, type HlAfter } from "@kroklabs/core/hyperliquid/act/math";
 import { prepare, verifySigned, type Intent, type Prepared } from "@kroklabs/core/hyperliquid/act/guard";
 import { AGENT_NAME, OneTimeKey, ONE_TIME_KEY_ENABLED, signL1 } from "@kroklabs/core/hyperliquid/act/agent";
 import { toHex, typedDataDigest } from "@kroklabs/core/hyperliquid/act/sign";
@@ -35,8 +35,6 @@ const MAX_AGE_MS = 45_000;
 const EXPIRES_MS = 90_000;
 const TARGETS = [0.1, 0.2, 0.3];
 const FRACTIONS = [0.25, 0.5, 0.75, 1];
-/** Hyperliquid's base taker rate (docs: fees), used only when the user's own rate could not be read. */
-const BASE_TAKER = 0.00045;
 
 export interface Props {
   row: CockpitRow;
@@ -45,6 +43,8 @@ export interface Props {
   onClose: () => void;
   onDone: () => void;
   ownerTag?: WalletTag;
+  /** Starting value of the action's field (a de-risk line's amount): USD to add, or coins to close. */
+  initial?: number;
 }
 
 type Phase =
@@ -61,7 +61,7 @@ const refuses1337 = new Set<string>();
 const coinOf = (row: CockpitRow) => row.venueId.slice(3);
 const tokens = (n: number) => n.toLocaleString("en-US", { maximumSignificantDigits: 6 });
 
-export default function HyperliquidActionSheet({ row, action, onAction, onClose, onDone, ownerTag }: Props) {
+export default function HyperliquidActionSheet({ row, action, onAction, onClose, onDone, ownerTag, initial }: Props) {
   const owner = row.owner;
   const coin = coinOf(row);
   const evm = useEvmWallet();
@@ -73,8 +73,8 @@ export default function HyperliquidActionSheet({ row, action, onAction, onClose,
 
   const [fresh, setFresh] = useState<HlFresh | null>(null);
   const [loadErr, setLoadErr] = useState<string | null>(null);
-  const [text, setText] = useState("");
-  const [closeSz, setCloseSz] = useState<number | null>(null);
+  const [text, setText] = useState(action === "add" && initial ? initial.toFixed(2) : "");
+  const [closeSz, setCloseSz] = useState<number | null>(action === "reduce" && initial ? initial : null);
   const [bound, setBound] = useState(DEFAULT_BOUND);
   const [phase, setPhase] = useState<Phase>({ k: "edit" });
   const [now, setNow] = useState(Date.now());
