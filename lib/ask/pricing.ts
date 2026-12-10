@@ -12,9 +12,13 @@ export const PRICES: Record<string, Price> = {
   "claude-sonnet-5": { input: 2, cacheWrite: 2.5, cacheRead: 0.2, output: 10 },
 };
 
+/** Web search: $10 per 1,000 searches (web fetch and the code that filters search results cost tokens only). */
+export const WEB_SEARCH_MICROS = 10_000;
+
 export interface UsageLike {
   input_tokens: number;
   output_tokens: number;
+  server_tool_use?: { web_search_requests?: number | null } | null;
   cache_creation_input_tokens?: number | null;
   cache_read_input_tokens?: number | null;
   iterations?: ({ type: string; model?: string | null; input_tokens: number; output_tokens: number; cache_creation_input_tokens?: number; cache_read_input_tokens?: number } | object)[] | null;
@@ -35,7 +39,7 @@ export function costMicros(model: string, u: UsageLike): number {
   });
   // Micro-USD = tokens × ($ per million tokens), so the sum is already in micro-dollars.
   const micros = its.length ? its.reduce((s, it) => s + part(priceOf(it.model, model), it), 0) : part(priceOf(model, model), u);
-  return Math.ceil(micros);
+  return Math.ceil(micros + (u.server_tool_use?.web_search_requests ?? 0) * WEB_SEARCH_MICROS);
 }
 
 /**
@@ -43,7 +47,10 @@ export function costMicros(model: string, u: UsageLike): number {
  * each at most INPUT_BOUND uncached input tokens written to cache and maxTokens of output.
  */
 export const INPUT_BOUND = 10_000;
-export function worstMicros(key: ModelKey, maxIterations: number, maxTokens: number): number {
+/** With web tools a call can carry search results and a fetched page (dynamic filtering keeps most of it out). */
+export const WEB_INPUT_BOUND = 30_000;
+export const WEB_SEARCHES = 2;
+export function worstMicros(key: ModelKey, maxIterations: number, maxTokens: number, web = false): number {
   const p = PRICES[MODELS[key]];
-  return Math.ceil(maxIterations * (INPUT_BOUND * p.cacheWrite + maxTokens * p.output));
+  return Math.ceil(maxIterations * ((web ? WEB_INPUT_BOUND : INPUT_BOUND) * p.cacheWrite + maxTokens * p.output) + (web ? WEB_SEARCHES * WEB_SEARCH_MICROS : 0));
 }

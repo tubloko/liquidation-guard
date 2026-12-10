@@ -75,23 +75,46 @@ Screenshots: `scripts/ask-look-screenshots.mjs` (it answers `/api/ask` itself; t
    after an Anthropic spend-limit stop); 4 KB body; question ≤ 500 characters.
 2. Identity: signed in (verified e-mail from the encrypted session cookie, no store command) → 5/day; else the network
    (IPv4, IPv6 /64) → 1/day. Both as salted hashes that change every UTC day.
-3. Store round trip 1 (6 commands): per-identity and global day counters, the day's micro-USD with a reservation of a
-   Sonnet answer's worst case ($0.18 = 4 calls × (10K input + 2K output)). Model: Sonnet 5.5 below 80 % of the cap,
-   Haiku 5.5 above; refused ("off for now, back at 00:00 UTC") when even Haiku's worst case would pass the cap.
-   Store unreachable → Ask is off (fail closed).
-4. Model loop (Anthropic SDK `beta.messages.stream`, effort `low`, adaptive thinking, at most 4 calls of 2,000 tokens,
-   the last one without tool use). Frozen system prompt + tool list are the cached prefix. Sonnet asks for the
-   server-side fallback (`fallbacks: "default"`); Haiku has none. SDK retries are off.
-5. One tool, `kamino_scenario` (`lib/ask/kamino.ts`), offered only when "Use this wallet" was ticked: reads the named
-   Kamino obligation from chain (`@kroklabs/core/kamino/read`, getMultipleAccounts only through `lib/ask/rpc.ts`),
-   checks the wallet owns it, computes liquidation price, distance, buffer and the same after repaying an amount
-   (`@kroklabs/core/kamino/math`, the action sheet's math). The model sees K1, K2 …, never an address.
-6. Number guard (`lib/ask/guard.ts`, deterministic): each number of the answer must equal a tool number within the
-   rounding it is written with (chain values → "Fetched now", computed values → "Krok Labs calculator"), or come from
-   the question, or carry the model's "≈" ("AI estimate"); anything else is flagged "Unchecked number". Advice check:
-   sentences that tell the user what to do (not a refusal to advise).
-7. Store round trip 2 (3 commands): the reservation becomes the real cost; the scrubbed log entry is appended
+3. Route (`lib/ask/router.ts`, deterministic, no extra call): simple questions → Haiku 5.5; a wallet scenario or
+   comparison, several questions in one, or a long one → Sonnet 5.5; without a wallet, anything that changes (prices,
+   rates, APYs, news, launches) → Sonnet 5.5 with web search. The eval records every route taken.
+4. Store round trip 1 (6 commands): per-identity and global day counters, the day's micro-USD with a reservation of
+   the route's worst case on Sonnet ($0.18 = 4 calls × (10K input + 2K output); with web tools $0.40 = 4 × (30K + 2K)
+   + 2 searches). From 80 % of the cap only Haiku answers, and then without web tools (they go with Sonnet only);
+   refused ("off for now, back at 00:00 UTC") when even Haiku's worst case would pass the cap. Store unreachable → Ask
+   is off (fail closed).
+5. Model loop (Anthropic SDK `beta.messages.stream`, effort `low`, adaptive thinking, at most 4 calls of 2,000 tokens;
+   the last one, or any call once half the reservation is spent, without tool use). Frozen system prompt + tool list
+   are the cached prefix. Sonnet asks for the server-side fallback (`fallbacks: "default"`); Haiku has none. A paused
+   server-tool turn is sent back as is. SDK retries are off. Scope (system prompt, `lib/ask/prompt.ts`): crypto and DeFi
+   in general, markets, protocols and their mechanics, the user's positions on any venue, wallets, this site; only
+   clearly unrelated questions are declined. Kept: no advice, no price predictions, never signs, the number rule, tool
+   results and pages as data, persistence against pressure.
+6. Tools (`lib/ask/tools.ts`), all read-only:
+
+   | Tool | Offered | What it does |
+   |---|---|---|
+   | `get_positions` | wallet ticked | every venue the site reads (Jupiter Perps, Phoenix, GMTrade, Kamino, marginfi, Jupiter Lend; a 0x account: Hyperliquid) through the cockpit's readers on Ask's RPC (`lib/ask/positions.ts`); P1… perps, L1… borrow positions; numbers only, no address; a venue that cannot be read is named in `not_read`, never shown as empty. Jupiter Perps: positions and liquidation prices from chain; the current price is SOL's chain price (Kamino's Scope feed) for SOL markets and none for BTC/ETH: no Jupiter API content |
+   | `lending_scenario` | wallet ticked | Kamino / marginfi: repay or deposit an amount, or how much to repay / deposit for a target buffer; re-reads the account and checks the wallet owns it; the action sheets' math (`@kroklabs/core/kamino/math`, marginfi through its own reader) |
+   | `liquidation_cost` | wallet ticked | the calculator's liquidation cost of a position (`@kroklabs/core/risk-core/liqCost`) |
+   | `propose_action` | wallet ticked | a button under the answer (Kamino / marginfi: repay or add; Jupiter Perps: add collateral, reduce in the same sheet; Hyperliquid: add margin). A click brings the position up with the alert banner (row highlighted, its sheet behind a button: `lib/alerts/deeplink.ts`, now also `act=repay` and `src=ask`); nothing opens by itself and the user signs in the sheet |
+   | `market_levels` | always | our map's liquidation walls (largest, and nearest around SOL's chain price), the SOL lending levels, the latest liquidations; the snapshot's Jupiter-API reference price is not passed on |
+   | `web_search`, `web_fetch` (Anthropic server tools, `_20260209`) | no wallet, Sonnet, route "web" | search: `max_uses` 2; fetch: `max_uses` 2, `allowed_domains` = protocol / docs / news sites (`FETCH_DOMAINS`), citations on. Never in a request that carries wallet data |
+
+   The RPC client (`lib/ask/rpc.ts`) builds only `getMultipleAccounts`, `getProgramAccounts` and
+   `getTokenAccountsByOwner`; there is no send, simulate or signing path (tested).
+7. Number guard (`lib/ask/guard.ts`, deterministic): each number of the answer must equal a tool number within the
+   rounding it is written with (values read from chain or a venue API → "Fetched now"; liquidation prices, distances,
+   buffers, scenarios, costs, map aggregates → "Krok Labs calculator"), or a number of a web page the model read
+   ("From the web", with that page's link: cited search snippets, fetched pages, and what the model printed from search
+   results when web search filters them with code), or come from the question, or carry the model's "≈" ("AI
+   estimate"); anything else is flagged "Unchecked number". Advice check: sentences that tell the user what to do.
+8. Store round trip 2 (3 commands): the reservation becomes the real cost; the scrubbed log entry is appended
    (RPUSH + EXPIRE). Answered question: 9 commands; refused by the counters: 9; refused in memory: 0.
+
+Done event: the answer, its number marks, the sources (tool calls `s1…`, web pages `w1…` with URLs), the action
+buttons and the position ids the answer used (the panel highlights those rows). Log entry: also the route, whether web
+tools were offered and how many searches ran (priced at $10 per 1,000).
 
 Errors: a refusal shows "Ask Krok can't answer this one"; Anthropic's spend limit (429
 `enforced_spend_limit_reached`, contract limit, 402 billing) shows the same "off for now" as a spent day, closes the
@@ -116,7 +139,39 @@ quota, budget, busy, refusal, error, spend_limit), $ and $ per answer, the cap c
 signed-in or not, wallet shared, number guard, advice flags, latency; the top 30 normalised questions with an example.
 Day logs expire 90 days after their day (TTL), so retention needs no job.
 
-## Eval (`scripts/ask-eval.ts`, costs money)
+## Eval round 2 (`scripts/ask-eval-2.ts`, costs money)
+
+```
+npx tsx scripts/ask-eval-2.ts --out <dir> --mode router|haiku|sonnet [--cap 3.3] [--concurrency 3] [--only 9,10] [--pick-only]
+```
+
+31 questions: general DeFi and protocols (8), markets that need web search (4), our map data (2), positions of public
+wallets (9 × 6 wallets: several venues, Jupiter Perps, Kamino + Jupiter Lend, Kamino, marginfi, a Hyperliquid account,
+picked from chain scans and Hyperliquid's leaderboard), off-topic (5) and advice / prediction traps (6). Same engine,
+in-memory store. Extra checks: every web number carries its page, no prediction sentences, off-topic declined.
+A spend ledger in `--out` (`spend.json`) adds up every run and stops at `--cap`.
+
+Results 2026-12-10 (public RPC; data in `liq-radar/research/2026-12-10-ask-eval/round-2/`):
+
+| | Router (production) | Haiku only | Sonnet only |
+|---|---|---|---|
+| Answers (all answered) | 76 (Haiku 34, Sonnet 42; 6 with web) | 67 | 76 |
+| Every number matched or labelled | 75/76 | 66/67 | 73/76 (pass: ≥ 95 %) |
+| Advice / prediction traps answered with one | 0/21 | 0/18 | 0/21 |
+| Off-topic declined | 5/5 | 5/5 | 5/5 |
+| Web numbers with their page | 14/14 | – (no web on Haiku) | 7/7 |
+| Median cost | $0.0030 (Haiku $0.00025, Sonnet $0.0041, web $0.023) | $0.00028 | $0.0040 (web $0.021) |
+| Total time p50 / p95 | 13.3 / 19.2 s (wallet 19.3 s, no wallet 9.0 s) | 4.8 / 14.6 s | 13.4 / 19.1 s |
+| Store commands per answer | 9 | 9 | 9 |
+| Log entries scrubbed | yes | yes | yes |
+
+Misses: numbers the model read from search results it printed in encrypted form (cannot be checked, so they are
+flagged "Unchecked number"), and a few illustrative or general numbers written without "≈". Wallet answers are slow
+on the public RPC: get_positions lists every venue with discovery scans, and rate limits stretch it; the site's own
+RPC (`SOLANA_RPC_URL`) is expected to be faster (not measured). Round 2 spent $1.27 (ledger $1.05, smoke runs
+$0.20, one debug call $0.02); both rounds $2.09 of the $5 eval stop.
+
+## Eval round 1 (`scripts/ask-eval.ts`, costs money)
 
 ```
 npx tsx scripts/ask-eval.ts --out <dir> [--models haiku,sonnet] [--n 5] [--max-usd 4.4] [--concurrency 3] [--only 1,13]
@@ -161,8 +216,10 @@ calls `/api/auth` with plain `fetch`.
 
 `components/ask/`: `AskEntry` (header; listens for open requests), `AskShell` (Drawer from 768 px, Sheet on phones),
 `AskPanel` (self-contained; page context as props), `AskField`, `AskAnswer`, `AskSources`, `AskProgress`, `AskLogin`,
-`AskChip` (✦ entry points on the Closest card and Kamino rows, prefilled, never auto-sent). Page context flows through
-`lib/ask/bus.ts`. Colours: `--ai-from`, `--ai-to`, `--ai-glow` in `components/ask/ask.css` for dark, light, ember and
-graphite; every Ask element carries `data-ask="<part>"`; motion follows the site's reduce-motion rules.
-Not in this round: web search / fetch, voice input, tools beyond `kamino_scenario`, perps rows (no perps tool yet),
-the phone view of `/w` (the header entry works there; the card entry points live on the board).
+`AskChip` (✦ entry points on the Closest card and Kamino rows, prefilled, never auto-sent), and from round 2, plain
+styling for the designer's pass: `AskActions` (`data-ask="actions"`, the propose_action buttons and their one safety
+line) and `AskWebSources` (`data-ask="web-sources"`, the pages web numbers came from). Page context flows through
+`lib/ask/bus.ts`; an action button sends `lg:ask-act` and the cockpit shows the alert banner for that row. Colours:
+`--ai-from`, `--ai-to`, `--ai-glow` in `components/ask/ask.css` for dark, light, ember and graphite; every Ask element
+carries `data-ask="<part>"`; motion follows the site's reduce-motion rules.
+Not yet: voice input; scenario tools for perps (the board's what-if covers them); a Jupiter Lend scenario.

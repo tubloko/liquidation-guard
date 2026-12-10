@@ -72,7 +72,7 @@ import { useCopy } from "@/components/ui/hooks";
 import { riskLevel } from "@/components/ui/risk";
 import { Alert, Bell, Check, Copy, External, Plus, Spinner, Swap } from "@/components/ui/icons";
 import { addLabel, lendLabel } from "@/components/cards/ClosestCard";
-import { highlightCard, parseAlertParams, resolveAlertFocus, venueOfPosition, venueRead, type AlertParams } from "@/lib/alerts/deeplink";
+import { highlightCard, isPositionId, parseAlertParams, resolveAlertFocus, venueOfPosition, venueRead, type AlertParams } from "@/lib/alerts/deeplink";
 import { CARD_LINKS, PRESETS } from "@/lib/layout/presets";
 import { isReducedMotion } from "@/lib/ui/motion";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -80,7 +80,7 @@ import { Tile } from "@/components/ui/primitives";
 import { usePhoneView } from "@/lib/hooks/usePhoneView";
 import type { PhoneAlert } from "@/components/phone/PhoneView";
 import { trackWallets } from "@/lib/metrics/client";
-import { publishAskContext } from "@/lib/ask/bus";
+import { ASK_ACT_EVENT, publishAskContext, type AskActOpen } from "@/lib/ask/bus";
 import type { WalletVenue } from "@/lib/metrics/shared";
 
 const EMPTY = {};
@@ -513,15 +513,28 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
   const phonePending = onWalletPage && !hydrated;
   const customRpc = useCustomRpc() !== null;
   const sel = only ? tags[only] : null;
-  // Ask Krok's page context (lib/ask/bus.ts): the Solana wallet of /w/<wallet> and its Kamino positions. Nothing is
+  // Ask Krok's page context (lib/ask/bus.ts): the wallet of /w/<wallet> (Solana or Hyperliquid) and its Kamino rows. Nothing is
   // sent anywhere from here; the Ask panel sends it only when "Use this wallet" is ticked for a question.
-  const askWallet = onWalletPage && sel && chainOf(sel.address) === "solana" ? sel.address : null;
+  const askWallet = onWalletPage && sel && chainOf(sel.address) !== null ? sel.address : null;
   const askKamino = useMemo(
     () => (askWallet ? lendAll.filter((r) => r.owner === askWallet && r.protocol === "kamino").map((r) => ({ rowId: r.rowId, account: r.account, pair: positionPair(r) })) : []),
     [askWallet, lendAll],
   );
   useEffect(() => publishAskContext(askWallet ? { page: "w", wallet: askWallet, kamino: askKamino } : null), [askWallet, askKamino]);
   useEffect(() => () => publishAskContext(null), []);
+  // An Ask answer's action button (components/ask/AskActions.tsx): the same as arriving from an alert link. The row is
+  // highlighted and the banner offers its sheet behind a button; nothing opens by itself (lib/alerts/deeplink.ts).
+  useEffect(() => {
+    const on = (e: Event) => {
+      const { rowId } = (e as CustomEvent<AskActOpen>).detail ?? {};
+      const bar = rowId?.indexOf("|") ?? -1;
+      if (!initial || bar < 0 || rowId!.slice(0, bar) !== initial) return;
+      const pos = rowId!.slice(bar + 1);
+      if (isPositionId(pos)) setAlertParams({ pos, add: true, via: "ask" });
+    };
+    window.addEventListener(ASK_ACT_EVENT, on);
+    return () => window.removeEventListener(ASK_ACT_EVENT, on);
+  }, [initial]);
   const [copied, copy] = useCopy();
   // A clock for ages ("stale · 7 h", "read 40 s ago") and for a failed venue turning stale after 60 s: the loader
   // state does not change while reads keep failing, so the venue state is recomputed every 15 s as well.
@@ -779,18 +792,18 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
           <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
             {alertFocus.row ? (
               <span>
-                <b className="font-semibold">From your alert:</b> {VENUE_LABEL[alertFocus.row.venue]} {alertFocus.row.market} {alertFocus.row.side} is{" "}
+                <b className="font-semibold">{alertParams.via === "ask" ? "From Ask Krok:" : "From your alert:"}</b> {VENUE_LABEL[alertFocus.row.venue]} {alertFocus.row.market} {alertFocus.row.side} is{" "}
                 <span className="num lvl-text font-semibold">{alertFocus.row.state === "liquidated" ? "at or past its liquidation price" : alertFocus.row.distance === null ? "at an unknown distance" : `${fmtPct(alertFocus.row.distance)} from liquidation`}</span>
                 {alertFocus.row.liquidationPrice !== null ? <> (liquidates at <span className="num">{fmtPrice(alertFocus.row.liquidationPrice)}</span>)</> : null}.
                 {focusCardId ? "" : ` The ${PRESETS[preset].label} board has no positions table for it.`}
               </span>
             ) : alertFocus.missing === "unread" ? (
               <span>
-                <b className="font-semibold">From your alert:</b> {VENUE_FULL[venueOfPosition(alertParams.pos!)]} could not be read. The position may still be open.
+                <b className="font-semibold">{alertParams.via === "ask" ? "From Ask Krok:" : "From your alert:"}</b> {VENUE_FULL[venueOfPosition(alertParams.pos!)]} could not be read. The position may still be open.
               </span>
             ) : (
               <span>
-                <b className="font-semibold">From your alert:</b> that position is no longer open (closed or liquidated).
+                <b className="font-semibold">{alertParams.via === "ask" ? "From Ask Krok:" : "From your alert:"}</b> that position is no longer open (closed or liquidated).
               </span>
             )}
             <span className="flex items-center gap-1.5">
@@ -823,7 +836,7 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
           <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
             {lendFocus.row ? (
               <span>
-                <b className="font-semibold">From your alert:</b> {PROTOCOL_NAME[lendFocus.row.protocol]} {positionPair(lendFocus.row)} is{" "}
+                <b className="font-semibold">{alertParams.via === "ask" ? "From Ask Krok:" : "From your alert:"}</b> {PROTOCOL_NAME[lendFocus.row.protocol]} {positionPair(lendFocus.row)} is{" "}
                 <span className="num lvl-text font-semibold">
                   {lendFocus.row.trigger === "past" ? "past its liquidation threshold" : lendFocus.row.distance === null ? "not triggered by a SOL move" : `${fmtPct(lendFocus.row.distance)} from liquidation`}
                 </span>
@@ -832,11 +845,11 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
               </span>
             ) : lendFocus.missing === "unread" ? (
               <span>
-                <b className="font-semibold">From your alert:</b> the lending protocols could not be read. The position may still be open.
+                <b className="font-semibold">{alertParams.via === "ask" ? "From Ask Krok:" : "From your alert:"}</b> the lending protocols could not be read. The position may still be open.
               </span>
             ) : (
               <span>
-                <b className="font-semibold">From your alert:</b> that borrow position is no longer open (repaid, closed or liquidated).
+                <b className="font-semibold">{alertParams.via === "ask" ? "From Ask Krok:" : "From your alert:"}</b> that borrow position is no longer open (repaid, closed or liquidated).
               </span>
             )}
             <span className="flex items-center gap-1.5">

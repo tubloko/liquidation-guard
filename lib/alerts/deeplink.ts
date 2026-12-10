@@ -38,6 +38,8 @@ export interface AlertParams {
   pos: string | null;
   /** The link suggested the add-collateral preview (a hint for a button; never an automatic action). */
   add: boolean;
+  /** It came from an Ask Krok answer's button (`src=ask`, or the in-page event): the banner says so. */
+  via?: "ask";
 }
 
 /** Parse `?pos=&act=` from a location search string. Anything malformed is ignored. */
@@ -50,7 +52,10 @@ export function parseAlertParams(search: string): AlertParams {
   }
   const pos = q.get("pos");
   if (!isPositionId(pos)) return { pos: null, add: false };
-  return { pos, add: q.get("act") === "add" && actionable(pos) };
+  // act=repay (an Ask Krok answer's button off the wallet page) offers the same sheet: Kamino / marginfi repay or add.
+  const act = q.get("act");
+  const add = (act === "add" || (act === "repay" && /^(kamino|marginfi):/.test(pos))) && actionable(pos);
+  return q.get("src") === "ask" ? { pos, add, via: "ask" } : { pos, add };
 }
 
 /** State of the linked position's OWN venue for this wallet (Jupiter for "jup:", Phoenix for "phx:"). */

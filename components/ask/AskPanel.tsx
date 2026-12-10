@@ -8,18 +8,20 @@ import { TLink } from "@/components/ui/RouteTransition";
 import { askStream } from "@/lib/ask/client";
 import type { AskContext, AskPosition } from "@/lib/ask/bus";
 import { isReducedMotion } from "@/lib/ui/motion";
-import { PROGRESS, type AskErrorCode, type AskSource, type NumberMark } from "@/lib/ask/shared";
+import { PROGRESS, type AskAction, type AskErrorCode, type AskSource, type NumberMark } from "@/lib/ask/shared";
 import AskField from "./AskField";
 import AskAnswer from "./AskAnswer";
 import AskSources from "./AskSources";
 import AskProgress from "./AskProgress";
+import AskActions from "./AskActions";
+import AskWebSources from "./AskWebSources";
 import AskLogin, { type LoginProviders } from "./AskLogin";
 import { Button } from "@/components/ui/Button";
 
 type Phase =
   | { k: "idle" }
   | { k: "asking"; progress: string; text: string; sources: AskSource[] }
-  | { k: "done"; text: string; marks: NumberMark[]; sources: AskSource[]; left: number | null }
+  | { k: "done"; text: string; marks: NumberMark[]; sources: AskSource[]; left: number | null; actions: AskAction[] }
   | { k: "error"; code: AskErrorCode; message: string; left?: number | null };
 
 /** Suggested questions for an empty panel, from the page context. */
@@ -100,19 +102,18 @@ export default function AskPanel({ context, initialQuestion, focusRowId, autoSen
       {
         question: question.trim(),
         page: context.page,
-        ...(shared ? { wallet: context.wallet!, kamino: sent.map((p) => ({ account: p.account, pair: p.pair })) } : null),
+        ...(shared ? { wallet: context.wallet!, kamino: sent.map((p) => ({ account: p.account, pair: p.pair })), ...(focusRowId?.includes("|") ? { focus: focusRowId.slice(focusRowId.indexOf("|") + 1) } : null) } : null),
       },
       (e) => {
         if (e.t === "progress") setPhase((p) => (p.k === "asking" ? { ...p, progress: e.text } : p));
         else if (e.t === "text") setPhase((p) => (p.k === "asking" ? { ...p, text: p.text + e.d } : p));
         else if (e.t === "source") setPhase((p) => (p.k === "asking" ? { ...p, sources: [...p.sources, e.source] } : p));
         else if (e.t === "done") {
-          setPhase({ k: "done", text: e.text, marks: e.marks, sources: e.sources, left: e.left });
-          // "Kamino K2" → the second position sent → its row on the board
-          for (const s of e.sources) {
-            const n = Number(/K(\d+)$/.exec(s.name)?.[1]);
-            if (n && sent[n - 1]) highlightRow(sent[n - 1].rowId);
-          }
+          setPhase({ k: "done", text: e.text, marks: e.marks, sources: e.sources, left: e.left, actions: e.actions ?? [] });
+          // the positions the answer read → their rows on the board
+          if (shared) for (const id of (e.positions ?? []).slice(0, 3)) highlightRow(`${context.wallet}|${id}`);
+        } else if (e.t === "action") {
+          // shown with the answer (done.actions)
         } else setPhase({ k: "error", code: e.code, message: e.message, left: e.left });
       },
       ac.signal,
@@ -145,6 +146,8 @@ export default function AskPanel({ context, initialQuestion, focusRowId, autoSen
         <>
           <AskAnswer text={phase.text} marks={phase.marks} sources={phase.sources} streaming={false} />
           <AskSources sources={phase.sources} marks={phase.marks} />
+          <AskWebSources sources={phase.sources} marks={phase.marks} />
+          <AskActions actions={phase.actions} wallet={context.wallet} onWalletPage={context.page === "w"} />
         </>
       )}
       {phase.k === "error" && (
