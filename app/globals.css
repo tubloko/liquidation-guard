@@ -2,7 +2,7 @@
 
 /*
  * Design tokens ("Depth gauge" system). Dark is the default; the light theme is opt-in via <html data-theme="light">
- * (ThemeToggle, persisted in localStorage); three more dark themes follow the light block (ThemePicker in the footer). Components use the variables only, never raw hex.
+ * (ThemeToggle, persisted in localStorage); Ember and Graphite follow the light block (ThemeSwitcher in the header, ThemePicker in the footer). Components use the variables only, never raw hex.
  *   surfaces: --bg < --surface < --surface-2 < --raised     lines: --border, --border-strong (inputs, table rows, states)
  *   Strokes (docs/UI-RULES.md "Visuals"): cards, tiles, wells and chips have none; they separate by surface tone and
  *   space. Lines stay on form inputs, focus outlines, state outlines (selected / level colour) and table rows.
@@ -19,6 +19,7 @@
  * status colours; --faint is for decoration only (it is below AA on --surface). Measured in test/contrast.test.ts.
  * Motion: <html data-motion="reduce|full"> is set before paint (lib/ui/motion.ts); every effect has a calm fallback.
  */
+.theme-scope[data-theme="dark"],
 :root {
   color-scheme: dark;
   --bg: #07090c;
@@ -62,6 +63,7 @@
   --t-scene: 700ms;
 }
 
+.theme-scope[data-theme="light"],
 :root[data-theme="light"] {
   color-scheme: light;
   --bg: #f0f2f5;
@@ -96,16 +98,18 @@
 }
 
 /*
- * Extra dark themes (candidates, 2026-12-10; picked in the footer, lib/ui/theme.ts). Each block defines every colour,
- * depth and grid token of the dark theme; radius, easing and durations are shared. Colour carries meaning, so a theme
- * whose accent sits near a level colour moves the levels, not only the accent (measured in test/contrast.test.ts:
- * AA text, 3:1 marks, and level / accent / side distance under simulated protanopia and deuteranopia).
+ * Ember and Graphite (owner decision 2026-12-10). Dark stays the default; a
+ * stored choice always wins (lib/ui/theme.ts). Each block defines every colour, depth and grid token; radius, easing
+ * and durations are shared. Colour carries meaning, so a theme whose accent sits near a level colour moves the levels, not
+ * only the accent (measured in test/contrast.test.ts: AA text, 3:1 marks, and level / accent / side distance under
+ * simulated protanopia and deuteranopia).
  *   ember:    warm black + ember orange. Watch moves from amber to lemon yellow, Safe from green to mint, Danger and
  *             Short to a purer red, so the orange accent sits between no two levels.
- *   oxblood:  dark red surfaces + light terracotta. Same level shifts as ember; Danger is a bright signal red that
- *             stays AA on the red surfaces.
  *   graphite: neutral greys + off-white accent. No hue of its own, so the level colours are the dark theme's.
+ * .theme-scope[data-theme]: the same tokens for a subtree (the swatches of the theme switcher), so a swatch shows a
+ * theme that is not the page's without a second copy of its colours.
  */
+.theme-scope[data-theme="ember"],
 :root[data-theme="ember"] {
   color-scheme: dark;
   --bg: #0b0806;
@@ -139,39 +143,7 @@
   --shadow-lift: var(--elev-3);
 }
 
-:root[data-theme="oxblood"] {
-  color-scheme: dark;
-  --bg: #120607;
-  --surface: #1d0b0d;
-  --surface-2: #281214;
-  --raised: #361a1c;
-  --surface-top: #230f11;
-  --surface-lift: #2d1517;
-  --border: #2f1719;
-  --border-strong: #4a2a2c;
-  --text: #f6ecea;
-  --muted: #a99897;
-  --faint: #766160;
-  --accent: #f2a276;
-  --accent-ink: #2e0f05;
-  --safe: #41d2bf;
-  --risk: #f0e54c;
-  --liquidated: #ff4a3d;
-  --unknown: #a99897;
-  --long: #10ad9e;
-  --short: #f2564f;
-  --mark: #f6ecea;
-  --lend-down: #9a8cff;
-  --lend-up: #e46fc4;
-  --deep: #0b0304;
-  --elev-1: 0 1px 2px rgb(0 0 0 / 0.55), 0 3px 8px -2px rgb(0 0 0 / 0.45), 0 18px 40px -14px rgb(0 0 0 / 0.75);
-  --elev-2: 0 2px 4px rgb(0 0 0 / 0.55), 0 8px 18px -4px rgb(0 0 0 / 0.55), 0 30px 60px -18px rgb(0 0 0 / 0.9);
-  --elev-3: 0 4px 10px rgb(0 0 0 / 0.55), 0 16px 36px -6px rgb(0 0 0 / 0.65), 0 44px 90px -22px rgb(0 0 0 / 0.95);
-  --shadow: var(--elev-1);
-  --grid: rgb(255 255 255 / 0.05);
-  --shadow-lift: var(--elev-3);
-}
-
+.theme-scope[data-theme="graphite"],
 :root[data-theme="graphite"] {
   color-scheme: dark;
   --bg: #080808;
@@ -735,8 +707,98 @@ button.chip[data-level] > svg { color: var(--lvl); flex: none; }
 }
 
 /* multi-line field (TextArea) */
+/* Select: our own chevron, 12 px from the edge (the native one sits against it), and room so a long option never
+   runs under it. Two gradients draw the two strokes of a "v" in the muted ink. */
+select.field {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 34px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%, var(--muted) calc(50% + 1.5px), transparent calc(50% + 1.5px)),
+    linear-gradient(-45deg, transparent 50%, var(--muted) 50%, var(--muted) calc(50% + 1.5px), transparent calc(50% + 1.5px));
+  background-size: 6px 6px, 6px 6px;
+  background-position: right 17px top calc(50% - 1px), right 12px top calc(50% - 1px);
+  background-repeat: no-repeat;
+  text-overflow: ellipsis;
+}
 /* footer theme picker (ThemePicker): a compact Select, as tall as the buttons next to it */
-.field.theme-picker { width: auto; min-height: 30px; padding: 0 8px; border-radius: 8px; font-size: 13px; color: var(--muted); }
+.field.theme-picker { width: auto; min-height: 30px; padding: 0 32px 0 10px; border-radius: 8px; font-size: 13px; color: var(--muted); }
+
+/* ---- theme switcher (header, components/ui/ThemeSwitcher.tsx) -------------------------------------------------------
+   Button: a two-tone disc of the current theme (surface + accent). Popover (elevation 3): one tile per theme, drawn
+   with that theme's own tokens through .theme-scope. Pointing at or focusing a tile previews the theme on the page;
+   leaving without choosing puts the previous one back. No stroke except the selected-state outline. */
+.theme-sw { position: relative; display: inline-flex; }
+.theme-disc {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--raised) 50%, var(--accent) 50%);
+  transition: transform var(--t-base) var(--spring);
+}
+.theme-sw[data-open] .theme-disc,
+.theme-sw-btn:hover .theme-disc { transform: rotate(180deg); }
+.theme-pop {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 264px;
+  max-width: calc(100vw - 24px);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--raised);
+  box-shadow: var(--elev-3);
+  animation: rise var(--t-base) var(--ease-out);
+}
+/* phones: pinned under the header, 12 px from the right edge (the header is the containing block) */
+@media (max-width: 479px) { .theme-pop { position: fixed; top: 62px; right: 12px; } }
+.theme-opt {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.theme-opt:hover,
+.theme-opt:focus-visible,
+.theme-opt[aria-checked="true"] { color: var(--text); }
+.theme-opt-name { display: flex; align-items: center; justify-content: space-between; min-height: 18px; padding: 0 4px 2px; }
+.theme-opt-name svg { color: var(--accent); }
+/* the tile: page tone, a card, an accent button, the three level dots, all in the tile's own theme */
+.theme-tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 64px;
+  padding: 8px;
+  border-radius: 9px;
+  background: var(--bg);
+  outline: 2px solid transparent;
+  outline-offset: 1px;
+  transition: transform var(--t-fast) var(--ease-out), outline-color var(--t-fast);
+}
+.theme-opt:hover .theme-tile { transform: translateY(-1px); }
+.theme-opt[aria-checked="true"] .theme-tile { outline-color: var(--accent); }
+.theme-tile-card { display: flex; align-items: center; gap: 4px; height: 22px; padding: 0 6px; border-radius: 6px; background: var(--surface-2); }
+.theme-tile-card i { width: 6px; height: 6px; border-radius: 50%; }
+.theme-tile-card i:nth-child(1) { background: var(--safe); }
+.theme-tile-card i:nth-child(2) { background: var(--risk); }
+.theme-tile-card i:nth-child(3) { background: var(--liquidated); }
+.theme-tile-card b { margin-left: auto; width: 22px; height: 3px; border-radius: 2px; background: var(--muted); opacity: 0.6; }
+.theme-tile-btn { align-self: flex-end; width: 34px; height: 12px; border-radius: 4px; background: var(--accent); }
 .field.field-area { min-height: 112px; padding: 10px 14px; line-height: 1.45; resize: vertical; }
 
 /* ---- floating action button (Fab: Feedback) ----------------------------------------------------------------------

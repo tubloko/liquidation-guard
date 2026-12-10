@@ -3,8 +3,8 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import WalletProvider from "@/components/wallet/WalletProvider";
 import ConnectButton from "@/components/wallet/ConnectButton";
-import ThemeToggle, { ThemePicker } from "@/components/ui/ThemeToggle";
-import { THEME_SCRIPT } from "@/lib/ui/theme";
+import ThemeSwitcher, { ThemePicker } from "@/components/ui/ThemeSwitcher";
+import { DEFAULT_THEME, THEME_SCRIPT } from "@/lib/ui/theme";
 import WalletsLink from "@/components/watchlist/WalletsLink";
 import { RpcSettingsButton } from "@/components/settings/RpcSettings";
 import MotionToggle from "@/components/ui/MotionToggle";
@@ -46,7 +46,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" data-theme="dark" className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
+    <html lang="en" data-theme={DEFAULT_THEME} className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: `${THEME_SCRIPT};${MOTION_SCRIPT};${LOGO_PLAY_SCRIPT}` }} />
       </head>
@@ -73,7 +73,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 <FeedbackLink place="header" />
                 <MarkTicker className="mr-1" />
                 <RpcSettingsButton header />
-                <ThemeToggle className="hidden sm:inline-flex" />
+                <ThemeSwitcher />
                 <ConnectButton />
               </div>
             </nav>

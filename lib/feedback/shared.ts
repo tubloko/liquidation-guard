@@ -4,6 +4,8 @@
 // (as "/w/[address]" unless the sender ticks "Attach the wallet on this page"), the theme, a viewport bucket
 // (phone · tablet · desktop) and a coarse browser family (Chrome · Safari · Firefox · Edge · other, to reproduce
 // bugs). The server adds the app commit. No IP address, no user-agent string, no cookies.
+import type { Theme } from "@/lib/ui/theme";
+
 export const MIN_MESSAGE = 5;
 export const MAX_MESSAGE = 2000;
 export const MAX_CONTACT = 254;
@@ -32,7 +34,7 @@ export interface FeedbackPayload {
   contact?: string;
   page: string;
   attachWallet: boolean;
-  theme?: "dark" | "light";
+  theme?: Theme;
   viewport?: Viewport;
   browser?: Browser;
   [FEEDBACK_HONEYPOT]?: string;

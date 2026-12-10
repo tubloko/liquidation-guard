@@ -5,7 +5,7 @@
 // stories, which show every risk level at once (they need DESIGN_PREVIEW=1).
 //
 //   npm run build && DESIGN_PREVIEW=1 npm run start -- --port 3220
-//   node scripts/theme-screenshots.mjs --out <dir> [--base http://localhost:3220] [--themes dark,ember,oxblood,graphite] [--wallet <address>]
+//   node scripts/theme-screenshots.mjs --out <dir> [--base http://localhost:3220] [--themes dark,ember,graphite] [--wallet <address>]
 import { chromium } from "playwright-core";
 import { mkdirSync } from "node:fs";
 
@@ -15,7 +15,7 @@ const arg = (n, d) => {
 };
 const BASE = arg("base", "http://localhost:3220");
 const OUT = arg("out");
-const THEMES = arg("themes", "dark,ember,oxblood,graphite").split(",");
+const THEMES = arg("themes", "dark,ember,graphite").split(",");
 if (!OUT) {
   console.error("pass --out <dir>");
   process.exit(2);

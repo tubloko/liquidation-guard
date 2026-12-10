@@ -14,6 +14,7 @@
 // Never logged: message bodies, contacts, IPs, tokens.
 import { createHash } from "node:crypto";
 import { parseContact } from "@/lib/waitlist/contact";
+import { THEMES, type Theme } from "@/lib/ui/theme";
 import { waitlistEnv } from "@/lib/waitlist/waitlist";
 import {
   BROWSERS, FEEDBACK_HONEYPOT, MAX_CONTACT, MAX_MESSAGE, MAX_PAGE, MIN_MESSAGE, redactPath, TAG_IDS, TAGS, VIEWPORTS,
@@ -38,7 +39,7 @@ export interface FeedbackRecord {
   tags: TagId[];
   contact: string | null;
   page: string;
-  theme: "dark" | "light" | null;
+  theme: Theme | null;
   viewport: Viewport | null;
   browser: Browser | null;
   commit: string | null;
@@ -89,7 +90,7 @@ export function parseFeedback(body: unknown, now: number, commit: string | null)
     tags,
     contact,
     page,
-    theme: pick(b.theme, ["dark", "light"] as const),
+    theme: pick(b.theme, THEMES),
     viewport: pick(b.viewport, VIEWPORTS),
     browser: pick(b.browser, BROWSERS),
     commit,

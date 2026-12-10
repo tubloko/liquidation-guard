@@ -11,6 +11,7 @@ import { Check, CheckCircle, Copy, External, Spinner } from "@/components/ui/ico
 import { TLink } from "@/components/ui/RouteTransition";
 import { useModal } from "@/components/ui/hooks";
 import { parseContact } from "@/lib/waitlist/contact";
+import { resolveTheme } from "@/lib/ui/theme";
 import {
   browserFamily, FEEDBACK_HONEYPOT, isWalletPage, MAX_CONTACT, MAX_MESSAGE, MIN_MESSAGE, redactPath, TAGS, viewportBucket,
   type FeedbackCode, type FeedbackPayload, type TagId,
@@ -48,14 +49,13 @@ export default function FeedbackDialog({ onClose }: { onClose: () => void }) {
     const m = message.trim();
     if (m.length < MIN_MESSAGE) return setState({ kind: "error", code: "invalid", field: "message", message: `Write at least ${MIN_MESSAGE} characters.` });
     if (contact.trim() && !parseContact(contact)) return setState({ kind: "error", code: "invalid", field: "contact", message: "Enter a Telegram @username or an e-mail, or leave it empty." });
-    const theme = document.documentElement.dataset.theme;
     const payload: FeedbackPayload = {
       message: m,
       tags,
       contact: contact.trim() || undefined,
       page: walletPage && attach ? path : redactPath(path),
       attachWallet: walletPage && attach,
-      theme: theme === "light" ? "light" : "dark",
+      theme: resolveTheme(document.documentElement.dataset.theme),
       viewport: viewportBucket(window.innerWidth),
       browser: browserFamily(navigator.userAgent),
       [FEEDBACK_HONEYPOT]: trap,

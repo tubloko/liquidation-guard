@@ -16,7 +16,7 @@ const dark = tokens(block(":root {"));
 const sel = (name: string) => (name === "dark" ? ":root {" : `:root[data-theme="${name}"] {`);
 const light = { ...dark, ...tokens(block(sel("light"))) };
 /** Extra dark themes: each block must define every themed token itself (checked below), so nothing is inherited here. */
-const EXTRA = ["ember", "oxblood", "graphite"] as const;
+const EXTRA = ["ember", "graphite"] as const;
 const extra = EXTRA.map((n) => [n, tokens(block(sel(n)))] as const);
 const names = (b: string) => [...b.matchAll(/^\s*(--[\w-]+):/gm)].map((m) => m[1]);
 
@@ -115,7 +115,8 @@ describe.each(EXTRA)("theme block, %s", (name) => {
 // Method: each sRGB colour is linearised, passed through the Machado, Oliveira & Fernandes (2009) matrix for full
 // protanopia / deuteranopia (severity 1.0), and the distance of a pair is the Euclidean distance in OKLab × 100.
 // Floors come from the dark theme as shipped (its lowest level pair is Safe / Watch under protanopia, 8.4): a new
-// theme may not be worse. The light theme is not in this check: its tokens predate it (Watch / Danger measure 2.1
+// theme may not be worse. The accent has one floor against every level and side (15 normal, 10 colour-blind); a floor
+// is never lowered to let a theme in. The light theme is not in this check: its tokens predate it (Watch / Danger measure 2.1
 // under deuteranopia there; the icon and the text carry the level).
 const lin = (v: number) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : Math.pow((v / 255 + 0.055) / 1.055, 2.4));
 type M3 = [RGB, RGB, RGB];
@@ -151,7 +152,7 @@ const APART: [string, string, number, number, string][] = [
   ["--accent", "--risk", 15, 10, "accent / Watch (YOU marker pill)"],
   ["--accent", "--liquidated", 15, 10, "accent / Danger"],
   ["--accent", "--short", 15, 10, "accent / Short walls"],
-  ["--accent", "--long", 15, 7, "accent / Long walls"],
+  ["--accent", "--long", 15, 10, "accent / Long walls"],
   ["--long", "--short", 25, 11, "Long / Short (pills, map walls)"],
   ["--lend-down", "--lend-up", 14, 8, "lending walls, falls / rises"],
   ["--short", "--lend-up", 15, 14, "Short walls / lending-rises walls"],
