@@ -19,6 +19,8 @@ import { useLending } from "@/lib/hooks/useLending";
 import { useGmtrade } from "@/lib/hooks/useGmtrade";
 import { gmtradeRows, gmtradeWatched, gmtradeWhatIf } from "@/lib/gmtrade/rows";
 import { useHyperliquid } from "@/lib/hooks/useHyperliquid";
+import { useEvmWallet } from "@/lib/hooks/useEvmWallet";
+import type { HyperliquidAction } from "../collateral/HyperliquidActionSheet";
 import { explorerUrl, hyperliquidRows, hyperliquidSummary, hyperliquidWatched } from "@/lib/hyperliquid/rows";
 import { chainOf, evmOnly, solanaOnly } from "@/lib/address";
 import type { CardId } from "@/lib/layout/presets";
@@ -48,6 +50,8 @@ const KaminoActionSheet = dynamic(() => import("../collateral/KaminoActionSheet"
 const MarginfiActionSheet = dynamic(() => import("../collateral/MarginfiActionSheet"), { ssr: false });
 // Reduce (close part of a Jupiter position): builder, guard and sheet fetched only when opened.
 const ReduceSheet = dynamic(() => import("../collateral/ReduceSheet"), { ssr: false });
+// Hyperliquid add margin / reduce: signer, guard and sheet fetched only when opened (docs/hyperliquid-actions.md).
+const HyperliquidActionSheet = dynamic(() => import("../collateral/HyperliquidActionSheet"), { ssr: false });
 // Phones get a focused view of /w/<wallet> instead of the board (lib/layout/phone.ts); fetched only there.
 const PhoneView = dynamic(() => import("../phone/PhoneView"), { ssr: false, loading: () => <PhoneLoading /> });
 import Board from "@/components/board/Board";
@@ -85,6 +89,8 @@ const VENUE_FULL = { jupiter: "Jupiter Perps", phoenix: "Phoenix", gmtrade: "GMT
  *  wallet is on screen (UI rule: hide what does not apply). */
 const SOLANA_CARDS: ReadonlySet<CardId> = new Set<CardId>(["whatif", "jup", "phx", "gmt", "borrow", "collateral"]);
 const SOL_ONLY: MarketSymbol[] = ["SOL"];
+/** A Hyperliquid position's row id ("<wallet>|hl:<market>"). */
+const isHl = (id: string) => venueIdOf(id).startsWith("hl:");
 const NO_MARKETS: MarketSymbol[] = [];
 
 export default function Cockpit({ initial = null, manager = false, waitlistEnabled = false }: { initial?: string | null; /** /wallets: show the full wallet manager above the board. */ manager?: boolean; /** Pro-alerts waitlist storage is configured (read on the server). */ waitlistEnabled?: boolean }) {
@@ -121,6 +127,9 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
   const gmt = useGmtrade(solAddresses, watchlist.loaded);
   // Per-wallet Hyperliquid positions (docs/hyperliquid.md): same cadence, loaded only when an EVM wallet is watched.
   const hl = useHyperliquid(evmAddresses, watchlist.loaded);
+  // The EVM wallet (Hyperliquid accounts): discovered only when an EVM wallet is on screen; never connected by itself.
+  const evm = useEvmWallet(evmAddresses.length > 0);
+  const activeEvm = evm.active?.address ?? null;
   // A clock for venue staleness ("stale · 7 h") and ages; ticks every 15 s (below).
   const [clock, setClock] = useState(() => Date.now());
 
@@ -132,10 +141,13 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
     const out: Record<string, WalletTag> = {};
     for (const a of addresses) {
       const w = wallets.find((x) => x.address === a);
-      out[a] = { address: a, label: w?.label, color: w?.color ?? "#9aa5b8", access: accessFor(a, active, mine), via: viaFor(a, active, ext.activeVia, mine) };
+      // An EVM account is active when the EVM wallet exposes it; a Solana one when the wallet adapter does.
+      const evmA = chainOf(a) === "evm";
+      const act = evmA ? activeEvm : active;
+      out[a] = { address: a, label: w?.label, color: w?.color ?? "#9aa5b8", access: accessFor(a, act, mine), via: viaFor(a, act, evmA ? evm.active?.name : ext.activeVia, mine) };
     }
     return out;
-  }, [addresses, wallets, active, mine, ext.activeVia]);
+  }, [addresses, wallets, active, mine, ext.activeVia, activeEvm, evm.active?.name]);
 
   const jupMarkets = useMemo(() => {
     const s = new Set<string>();
@@ -332,8 +344,10 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
   // open at a time; its tabs switch between the two actions.
   const [addId, setAddId] = useState<string | null>(null);
   const [jupAction, setJupAction] = useState<JupiterAction>("add");
-  const openAdd = useCallback((id: string) => (setJupAction("add"), setAddId(id)), []);
-  const openReduce = useCallback((id: string) => (setJupAction("reduce"), setAddId(id)), []);
+  // Hyperliquid rows ("hl:" ids) open their own sheet: add margin or reduce, signed in the owner's EVM wallet.
+  const [hlSheet, setHlSheet] = useState<{ id: string; action: HyperliquidAction } | null>(null);
+  const openAdd = useCallback((id: string) => (isHl(id) ? setHlSheet({ id, action: "add" }) : (setJupAction("add"), setAddId(id))), []);
+  const openReduce = useCallback((id: string) => (isHl(id) ? setHlSheet({ id, action: "reduce" }) : (setJupAction("reduce"), setAddId(id))), []);
   const findJup = useCallback(
     (id: string) => {
       const owner = ownerOf(id);
@@ -345,11 +359,13 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
   );
   const canAdd = useCallback(
     (r: { id: string }) => {
+      // Hyperliquid: any open position with a mark (the sheet re-reads it and decides what can be signed).
+      if (isHl(r.id)) return all.rows.some((x) => x.id === r.id && x.markPrice !== null);
       const f = findJup(r.id);
       const cc = f && f.w.custodies[f.p.collateral];
       return !!(f?.p.core && cc && SUPPORTED_COLLATERAL[cc.mint] && marks.data?.[f.p.market]);
     },
-    [findJup, marks.data],
+    [findJup, marks.data, all.rows],
   );
   const add = addId ? findJup(addId) : null;
   // The open sheet keeps the last complete inputs it had: one failed mark poll, a Jupiter read falling back to the
@@ -385,6 +401,23 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
   const addSheet = sheetProps ? (
     jupAction === "reduce" ? <ReduceSheet key={`r:${sheetProps.position.pubkey}`} {...sheetProps} /> : <AddCollateralSheet key={`a:${sheetProps.position.pubkey}`} {...sheetProps} />
   ) : null;
+
+  // The open Hyperliquid sheet keeps the row it was opened with if a refresh drops it (closed in full, a failed read).
+  const lastHl = useRef<CockpitRow | null>(null);
+  const hlRow = hlSheet ? all.rows.find((r) => r.id === hlSheet.id) ?? (lastHl.current?.id === hlSheet.id ? lastHl.current : null) : null;
+  lastHl.current = hlRow;
+  const hlSheetEl =
+    hlSheet && hlRow ? (
+      <HyperliquidActionSheet
+        key={hlRow.id}
+        row={hlRow}
+        action={hlSheet.action}
+        onAction={(a) => setHlSheet({ id: hlRow.id, action: a })}
+        ownerTag={tags[hlRow.owner]}
+        onClose={() => setHlSheet(null)}
+        onDone={() => hl.retry(hlRow.owner)}
+      />
+    ) : null;
 
   // Kamino / marginfi repay / add collateral (any wallet; the sheet decides who can sign). The open sheet keeps the row
   // it was opened with if a refresh drops it (repaid in full, or a failed read) while the wallet is open or a tx is
@@ -739,7 +772,7 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
             <span className="flex items-center gap-1.5">
               {alertFocus.offerAdd && alertFocus.row && (
                 <Button variant="primary" size="sm" onClick={() => openAdd(alertFocus.row!.id)}>
-                  {addLabel(alertFocus.row.wallet?.access, connected).text}
+                  {addLabel(alertFocus.row.wallet?.access, connected, alertFocus.row.venue).text}
                 </Button>
               )}
               {alertFocus.row && !focusCardId && (
@@ -836,6 +869,7 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
       {/* Portal to <body>: any ancestor with transform/filter/backdrop-filter would otherwise clip a fixed sheet. */}
       {addSheet && typeof document !== "undefined" ? createPortal(addSheet, document.body) : null}
       {kamSheet && typeof document !== "undefined" ? createPortal(kamSheet, document.body) : null}
+      {hlSheetEl && typeof document !== "undefined" ? createPortal(hlSheetEl, document.body) : null}
 
     </div>
   );

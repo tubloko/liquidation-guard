@@ -128,9 +128,10 @@ export interface Verified {
 
 /**
  * After the wallet returns `sigHex` (65 bytes): recompute the typed data from the shown action, check it equals what was
- * shown, re-run the action guard, and require the signature to recover to the owner. Returns the request body.
+ * shown, re-run the action guard, and require the signature to recover to the owner (or, only on the one-time key path,
+ * to the key the owner just approved: lib/hyperliquid/act/agent.ts). Returns the request body.
  */
-export function verifySigned(p: Prepared, sigHex: string, connected: string): Verified {
+export function verifySigned(p: Prepared, sigHex: string, connected: string, signer: string = p.intent.owner): Verified {
   if (connected.toLowerCase() !== p.intent.owner) fail("the connected wallet does not own this position");
   if (JSON.stringify(p.action) !== p.actionJson) fail("the action changed after it was shown");
   checkAction(p.intent, p.action, p.nonce);
@@ -138,7 +139,7 @@ export function verifySigned(p: Prepared, sigHex: string, connected: string): Ve
   if (typedDataJson(typed) !== p.typedJson) fail("the signed data differs from what was shown");
   const signature = splitSignature(sigHex);
   const who = recoverAddress(typedDataDigest(typed), signature);
-  if (who !== p.intent.owner) throw new SignatureMismatch(who, p.intent.owner);
+  if (who !== signer.toLowerCase()) throw new SignatureMismatch(who, signer.toLowerCase());
   const body: Record<string, unknown> = { action: p.action, nonce: p.nonce, signature };
   if (p.action.type !== "usdClassTransfer") {
     body.vaultAddress = null;

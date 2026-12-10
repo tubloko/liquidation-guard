@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { actionHash, addressOfKey, fromHex, l1TypedData, recoverAddress, signTyped, splitSignature, toHex, typedDataDigest, userTypedData, type Signature } from "../lib/hyperliquid/act/sign";
 import { pack } from "../lib/hyperliquid/act/msgpack";
-import { USD_SEND_FIELDS, WITHDRAW_FIELDS } from "./hyperliquidVectors";
+import { CLASS_TRANSFER_FIELDS as USD_CLASS_FIELDS } from "../lib/hyperliquid/act/build";
 
 const KEY = fromHex("0x0123456789012345678901234567890123456789012345678901234567890123");
 /** The SDK prints r and s with to_hex(int): no leading zeros. */
@@ -58,26 +58,24 @@ describe("L1 action signing = SDK vectors", () => {
     const c = order({ a: 1, p: "100", s: "100", t: { limit: { tif: "Gtc" } }, c: "0x00000000000000000000000000000001" });
     expect(l1(c, true)).toEqual({ r: "0x41ae18e8239a56cacbc5dad94d45d0b747e5da11ad564077fcac71277a946e3", s: "0x3c61f667e747404fe7eea8f90ab0e76cc12ce60270438b2058324681a00116da", v: 27 });
   });
-  it("trigger order and vault flag", () => {
+  it("trigger order and scheduleCancel", () => {
     const t = order({ a: 1, p: "100", s: "100", t: { trigger: { isMarket: true, triggerPx: "103", tpsl: "sl" } } });
     expect(l1(t, true)).toEqual({ r: "0x98343f2b5ae8e26bb2587daad3863bc70d8792b09af1841b6fdd530a2065a3f9", s: "0x6b5bb6bb0633b710aa22b721dd9dee6d083646a5f8e581a20b545be6c1feb405", v: 27 });
-    const d = { type: "dummy", num: 100000000000 };
-    expect(l1(d, true, "0x1719884eb866cb12b2287399b15f7db5e7d775ea")).toEqual({ r: "0x3c548db75e479f8012acf3000ca3a6b05606bc2ec0c29c50c515066a326239", s: "0x4d402be7396ce74fbba3795769cda45aec00dc3125a984f2a9f23177b190da2c", v: 28 });
-  });
-  it("scheduleCancel and subAccountTransfer", () => {
     expect(l1({ type: "scheduleCancel", time: 123456789 }, true)).toEqual({ r: "0x609cb20c737945d070716dcc696ba030e9976fcf5edad87afa7d877493109d55", s: "0x16c685d63b5c7a04512d73f183b3d7a00da5406ff1f8aad33f8ae2163bab758b", v: 28 });
-    const sub = { type: "subAccountTransfer", subAccountUser: "0x1d9470d4b963f552e6f671a81619d395877bf409", isDeposit: true, usd: 10 };
-    expect(l1(sub, false)).toEqual({ r: "0xe26574013395ad55ee2f4e0575310f003c5bb3351b5425482e2969fa51543927", s: "0xefb08999196366871f919fd0e138b3a7f30ee33e678df7cfaf203e25f0a4278", v: 28 });
+    expect(l1({ type: "createSubAccount", name: "example" }, false)).toEqual({ r: "0xa699e3ed5c2b89628c746d3298b5dc1cca604694c2c855da8bb8250ec8014a5b", s: "0x53f1b8153a301c72ecc655b1c315d64e1dcea3ee58921fd7507e35818fcc1584", v: 28 });
   });
+  // The SDK's vault, subAccountTransfer, usdSend and withdraw vectors also passed (2026-12-10, docs/hyperliquid-actions.md)
+  // but are not kept: they carry EVM addresses that are not synthetic (test/noRealWallets.test.ts). User-signed actions
+  // are covered by the testnet check (scripts/hyperliquid-testnet-sign.ts) and the round trip below.
 });
 
-describe("user-signed actions = SDK vectors", () => {
-  const msg = (extra: Record<string, unknown>) => ({ destination: "0x5e9ee1089755c3435139848e47e6635505d5a13a", amount: "1", time: 1687816341423, signatureChainId: "0x66eee", hyperliquidChain: "Testnet", ...extra });
-  it("usdSend and withdraw (testnet, signatureChainId 0x66eee)", () => {
-    const a = signTyped(userTypedData("HyperliquidTransaction:UsdSend", USD_SEND_FIELDS, msg({})), KEY);
-    expect({ r: trim(a.r), s: trim(a.s), v: a.v }).toEqual({ r: "0x637b37dd731507cdd24f46532ca8ba6eec616952c56218baeff04144e4a77073", s: "0x11a6a24900e6e314136d2592e2f8d502cd89b7c15b198e1bee043c9589f9fad7", v: 27 });
-    const w = signTyped(userTypedData("HyperliquidTransaction:Withdraw", WITHDRAW_FIELDS, msg({})), KEY);
-    expect({ r: trim(w.r), s: trim(w.s), v: w.v }).toEqual({ r: "0x8363524c799e90ce9bc41022f7c39b4e9bdba786e5f9c72b20e43e1462c37cf9", s: "0x58b1411a775938b83e29182e8ef74975f9054c8e97ebf5ec2dc8d51bfc893881", v: 28 });
+describe("user-signed actions", () => {
+  it("the domain chain is the action's signatureChainId; extra action fields are not signed", () => {
+    const a = { type: "usdClassTransfer", signatureChainId: "0xa4b1", hyperliquidChain: "Mainnet", amount: "1", toPerp: true, nonce: 5 };
+    const t = userTypedData("HyperliquidTransaction:UsdClassTransfer", USD_CLASS_FIELDS, a);
+    expect(t.domain).toEqual({ name: "HyperliquidSignTransaction", version: "1", chainId: 42161, verifyingContract: "0x0000000000000000000000000000000000000000" });
+    expect(typedDataDigest(t)).toEqual(typedDataDigest(userTypedData("HyperliquidTransaction:UsdClassTransfer", USD_CLASS_FIELDS, { ...a, type: "other" })));
+    expect(toHex(typedDataDigest(t))).not.toBe(toHex(typedDataDigest(userTypedData("HyperliquidTransaction:UsdClassTransfer", USD_CLASS_FIELDS, { ...a, signatureChainId: "0x1" }))));
   });
 });
 

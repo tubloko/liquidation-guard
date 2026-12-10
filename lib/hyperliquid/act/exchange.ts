@@ -28,7 +28,7 @@ export interface HlFresh {
   /** USDC the perps account can move now (clearinghouseState.withdrawable of this dex). */
   withdrawable: number;
   mode: AccountMode;
-  /** Free spot USDC (total − hold); null when not read. */
+  /** Free spot USDC (total − hold; unified accounts: available after maintenance); null when not read. */
   spotUsdc: number | null;
   /** The user's taker fee rate (userFees.userCrossRate); null when not read. */
   takerFee: number | null;
@@ -92,7 +92,12 @@ export async function readFresh(owner: string, coin: string, signal?: AbortSigna
   const usdc = spot && typeof spot === "object" && Array.isArray((spot as { balances?: unknown }).balances)
     ? ((spot as { balances: { coin?: string; total?: string; hold?: string }[] }).balances.find((b) => b.coin === "USDC") ?? { total: "0", hold: "0" })
     : null;
-  const free = usdc ? (num(usdc.total) ?? 0) - (num(usdc.hold) ?? 0) : null;
+  // Unified / portfolio-margin accounts: what USDC can still move after maintenance (tokenToAvailableAfterMaintenance,
+  // token 0 = USDC) — their isolated margin comes from there, and their perps `withdrawable` reads 0.
+  const after = spot && typeof spot === "object" && Array.isArray((spot as { tokenToAvailableAfterMaintenance?: unknown }).tokenToAvailableAfterMaintenance)
+    ? ((spot as { tokenToAvailableAfterMaintenance: unknown[] }).tokenToAvailableAfterMaintenance.find((x) => Array.isArray(x) && x[0] === 0) as [number, string] | undefined)
+    : undefined;
+  const free = after ? num(after[1]) : usdc ? (num(usdc.total) ?? 0) - (num(usdc.hold) ?? 0) : null;
   return {
     owner,
     coin,

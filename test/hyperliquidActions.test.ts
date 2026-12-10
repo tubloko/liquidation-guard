@@ -6,7 +6,9 @@ import { addForDistance, afterAdd, afterReduce, boundPrice, distanceOf, liqFor, 
 import { checkAction, HlRejected, prepare, SignatureMismatch, verifySigned, type Intent } from "../lib/hyperliquid/act/guard";
 import { addressOfKey, randomKey, signTyped, type TypedData } from "../lib/hyperliquid/act/sign";
 import { assetOf, dexIndexOf, hlPos, modeOf, parseExchange } from "../lib/hyperliquid/act/exchange";
-import { approveAgent, checkApprove, ONE_TIME_KEY_ENABLED } from "../lib/hyperliquid/act/agent";
+import { approveAgent, bodyViaOneTimeKey, checkApprove, ONE_TIME_KEY_ENABLED } from "../lib/hyperliquid/act/agent";
+import { primaryAction, perpsItem } from "../lib/layout/phone";
+import type { CockpitRow } from "../lib/multi/merge";
 import { isChainMismatch, walletError } from "../lib/wallet/evm";
 import { alertLink, parseAlertParams } from "../lib/alerts/deeplink";
 import { parseMine, recordConnection } from "../lib/watchlist/access";
@@ -122,7 +124,7 @@ describe("guard", () => {
     reject(reduce, with_({ p: "1600" })); // above the mark for a sell
     reject(reduce, with_({ t: { limit: { tif: "Gtc" } } })); // could rest on the book
     reject(reduce, with_({ c: "0x00000000000000000000000000000001" })); // extra field
-    reject(reduce, { ...good, builder: { b: "0x0000000000000000000000000000000000000001", f: 10 } }); // builder fee
+    reject(reduce, { ...good, builder: { b: "0x" + "01".repeat(20), f: 10 } }); // builder fee
     reject(reduce, { ...good, grouping: "normalTpsl" });
     reject(reduce, { ...good, orders: [o, o] });
     reject(reduce, addIsolatedMargin(4, 25));
@@ -200,6 +202,23 @@ describe("one-time key (off) and wallet errors", () => {
     expect(() => checkApprove({ ...a, agentName: "krok valid_until 1781000000000" }, k.address, "0xa4b1", true)).toThrow();
     expect(() => checkApprove({ ...a, agentName: "" }, k.address, "0xa4b1", true)).toThrow();
   });
+  it("one-time key flow: the owner approves the fresh key, then that key signs exactly the shown action", async () => {
+    const w = wallet();
+    const intent: Intent = { kind: "addIsolated", owner: w.address, asset: 4, margin: "isolated", usd: 5 };
+    const p = prepare(intent, addIsolatedMargin(4, 5), { nonce: 1765360000000, expiresAfter: 1765360090000, mainnet: true });
+    const sent: string[] = [];
+    const walletSign = async (json: string) => sigHex(signTyped(JSON.parse(json) as TypedData, w.key));
+    const body = await bodyViaOneTimeKey(p, w.address, { chainId: async () => "0xa4b1", walletSign, send: async (b) => (sent.push(b), { k: "accepted" }) });
+    const approval = JSON.parse(sent[0]);
+    expect(approval.action.type).toBe("approveAgent");
+    expect(approval.action.agentName).toMatch(/^krok valid_until \d{13}$/);
+    // The body is the shown action, signed by the approved key (verifySigned checked it recovers to that key).
+    expect(JSON.parse(body).action).toEqual(JSON.parse(p.actionJson));
+    // Another account approving, or Hyperliquid refusing the approval, stops the flow before anything else is sent.
+    const other = wallet();
+    await expect(bodyViaOneTimeKey(p, w.address, { chainId: async () => "0xa4b1", walletSign: async (j) => sigHex(signTyped(JSON.parse(j) as TypedData, other.key)), send: async () => ({ k: "accepted" }) })).rejects.toThrow(/owner/);
+    await expect(bodyViaOneTimeKey(p, w.address, { chainId: async () => "0xa4b1", walletSign, send: async () => ({ k: "refused", reason: "x" }) })).rejects.toThrow(/did not accept/);
+  });
   it("recognises the wallets' chain-mismatch refusal", () => {
     expect(isChainMismatch('Provided chainId "1337" must match the active chainId "42161"')).toBe(true);
     expect(isChainMismatch("chainId should be same as current chainId")).toBe(true);
@@ -220,6 +239,14 @@ describe("wiring", () => {
     expect(m[a]?.via).toBe("Rabby");
     expect(parseMine(JSON.stringify(m))[a]).toBeTruthy();
     expect(recordConnection({}, a.toUpperCase(), "Rabby")).toEqual({});
+  });
+  it("phone view: a Hyperliquid position gets Add margin (owner) or Preview, even without a Solana wallet app", () => {
+    const r = { id: "0x" + "ab".repeat(20) + "|hl:BTC", venue: "hyperliquid", market: "BTC", side: "long", distance: 0.1, liquidationPrice: 1, markPrice: 2, state: "risk", wallet: { address: "x", color: "#000000", access: "active" }, venueLink: "https://app.hyperliquid.xyz/trade/BTC" } as unknown as CockpitRow;
+    const item = perpsItem(r, () => true);
+    expect(item.action).toBe("margin");
+    expect(primaryAction(item, false)).toEqual({ kind: "sheet", label: "Add margin", preview: false });
+    expect(primaryAction(item, true)).toEqual({ kind: "sheet", label: "Add margin", preview: false });
+    expect(primaryAction({ ...item, access: "watch" }, true)).toEqual({ kind: "sheet", label: "Preview", preview: true });
   });
   it("counts Hyperliquid action steps", () => {
     expect(ACTION_NAMES).toEqual(expect.arrayContaining(["hyperliquid.preview", "hyperliquid.simulate", "hyperliquid.sign"]));

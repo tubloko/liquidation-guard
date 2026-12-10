@@ -10,7 +10,10 @@
 //   (a named agent: Hyperliquid's own unnamed agent is untouched; a later approval with the same name replaces it);
 //   3. the key signs exactly the guarded action; 4. the key is dropped. An API wallet only signs: it cannot withdraw or
 //   send funds to another address (user-signed actions need the account's own signature).
-import { randomKey, addressOfKey, userTypedData, type TypedData, type TypedField } from "./sign";
+import { randomKey, addressOfKey, recoverAddress, signTyped, splitSignature, typedDataDigest, typedDataJson, userTypedData, type TypedData, type TypedField } from "./sign";
+import { verifySigned, type Prepared } from "./guard";
+import { nextNonce } from "./build";
+import type { SendOutcome } from "./exchange";
 
 /** Owner decision pending: keep false until the owner accepts the app signing with a one-time key. */
 export const ONE_TIME_KEY_ENABLED = false;
@@ -51,4 +54,30 @@ export function checkApprove(a: ApproveAgentAction, agentAddress: string, chainI
   if (a.signatureChainId !== chainIdHex || a.hyperliquidChain !== (mainnet ? "Mainnet" : "Testnet")) throw new Error("approveAgent: wrong chain");
   const m = /^krok valid_until (\d{13})$/.exec(a.agentName);
   if (!m || Number(m[1]) <= a.nonce || Number(m[1]) - a.nonce > 15 * 60_000) throw new Error("approveAgent: expiry missing or too far");
+}
+
+/**
+ * The one-time key flow for a prepared L1 action: the owner's wallet approves a fresh key (checked: it recovers to the
+ * owner), Hyperliquid must accept the approval, then the key signs exactly the shown action and is dropped. Returns
+ * the verified body to send, or throws. Not called while ONE_TIME_KEY_ENABLED is false.
+ */
+export async function bodyViaOneTimeKey(p: Prepared, owner: string, d: { chainId(): Promise<string>; walletSign(json: string): Promise<string>; send(body: string): Promise<SendOutcome> }): Promise<string> {
+  if (p.action.type === "usdClassTransfer") throw new Error("A transfer is signed by the wallet itself");
+  const chain = await d.chainId();
+  let k: { key: Uint8Array; address: string } | null = oneTimeKey();
+  try {
+    const n = nextNonce();
+    const a = approveAgent(k.address, chain, p.mainnet, n);
+    checkApprove(a, k.address, chain, p.mainnet);
+    const t = approveTyped(a);
+    const sig = splitSignature(await d.walletSign(typedDataJson(t)));
+    if (recoverAddress(typedDataDigest(t), sig) !== owner) throw new Error("The approval was not signed by the position's owner. Nothing was sent.");
+    const ok = await d.send(JSON.stringify({ action: a, nonce: n, signature: sig }));
+    if (ok.k !== "accepted") throw new Error(`Hyperliquid did not accept the one-time key (${ok.k === "refused" || ok.k === "unknown" ? ok.reason : ok.k}). Nothing else was sent.`);
+    const s = signTyped(p.typed, k.key);
+    return verifySigned(p, `${s.r}${s.s.slice(2)}${s.v.toString(16)}`, owner, k.address).body;
+  } finally {
+    k.key.fill(0);
+    k = null;
+  }
 }
