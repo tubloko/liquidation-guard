@@ -9,11 +9,12 @@ import { perpsLevels } from "@/lib/publicApi/levels";
 
 export const metadata: Metadata = {
   title: "Public API",
-  description: "Free JSON API of aggregated Jupiter Perps and Solana lending liquidation levels: endpoints, fields, limits and terms.",
+  description: "Free JSON API of Solana liquidation levels and the latest liquidations: endpoints, fields, limits and terms.",
 };
 
 const PERPS = "/api/v0/levels/perps/sol";
 const LENDING = "/api/v0/levels/lending/sol";
+const RECENT = "/api/v0/liquidations/recent";
 
 function example(): { json: string; n: number } {
   const map = bundledMap as unknown as MarketMap;
@@ -28,14 +29,15 @@ export default function DevelopersPage() {
   return (
     <article className="prose-page">
       <h1>Public API</h1>
-      <p>Liquidation levels as JSON. Free, read-only, no key. Aggregates only: price buckets, sums and counts, never a wallet or position address.</p>
+      <p>Liquidation levels and the latest liquidations as JSON. Free, read-only, no key. Never a wallet, position or transaction.</p>
 
       <h2 id="endpoints">Endpoints</h2>
       <ul>
         <li><b className="num">GET {PERPS}</b> · Jupiter Perps. Position size in USD liquidated at each SOL price bucket, longs and shorts. Also <span className="num">btc</span> and <span className="num">eth</span>.</li>
         <li><b className="num">GET {LENDING}</b> · Kamino main market, marginfi and Jupiter Lend. Borrower debt in USD liquidated if SOL falls or rises to each price bucket, with totals per protocol.</li>
+        <li><b className="num">GET {RECENT}</b> · The latest liquidations on Jupiter Perps, Kamino, marginfi, Jupiter Lend and GMTrade, newest first, with 24 h totals. Optional <span className="num">?limit=1..200</span> (50), <span className="num">?venue=kamino</span>, <span className="num">?market=SOL</span>.</li>
       </ul>
-      <p>Paths are relative to this site. Both answer GET and the CORS preflight from any origin.</p>
+      <p>Paths are relative to this site. All answer GET and the CORS preflight from any origin.</p>
 
       <h2 id="example">Example</h2>
       <p><span className="num">GET {PERPS}</span>, 2 of {ex.n} buckets shown:</p>
@@ -50,13 +52,15 @@ export default function DevelopersPage() {
         <li>Lending: <b>solFalls</b> and <b>solRises</b>, each with <b>debtUsd</b> (the borrower&apos;s whole debt) and <b>borrowers</b>.</li>
         <li><b>outsideGrid</b>: liquidation prices more than 50% from the price at snapshot time.</li>
         <li>The perps answer carries no price feed. Compare the buckets with your own SOL price.</li>
+        <li>Latest liquidations: each item has <b>venue</b>, <b>time</b>, <b>market</b> (a lending pair is collateral/debt), <b>side</b> (perps), <b>kind</b>, <b>sizeUsd</b> (position closed or debt repaid), <b>penaltyUsd</b>, <b>moveFromEntry</b> (perps) and <b>source</b>. <b>last24h</b> sums them; <b>coverage</b> is the share of each venue&apos;s transactions the collector decoded in 24 h. Null = not valued.</li>
       </ul>
-      <p>How the levels are computed: <Link href="/method#map">Map</Link> and <Link href="/method#lending">Lending levels</Link>.</p>
+      <p>How the numbers are computed: <Link href="/method#map">Map</Link>, <Link href="/method#lending">Lending levels</Link> and <Link href="/method#liq-feed">Latest liquidations</Link>.</p>
 
       <h2 id="limits">Refresh and limits</h2>
       <ul>
         <li>Perps: a new snapshot about every 10 min. Answers are cached for 5 min.</li>
         <li>Lending: a new snapshot about every 3 h. Answers are cached for 30 min.</li>
+        <li>Latest liquidations: collected about every 10 min. Answers are cached for 5 min.</li>
         <li>About 30 requests a minute per network. Above that: <span className="num">429</span> with <span className="num">Retry-After</span>.</li>
       </ul>
 

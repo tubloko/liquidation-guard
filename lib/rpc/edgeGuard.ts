@@ -35,6 +35,14 @@ export const SCAN_COST = 3;
 export const SCAN_BURST = 30;
 export const SCAN_REFILL_PER_S = 0.25;
 const SCAN_METHODS = new Set(["getProgramAccounts", "getTokenAccountsByOwner"]);
+/**
+ * Liquidation history reads (getSignaturesForAddress / getTransaction, lib/rpc/historyCalls.ts) have a budget of their
+ * own per IP (per Edge instance), on top of the general one: one wallet's history is ~15 signature pages and up to ~110
+ * transactions (lib/liqHistory/wallet.ts caps), which fits the burst; then 30 per minute.
+ */
+export const HISTORY_BURST = 150;
+export const HISTORY_REFILL_PER_S = 0.5;
+const HISTORY_CALLS = new Set(["getSignaturesForAddress", "getTransaction"]);
 
 /** `env.NEXT_PUBLIC_SITE_URL` falls back to the build-time value (inlined by Next.js) when the runtime env lacks it. */
 export function allowedOrigins(env: Record<string, string | undefined>): Set<string> {
@@ -149,8 +157,17 @@ export const costOf = (raw: string) => {
 
 /** Scan budget shared by this Edge instance's requests (the route's default). */
 export const scanBucket = new TokenBucket(SCAN_BURST, SCAN_REFILL_PER_S);
+/** History budget shared by this Edge instance's requests (the route's default). */
+export const historyBucket = new TokenBucket(HISTORY_BURST, HISTORY_REFILL_PER_S);
 
-export async function gate(req: Request, env: Record<string, string | undefined>, limiter: TokenBucket, nowMs = Date.now(), scans: TokenBucket = scanBucket): Promise<GateResult> {
+export async function gate(
+  req: Request,
+  env: Record<string, string | undefined>,
+  limiter: TokenBucket,
+  nowMs = Date.now(),
+  scans: TokenBucket = scanBucket,
+  history: TokenBucket = historyBucket,
+): Promise<GateResult> {
   const origin = requestOrigin(req.headers);
   if (!origin || !isAllowedOrigin(origin, allowedOrigins(env))) return { ok: false, status: 403, message: "origin not allowed" };
   const ip = clientIp(req.headers);
@@ -168,6 +185,10 @@ export async function gate(req: Request, env: Record<string, string | undefined>
   if (m !== null && SCAN_METHODS.has(m)) {
     const w3 = scans.take(ip, 1, nowMs);
     if (w3) return { ok: false, status: 429, message: "scan rate limit", headers: { "retry-after": String(w3) } };
+  }
+  if (m !== null && HISTORY_CALLS.has(m)) {
+    const w4 = history.take(ip, 1, nowMs);
+    if (w4) return { ok: false, status: 429, message: "history rate limit", headers: { "retry-after": String(w4) } };
   }
   return { ok: true, raw };
 }

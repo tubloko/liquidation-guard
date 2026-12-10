@@ -1,6 +1,6 @@
 // Board presets (SPEC §4): ordered lists of card ids plus size overrides. Data, not layouts.
 // Pure (no React): the layout store validates against this file; components/card/registry.tsx adds the rendering.
-export const CARD_IDS = ["closest", "summary", "whatif", "jup", "phx", "gmt", "hl", "map", "move", "alerts", "wallets", "lendlvl", "borrow", "pro", "collateral", "trust"] as const;
+export const CARD_IDS = ["closest", "summary", "whatif", "jup", "phx", "gmt", "hl", "map", "move", "alerts", "wallets", "lendlvl", "borrow", "pro", "collateral", "trust", "liqhist"] as const;
 export type CardId = (typeof CARD_IDS)[number];
 export type CardSize = "s" | "m" | "l";
 
@@ -22,6 +22,7 @@ export const CARD_SIZES: Record<CardId, readonly CardSize[]> = {
   pro: ["m", "s"],
   collateral: ["s", "m"],
   trust: ["s", "m"],
+  liqhist: ["m", "l"],
 };
 
 export const PRESET_IDS = ["perps", "borrower", "all"] as const;
@@ -54,7 +55,7 @@ export const PRESETS: Record<PresetId, { label: string; hint: string } & BoardLa
   all: {
     label: "Everything",
     hint: "All cards on one board.",
-    order: ["closest", "summary", "whatif", "jup", "phx", "gmt", "hl", "map", "move", "alerts", "lendlvl", "borrow", "wallets", "pro", "collateral", "trust"],
+    order: ["closest", "summary", "whatif", "jup", "phx", "gmt", "hl", "map", "move", "alerts", "lendlvl", "borrow", "liqhist", "wallets", "pro", "collateral", "trust"],
     sizes: {},
   },
 };
@@ -69,6 +70,14 @@ export const PHONE_CARDS: Record<PresetId, readonly CardId[]> = {
   borrower: ["closest", "lendlvl", "borrow", "alerts", "wallets", "collateral"],
   all: ["closest", "summary", "whatif", "jup", "phx", "hl", "lendlvl", "alerts", "wallets"],
 };
+
+/**
+ * Opt-in cards: on no preset's default board except Everything. When the layout does not list one, it waits in the
+ * "More cards" list under the board (desktop and phone) and is dealt from there or by a link (`?card=liquidations`).
+ */
+export const OPTIONAL_CARDS: readonly CardId[] = ["liqhist"];
+/** `?card=<name>` values that deal an opt-in card. */
+export const CARD_LINKS: Record<string, CardId> = { liquidations: "liqhist" };
 
 /** Split a layout for a phone: `visible` keeps the board order; `more` are the cards left for the list. */
 export function phoneSplit(layout: BoardLayout, preset: PresetId, revealed: ReadonlySet<CardId> = new Set()): { visible: BoardLayout; more: CardId[] } {

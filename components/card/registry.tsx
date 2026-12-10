@@ -4,7 +4,7 @@
 // (lib/layout/store.ts drops unknown ids on read).
 import type { ComponentType } from "react";
 import { CARD_IDS, CARD_SIZES, type CardId, type CardSize } from "@/lib/layout/presets";
-import { CARD_META, type CardMeta, type CardSlot } from "./meta";
+import { CARD_META, frame, type CardMeta, type CardSlot } from "./meta";
 import ClosestCard from "@/components/cards/ClosestCard";
 import SummaryCard from "@/components/cards/SummaryCard";
 import WhatIfCard from "@/components/cards/WhatIfCard";
@@ -14,6 +14,18 @@ import AlertsCard from "@/components/cards/AlertsCard";
 import WalletsCard from "@/components/cards/WalletsCard";
 import { BorrowPositionsCard, LendingLevelsCard } from "@/components/cards/LendingCards";
 import { CollateralCard, ProAlertsCard, TrustCard } from "@/components/cards/MiscCards";
+import { lazy, Suspense } from "react";
+import Card from "@/components/card/Card";
+
+// Opt-in card: its own chunk, loaded only when it is on the board; the card shell (loading state) holds its place.
+const LiqHistoryLazy = lazy(() => import("@/components/cards/LiqHistoryCard").then((m) => ({ default: m.LiqHistoryCard })));
+function LiqHistoryCard(slot: CardSlot) {
+  return (
+    <Suspense fallback={<Card {...frame("liqhist", slot)} state="loading" />}>
+      <LiqHistoryLazy {...slot} />
+    </Suspense>
+  );
+}
 
 const COMPONENTS: Record<CardId, ComponentType<CardSlot>> = {
   closest: ClosestCard,
@@ -32,6 +44,7 @@ const COMPONENTS: Record<CardId, ComponentType<CardSlot>> = {
   pro: ProAlertsCard,
   collateral: CollateralCard,
   trust: TrustCard,
+  liqhist: LiqHistoryCard,
 };
 
 export interface CardEntry extends CardMeta {

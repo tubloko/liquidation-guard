@@ -2,7 +2,7 @@
 // data in lib/layout/presets.ts; the components are bound in components/card/registry.tsx.
 import type { ReactNode } from "react";
 import type { CardId, CardSize } from "@/lib/layout/presets";
-import { ArrowDown, Bank, Bell, Gauge, Layers, Shield, Sliders, Wallet } from "@/components/ui/icons";
+import { ArrowDown, Bank, Bell, Clock, Gauge, Layers, Shield, Sliders, Wallet } from "@/components/ui/icons";
 
 export interface CardMeta {
   title: string;
@@ -31,6 +31,13 @@ export const CARD_META: Record<CardId, CardMeta> = {
   pro: { title: "Pro alerts", icon: <Bell size={14} /> },
   collateral: { title: "Add collateral", venue: "Jupiter Perps", icon: <Shield size={14} />, provenance: "Checked, simulated and shown before your wallet opens; you sign it in your own wallet. Kamino and marginfi repay / add collateral: on their rows.", anchor: "add-collateral" },
   trust: { title: "How this is computed", icon: <Shield size={14} /> },
+  liqhist: {
+    title: "Liquidation history",
+    icon: <Clock size={14} />,
+    provenance:
+      "Last 90 days, read in this browser. Each Solana liquidation is decoded from the program's event or log. GMTrade comes from its indexer, Hyperliquid from its API. Jupiter Lend and Phoenix have no per-wallet history.",
+    anchor: "liq-history",
+  },
 };
 
 /** Props the board gives every card. `tools` is the customise seam (resize / hide / handle), unused in this step. */

@@ -4,6 +4,7 @@ import { DATA_BASE_URL, readWith } from "../data/fetchMap";
 import { isMarketMap, type MarketMap } from "../data/mapSchema";
 import { oldestPartAt, parseLendingMap, type LendingMap } from "../data/lendingSchema";
 import { lendingFreshness } from "../data/freshness";
+import { FEED_FILE, parseFeed, type LiqFeed } from "../liqHistory/feed";
 
 type Fetch = typeof fetch;
 
@@ -41,4 +42,9 @@ export async function loadLendingMap(symbol: string, nowMs: number, fetchImpl: F
   if (!m) return null;
   const f = lendingFreshness(oldestPartAt(m), nowMs);
   return f.level === "fresh" || f.level === "stale" ? m : null;
+}
+
+/** The live liquidations feed (lib/liqHistory/feed.ts); no bundled copy (an old feed says nothing about "latest"). */
+export async function loadLiqFeed(fetchImpl: Fetch = fetch): Promise<LiqFeed | null> {
+  return parseFeed(await getJson(`${DATA_BASE_URL}/${FEED_FILE}`, fetchImpl));
 }

@@ -5,7 +5,7 @@
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { useLayout } from "@/lib/hooks/useLayout";
-import { phoneSplit, PRESETS, type CardId, type PresetId } from "@/lib/layout/presets";
+import { OPTIONAL_CARDS, phoneSplit, PRESETS, type BoardLayout, type CardId, type PresetId } from "@/lib/layout/presets";
 import { redeal, REDEAL_TECHNIQUE, type RedealTechnique } from "@/lib/ui/redeal";
 import { isReducedMotion } from "@/lib/ui/motion";
 
@@ -17,6 +17,14 @@ const subscribePhone = (fn: () => void) => {
 };
 const NONE: CardId[] = [];
 
+/** Opt-in cards the layout does not list: dealt at the end once revealed, else listed under "More cards". */
+export function withOptional(layout: BoardLayout, split: { visible: BoardLayout; more: CardId[] }, revealed: ReadonlySet<CardId> | undefined): { visible: BoardLayout; more: CardId[] } {
+  const extra = OPTIONAL_CARDS.filter((id) => !layout.order.includes(id));
+  if (!extra.length) return split;
+  const shown = extra.filter((id) => revealed?.has(id));
+  return { visible: { ...split.visible, order: [...split.visible.order, ...shown] }, more: [...split.more, ...extra.filter((id) => !revealed?.has(id))] };
+}
+
 export function useBoardLayout(technique: RedealTechnique = REDEAL_TECHNIQUE) {
   const { preset, layout, custom, hydrated, setPreset } = useLayout();
   const ref = useRef<HTMLDivElement | null>(null);
@@ -25,7 +33,7 @@ export function useBoardLayout(technique: RedealTechnique = REDEAL_TECHNIQUE) {
   // Cards revealed from the list, per preset, for this visit.
   const [revealed, setRevealed] = useState<{ preset: PresetId; ids: Set<CardId> }>({ preset, ids: new Set() });
   const ids = revealed.preset === preset ? revealed.ids : undefined;
-  const { visible, more } = useMemo(() => (phone && !custom ? phoneSplit(layout, preset, ids) : { visible: layout, more: NONE }), [phone, custom, layout, preset, ids]);
+  const { visible, more } = useMemo(() => withOptional(layout, phone && !custom ? phoneSplit(layout, preset, ids) : { visible: layout, more: NONE }, ids), [phone, custom, layout, preset, ids]);
 
   const change = useCallback(
     (p: PresetId) => {
@@ -37,7 +45,7 @@ export function useBoardLayout(technique: RedealTechnique = REDEAL_TECHNIQUE) {
   /** Show cards from the "More cards" list (all of them without an argument). */
   const reveal = useCallback(
     (id?: CardId) => {
-      void redeal(ref.current, () => flushSync(() => setRevealed((r) => ({ preset, ids: new Set([...(r.preset === preset ? r.ids : []), ...(id ? [id] : layout.order)]) }))), technique);
+      void redeal(ref.current, () => flushSync(() => setRevealed((r) => ({ preset, ids: new Set([...(r.preset === preset ? r.ids : []), ...(id ? [id] : [...layout.order, ...OPTIONAL_CARDS])]) }))), technique);
     },
     [preset, layout.order, technique],
   );
