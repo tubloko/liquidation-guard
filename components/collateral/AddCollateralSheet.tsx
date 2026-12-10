@@ -51,6 +51,8 @@ interface Props {
   onSwitchWallet?: () => void;
   /** Offers the other Jupiter action (Reduce) in a tab row under the title; absent = add collateral only. */
   onAction?: (a: JupiterAction) => void;
+  /** The amount field's starting value (a de-risk line's amount); the user still reviews and signs. */
+  initialAmount?: string;
 }
 
 /** Prepared + the "liquidation price moves to" figure computed from the prepared amount (not the live input). */
@@ -64,11 +66,11 @@ type Phase =
   // After the signed bytes were verified: tracked from chain data until a terminal state (lib/tx/status.ts).
   | { k: "tracking"; rec: PendingRequest; st: PostSignState | null; p?: Ready };
 
-export default function AddCollateralSheet({ owner, position, custody, collateralCustody, mark, collateralPrice, onClose, onDone, ownerTag, onSwitchWallet, onAction }: Props) {
+export default function AddCollateralSheet({ owner, position, custody, collateralCustody, mark, collateralPrice, onClose, onDone, ownerTag, onSwitchWallet, onAction, initialAmount }: Props) {
   // signTransaction only: the app broadcasts the signed bytes itself after checking them (never signAndSend).
   const { publicKey, connected, signTransaction, wallet } = useWallet();
   const col = SUPPORTED_COLLATERAL[collateralCustody.mint];
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initialAmount ?? "");
   const [phase, setPhase] = useState<Phase>({ k: "edit" });
   const [now, setNow] = useState(Date.now());
   const ctrl = useRef<AbortController | null>(null);

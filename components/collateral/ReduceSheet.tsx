@@ -14,7 +14,7 @@ import type { Custody } from "@kroklabs/core/jupiter/layout";
 import { CUSTODIES } from "@kroklabs/core/jupiter/constants";
 import { PERPS_PROGRAM_ID, REDUCE_MAX_FRACTION, REDUCE_SLIPPAGE_DEFAULT, REDUCE_SLIPPAGE_OPTIONS, WSOL_MINT } from "@kroklabs/core/tx/constants";
 import { SUPPORTED_COLLATERAL, formatUnits, sendSigned, watchRequest } from "@/lib/tx/flow";
-import { MIN_REDUCE_USD, prepareReduce, sizeForFraction, verifySignedReduce, type ReducePrepared } from "@/lib/tx/reduceFlow";
+import { MIN_REDUCE_USD, parsePct, prepareReduce, sizeForFraction, verifySignedReduce, type ReducePrepared } from "@/lib/tx/reduceFlow";
 import { SWAP_FEE_BPS_ESTIMATE, fractionForDistance, previewCloseAll, previewReduce, type ClosePreview, type ReducePreview } from "@kroklabs/core/risk-core/jupiterMath";
 import { isTerminal, type PostSignState } from "@/lib/tx/status";
 import { clearPending, FORGET_AFTER_MS, loadPending, savePending, type PendingRequest } from "@/lib/tx/pending";
@@ -49,6 +49,8 @@ interface Props {
   onSwitchWallet?: () => void;
   /** Offers the other Jupiter action (Add collateral) in a tab row under the title. */
   onAction?: (a: JupiterAction) => void;
+  /** Starts on a custom share, in percent (a de-risk line's share); the user still reviews and signs. */
+  initialPct?: string;
 }
 
 type Phase =
@@ -59,19 +61,13 @@ type Phase =
   | { k: "signing"; p: ReducePrepared }
   | { k: "tracking"; rec: PendingRequest; st: PostSignState | null; p?: ReducePrepared };
 
-/** "12.5" -> 0.125 for a share in percent, null when not a number in (0, max]. */
-export function parsePct(s: string, max = 100): number | null {
-  const t = s.trim().replace(/%$/, "").trim();
-  if (!/^\d+(\.\d+)?$|^\.\d+$/.test(t)) return null;
-  const v = Number(t);
-  return v > 0 && v <= max ? v / 100 : null;
-}
+export { parsePct };
 
-export default function ReduceSheet({ owner, position, custody, collateralCustody, mark, collateralPrice, onClose, onDone, ownerTag, onSwitchWallet, onAction }: Props) {
+export default function ReduceSheet({ owner, position, custody, collateralCustody, mark, collateralPrice, onClose, onDone, ownerTag, onSwitchWallet, onAction, initialPct }: Props) {
   const { publicKey, connected, signTransaction, wallet } = useWallet();
   const col = SUPPORTED_COLLATERAL[collateralCustody.mint];
-  const [choice, setChoice] = useState<Choice>("25");
-  const [custom, setCustom] = useState("");
+  const [choice, setChoice] = useState<Choice>(initialPct ? "custom" : "25");
+  const [custom, setCustom] = useState(initialPct ?? "");
   const [target, setTarget] = useState("");
   const [slippage, setSlippage] = useState<number>(REDUCE_SLIPPAGE_DEFAULT);
   // Payout token of a long: its own collateral token (SOL / ETH / BTC) or USDC through Jupiter's pool swap.

@@ -6,11 +6,11 @@
 //   send         POST /exchange with the body verifySigned returned, byte for byte.
 //   track        re-read clearinghouseState until the position changed (size or margin), or give up after ~10 s.
 import { httpHlIo, parseClearinghouse, parseMeta, WeightLimiter, type HlIo, type HlPosition, type MarginTier } from "../api";
-import { maintenanceMargin } from "../rows";
+import { hlPos } from "../rows";
 import type { HlPos } from "@kroklabs/core/hyperliquid/act/math";
 import { assetOf, dexIndexOf, modeOf, parseExchange, type AccountMode, type SendOutcome } from "@kroklabs/core/hyperliquid/act/outcome";
 
-export { assetOf, dexIndexOf, modeOf, parseExchange, type AccountMode, type SendOutcome };
+export { assetOf, dexIndexOf, modeOf, parseExchange, hlPos, type AccountMode, type SendOutcome };
 
 export const HL_EXCHANGE_URL = "https://api.hyperliquid.xyz/exchange";
 
@@ -41,15 +41,6 @@ const num = (x: unknown): number | null => {
   const n = typeof x === "string" ? Number(x) : typeof x === "number" ? x : NaN;
   return Number.isFinite(n) ? n : null;
 };
-
-/** Hyperliquid's numbers for one position, as the preview math takes them. */
-export function hlPos(p: HlPosition, tiers: MarginTier[]): HlPos {
-  const size = Math.abs(p.szi);
-  const mark = p.positionValue / size;
-  const liq = p.liquidationPx !== null && p.liquidationPx > 0 ? p.liquidationPx : null;
-  const l = maintenanceMargin((liq ?? mark) * size, tiers).rate;
-  return { side: p.szi > 0 ? "long" : "short", size, mark, liq, l: Number.isFinite(l) ? l : 1 / (2 * p.maxLeverage), margin: p.marginMode };
-}
 
 export async function readFresh(owner: string, coin: string, signal?: AbortSignal, hl: HlIo = sheetIo()): Promise<HlFresh> {
   const dex = coin.includes(":") ? coin.slice(0, coin.indexOf(":")) : "";

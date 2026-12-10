@@ -15,6 +15,14 @@ import { bytesToB64 } from "@kroklabs/core/tx/wire";
 // Pure parts in the open core, re-exported for the sheet.
 export { MIN_REDUCE_USD, sizeForFraction, verifySignedReduce };
 
+/** "12.5" -> 0.125 for a share in percent, null when not a number in (0, max]. The reduce sheet's custom share field. */
+export function parsePct(s: string, max = 100): number | null {
+  const t = s.trim().replace(/%$/, "").trim();
+  if (!/^\d+(\.\d+)?$|^\.\d+$/.test(t)) return null;
+  const v = Number(t);
+  return v > 0 && v <= max ? v / 100 : null;
+}
+
 
 export interface ReducePrepared {
   tx: VersionedTransaction;

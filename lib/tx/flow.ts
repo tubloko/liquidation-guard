@@ -4,7 +4,6 @@
 // checked again (packages/core/src/tx/signed.ts: byte-identical message + guard) and broadcast by sendSigned below.
 import { POSITION_OFFSETS, decodeCustody, decodePosition, type Custody, type PositionCore } from "@kroklabs/core/jupiter/layout";
 import { getMultipleAccounts, rpc, RpcError, type RpcOptions } from "../rpc/client";
-import { liquidationPrice } from "@kroklabs/core/risk-core/jupiterMath";
 import { b64ToBytes } from "@kroklabs/core/jupiter/bytes";
 import { buildAddCollateralTx, ataAddress, randomCounter, slippageBound, type PositionRef } from "@kroklabs/core/tx/build";
 import { assertOnlyExpectedInstructions, type GuardResult, type Intent } from "@kroklabs/core/tx/guard";
@@ -61,27 +60,8 @@ export async function readFresh(position: string, custody: string, collateralCus
   };
 }
 
-export interface Preview {
-  addedUsd: number;
-  liqBefore: number;
-  liqAfter: number;
-  distBefore: number;
-  distAfter: number;
-  collateralAfterUsd: number;
-  leverageAfter: number;
-}
-
-/** New liquidation price if `amount` (token units) is credited at `tokenPriceUsd` (≈: the keeper prices it at fill). */
-export function previewAdd(s: Pick<FreshState, "core" | "custody" | "collateralCustody">, amount: bigint, decimals: number, tokenPriceUsd: number, mark: number, nowSec: number): Preview {
-  const addedUsd = (Number(amount) / 10 ** decimals) * tokenPriceUsd;
-  const delta = BigInt(Math.floor(addedUsd * 1e6));
-  const before = liquidationPrice(s.core, s.custody, s.collateralCustody, { nowSec: BigInt(nowSec) });
-  const after = liquidationPrice(s.core, s.custody, s.collateralCustody, { nowSec: BigInt(nowSec), collateralDeltaUsd: delta });
-  const lb = Number(before.liquidationPrice) / 1e6, la = Number(after.liquidationPrice) / 1e6;
-  const d = (liq: number) => (s.core.side === "long" ? (mark - liq) / mark : (liq - mark) / mark);
-  const collAfter = Number(s.core.collateralUsd + delta) / 1e6;
-  return { addedUsd, liqBefore: lb, liqAfter: la, distBefore: d(lb), distAfter: d(la), collateralAfterUsd: collAfter, leverageAfter: Number(s.core.sizeUsd) / 1e6 / collAfter };
-}
+/** The add-collateral preview lives in the open core (the de-risk line uses the same function). */
+export { previewAdd, type AddPreview as Preview } from "@kroklabs/core/risk-core/jupiterMath";
 
 export interface Prepared {
   tx: VersionedTransaction;

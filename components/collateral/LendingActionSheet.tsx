@@ -38,6 +38,8 @@ export interface SheetProps {
   onDone: () => void;
   ownerTag?: WalletTag;
   onSwitchWallet?: () => void;
+  /** Starting action, leg and amount (a de-risk line's option); the user still reviews and signs. */
+  initial?: { kind: ActionKind; reserve: string; text: string };
 }
 
 type Phase =
@@ -52,7 +54,7 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const tokens = (n: number) => (n >= 1000 ? n.toLocaleString("en-US", { maximumFractionDigits: 2 }) : n.toLocaleString("en-US", { maximumSignificantDigits: 5 }));
 
-export default function LendingActionSheet({ row, onClose, onDone, ownerTag, onSwitchWallet, adapter: ad }: SheetProps & { adapter: LendingActionAdapter<any, any, any> }) {
+export default function LendingActionSheet({ row, onClose, onDone, ownerTag, onSwitchWallet, initial, adapter: ad }: SheetProps & { adapter: LendingActionAdapter<any, any, any> }) {
   const { publicKey, connected, signTransaction, wallet } = useWallet();
   const position = ad.position;
   const owner = row.owner;
@@ -65,10 +67,10 @@ export default function LendingActionSheet({ row, onClose, onDone, ownerTag, onS
 
   const [fresh, setFresh] = useState<ActionFresh | null>(null);
   const [loadErr, setLoadErr] = useState<string | null>(null);
-  const [kind, setKind] = useState<ActionKind>("repay");
-  const [reserve, setReserve] = useState<string | null>(null);
+  const [kind, setKind] = useState<ActionKind>(initial?.kind ?? "repay");
+  const [reserve, setReserve] = useState<string | null>(initial?.reserve ?? null);
   const [target, setTarget] = useState(0.2);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initial?.text ?? "");
   const [all, setAll] = useState(false);
   const [bal, setBal] = useState<ActionBalances | null>(null);
   const [phase, setPhase] = useState<Phase>({ k: "edit" });

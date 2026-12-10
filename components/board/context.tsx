@@ -12,6 +12,7 @@ import type { WalletSummary, WalletTag } from "@/lib/watchlist/types";
 import type { RiskLevel } from "@/components/ui/risk";
 import type { CardId } from "@/lib/layout/presets";
 import type { LendingCardState, LendingRow } from "@/lib/lending/rows";
+import type { DeRiskProps } from "@/components/cockpit/DeRiskLine";
 
 export interface BoardData {
   /** Selected wallet, or null for all watched wallets. */
@@ -68,6 +69,8 @@ export interface BoardData {
   lendingAction?: (rowId: string) => void;
   /** The borrow row can be acted on here (Kamino obligations, marginfi main-group accounts). */
   canActLending?: (r: LendingRow) => boolean;
+  /** De-risk lines under the rows closer than the target, the device's target and how an option opens its sheet. */
+  derisk?: DeRiskProps;
   /** Bell on a position row: opens the alert settings of that position's wallet. */
   onRowAlert?: (id: string) => void;
   retry: (address: string) => void;
