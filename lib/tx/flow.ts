@@ -152,7 +152,7 @@ export async function prepareAddCollateral(a: {
   return { fresh, prepared: { tx, base64, guard, intent, blockhash: bh.value.blockhash, lastValidBlockHeight: bh.value.lastValidBlockHeight, sim, balances: { lamports, token: tok }, collateralUsdBefore: fresh.core.collateralUsd, preparedAt: Date.now() } };
 }
 
-export async function simulate(base64: string, guard: GuardResult, o: RpcOptions = {}): Promise<SimResult> {
+export async function simulate(base64: string, guard: Pick<GuardResult, "cuLimit" | "cuPrice">, o: RpcOptions = {}): Promise<SimResult> {
   const r = await rpc<{ value: { err: unknown; logs: string[] | null; unitsConsumed?: number } }>(
     "simulateTransaction",
     [base64, { encoding: "base64", sigVerify: false, replaceRecentBlockhash: true, commitment: "confirmed" }],
@@ -189,8 +189,14 @@ export function sendOutcome(e: unknown): Facts["send"] {
 export interface ChainReader {
   sigStatus(signature: string): Promise<SigObs>;
   finalizedHeight(): Promise<number>;
-  accounts(position: string, request: string, minContextSlot: number): Promise<{ contextSlot: number; collateral: bigint | null; requestExists: boolean }>;
+  /** `field`: the position field tracked (collateralUsd for an add, sizeUsd for a reduce). */
+  accounts(position: string, request: string, minContextSlot: number, field?: TrackedField): Promise<{ contextSlot: number; value: bigint | null; requestExists: boolean }>;
 }
+
+export type TrackedField = "collateralUsd" | "sizeUsd";
+/** What a stored request tracks: an add raises collateralUsd, a reduce lowers sizeUsd. */
+export const trackOf = (rec: Pick<PendingRequest, "kind">): { field: TrackedField; direction: "up" | "down" } =>
+  rec.kind === "reduce" ? { field: "sizeUsd", direction: "down" } : { field: "collateralUsd", direction: "up" };
 
 export const rpcReader = (o: RpcOptions = {}): ChainReader => ({
   async sigStatus(signature) {
@@ -203,20 +209,20 @@ export const rpcReader = (o: RpcOptions = {}): ChainReader => ({
   async finalizedHeight() {
     return rpc<number>("getBlockHeight", [{ commitment: "finalized" }], o);
   },
-  async accounts(position, request, minContextSlot) {
+  async accounts(position, request, minContextSlot, field = "collateralUsd") {
     const r = await rpc<{ context: { slot: number }; value: ({ data: [string, string] } | null)[] }>(
       "getMultipleAccounts",
       [[position, request], { encoding: "base64", commitment: "confirmed", minContextSlot }],
       o,
     );
     const pos = r.value[0] ? b64ToBytes(r.value[0].data[0]) : null;
-    const collateral = pos ? new DataView(pos.buffer, pos.byteOffset, pos.byteLength).getBigUint64(POSITION_OFFSETS.collateralUsd, true) : null;
-    return { contextSlot: r.context.slot, collateral, requestExists: r.value[1] !== null };
+    const value = pos ? new DataView(pos.buffer, pos.byteOffset, pos.byteLength).getBigUint64(POSITION_OFFSETS[field], true) : null;
+    return { contextSlot: r.context.slot, value, requestExists: r.value[1] !== null };
   },
 });
 
 /** One poll: reads what is needed for the current facts. Never throws (a failed read sets readFailed). */
-export async function pollOnce(f: Facts, rec: Pick<PendingRequest, "signature" | "position" | "positionRequest">, r: ChainReader): Promise<Facts> {
+export async function pollOnce(f: Facts, rec: Pick<PendingRequest, "signature" | "position" | "positionRequest" | "kind">, r: ChainReader): Promise<Facts> {
   let next: Facts = { ...f, readFailed: false };
   try {
     next.sig = await r.sigStatus(rec.signature);
@@ -226,7 +232,7 @@ export async function pollOnce(f: Facts, rec: Pick<PendingRequest, "signature" |
   const sig = next.sig;
   try {
     if (!sig.found || sig.status === "processed") next.finalizedHeight = await r.finalizedHeight();
-    else if (!sig.err) next = withAccountRead(next, await r.accounts(rec.position, rec.positionRequest, sig.slot));
+    else if (!sig.err) next = withAccountRead(next, await r.accounts(rec.position, rec.positionRequest, sig.slot, trackOf(rec).field));
   } catch {
     next.readFailed = true;
   }
@@ -248,13 +254,14 @@ export async function watchRequest(a: {
   store?: { save: (r: PendingRequest) => void; clear: (position: string) => void };
 }): Promise<PostSignState> {
   const reader = a.reader ?? rpcReader({ signal: a.signal, retries: 1 });
-  const store = a.store ?? { save: (r: PendingRequest) => void savePending(r), clear: (p: string) => clearPending(p) };
+  const kind = a.rec.kind;
+  const store = a.store ?? { save: (r: PendingRequest) => void savePending(r), clear: (p: string) => clearPending(p, undefined, kind) };
   let sendRes: Facts["send"] = a.send ? "pending" : "no-answer";
   a.send?.then(
     () => (sendRes = "accepted"),
     (e) => (sendRes = sendOutcome(e)),
   );
-  let facts = initialFacts(a.rec.lastValidBlockHeight, BigInt(a.rec.collateralBefore), sendRes);
+  let facts = initialFacts(a.rec.lastValidBlockHeight, BigInt(a.rec.collateralBefore), sendRes, trackOf(a.rec).direction);
   const t0 = Date.now();
   let state = classify(facts);
   if (a.send) a.onState(state); // a resumed record shows nothing until the first chain read

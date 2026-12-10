@@ -41,6 +41,8 @@ export type CanAdd = (r: Row) => boolean;
 interface Props {
   rows: Row[];
   onAddCollateral?: (id: string) => void;
+  /** Jupiter: close part of the size (opens the same sheet on its Reduce tab). */
+  onReduce?: (id: string) => void;
   canAdd?: CanAdd;
   /** Access of the wallet these rows belong to when rows carry no `wallet` (single-wallet page). Default "watch". */
   access?: WalletAccess;
@@ -54,7 +56,7 @@ interface Props {
 
 const pnlClass = (v: number | null) => (v === null || v === 0 ? "" : v > 0 ? "text-long" : "text-short");
 
-function Actions({ r, onAdd, canAdd, access, onAlert, full = false }: { r: Row; onAdd?: (id: string) => void; canAdd?: CanAdd; access: WalletAccess; onAlert?: (id: string) => void; full?: boolean }) {
+function Actions({ r, onAdd, onReduce, canAdd, access, onAlert, full = false }: { r: Row; onAdd?: (id: string) => void; onReduce?: (id: string) => void; canAdd?: CanAdd; access: WalletAccess; onAlert?: (id: string) => void; full?: boolean }) {
   const jup = r.venue === "jupiter" && !!onAdd;
   const ok = jup && (canAdd ? canAdd(r) : true);
   const a = r.wallet?.access ?? access;
@@ -91,6 +93,12 @@ function Actions({ r, onAdd, canAdd, access, onAlert, full = false }: { r: Row; 
             <Plus size={13} /> Add collateral
           </Button>
         ))}
+      {/* The second Jupiter action for the owner; a watcher reaches it through the sheet's tabs. */}
+      {jup && ok && a !== "watch" && onReduce && (
+        <Button size="sm" className={full ? "flex-1" : undefined} onClick={() => onReduce(r.id)} title="Close part of the size to move the liquidation price away">
+          Reduce
+        </Button>
+      )}
       {onAlert && (
         <Button size="sm" icon onClick={() => onAlert(r.id)} aria-label={`Set an alert for ${r.market} ${r.side}`} title="Set an alert">
           <Bell size={14} />
@@ -103,14 +111,14 @@ function Actions({ r, onAdd, canAdd, access, onAlert, full = false }: { r: Row; 
 const YES: CanAdd = () => true;
 const NO: CanAdd = () => false;
 
-interface RowProps { r: Row; focused: boolean; addable: boolean; access: WalletAccess; showWallet: boolean; onAddCollateral?: (id: string) => void; onAlert?: (id: string) => void }
+interface RowProps { r: Row; focused: boolean; addable: boolean; access: WalletAccess; showWallet: boolean; onAddCollateral?: (id: string) => void; onReduce?: (id: string) => void; onAlert?: (id: string) => void }
 
 /** What a row shows. Rows are rebuilt from the loader on every tick; a row whose shown values did not change is not re-rendered. */
 const rowSig = (r: Row) =>
   [r.id, r.state, r.distance, r.markPrice, r.pnlUsd, r.liquidationPrice, r.sizeUsd, r.collateralUsd, r.entryPrice, r.burnPerHourUsd, r.burnMethod, r.ahead?.usd, r.ahead?.n, r.aheadAt, r.wallet?.access, r.wallet?.label, r.wallet?.color, r.notes.length, r.riskUnverified].join("|");
 
 const PositionRow = memo(
-  function PositionRow({ r, focused, addable, access, showWallet, onAddCollateral, onAlert }: RowProps) {
+  function PositionRow({ r, focused, addable, access, showWallet, onAddCollateral, onReduce, onAlert }: RowProps) {
     const level = riskLevel(r.state, r.distance);
     // GMTrade (docs/gmtrade.md): an unverified row that would be Safe reads "Unverified"; Watch / Danger / Liquidated
     // keep their level and carry an "Unverified" tag.
@@ -174,15 +182,15 @@ const PositionRow = memo(
         )}
       </td>
       <td role="cell" className="wide act">
-        <Actions r={r} onAdd={onAddCollateral} canAdd={addable ? YES : NO} access={access} onAlert={onAlert} />
+        <Actions r={r} onAdd={onAddCollateral} onReduce={onReduce} canAdd={addable ? YES : NO} access={access} onAlert={onAlert} />
       </td>
     </tr>
     );
   },
-  (a, b) => a.focused === b.focused && a.addable === b.addable && a.access === b.access && a.showWallet === b.showWallet && a.onAddCollateral === b.onAddCollateral && a.onAlert === b.onAlert && rowSig(a.r) === rowSig(b.r),
+  (a, b) => a.focused === b.focused && a.addable === b.addable && a.access === b.access && a.showWallet === b.showWallet && a.onAddCollateral === b.onAddCollateral && a.onReduce === b.onReduce && a.onAlert === b.onAlert && rowSig(a.r) === rowSig(b.r),
 );
 
-export default function PositionsTable({ rows, onAddCollateral, canAdd, access = "watch", onAlert, showWallet = false, highlightId = null }: Props) {
+export default function PositionsTable({ rows, onAddCollateral, onReduce, canAdd, access = "watch", onAlert, showWallet = false, highlightId = null }: Props) {
   return (
     <section aria-label="Positions" className="pos-wrap">
       <table className="pos" role="table">
@@ -204,7 +212,7 @@ export default function PositionsTable({ rows, onAddCollateral, canAdd, access =
         <tbody role="rowgroup">
           {rows.map((r) => {
             // Explicit ARIA roles: the stacked layout changes `display`, which would otherwise drop table semantics.
-            return <PositionRow key={r.id} r={r} focused={r.id === highlightId} addable={canAdd ? canAdd(r) : true} access={access} showWallet={showWallet} onAddCollateral={onAddCollateral} onAlert={onAlert} />;
+            return <PositionRow key={r.id} r={r} focused={r.id === highlightId} addable={canAdd ? canAdd(r) : true} access={access} showWallet={showWallet} onAddCollateral={onAddCollateral} onReduce={onReduce} onAlert={onAlert} />;
           })}
         </tbody>
       </table>

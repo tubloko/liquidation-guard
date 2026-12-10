@@ -5,7 +5,7 @@
 //   2. the close fee includes the reference price-impact term ceil(size x 1e4 / tradeImpactFeeScalar) bps.
 import type { Custody, PositionCore } from "../jupiter/layout";
 import { BPS_POWER } from "../jupiter/constants";
-import { borrowFeeUsd } from "./jupiterCarry";
+import { borrowFeeUsd, projectedCumulativeInterest } from "./jupiterCarry";
 
 const divCeil = (a: bigint, b: bigint) => (a % b === 0n ? a / b : a / b + 1n);
 const abs = (a: bigint) => (a < 0n ? -a : a);
@@ -58,4 +58,92 @@ export function collateralForTargetLiq(p: PositionCore, custody: PriceCustody, c
   const base = liquidationPrice(p, custody, collateralCustody, { ...o, collateralDeltaUsd: 0n });
   const move = ((p.side === "long" ? p.price - targetLiq : targetLiq - p.price) * p.sizeUsd) / p.price;
   return base.maxLossUsd + move - p.collateralUsd;
+}
+
+// ---- Reduce part of a position (docs/jupiter-partial-close.md) -------------------------------------------------------
+// Settlement read from mainnet DecreasePositionEvents (21 executed requests, 2026-12-10) and checked against the
+// keeper's own decreasePosition4 in simulation (scripts/jupiter-reduce-sim.ts):
+//   fee = close fee on the closed size (decreasePositionBps + price-impact bps, the same formula as closeFeeUsd)
+//         + the outstanding borrow fee of the WHOLE position (paid now; the snapshot resets);
+//   pnl = realised on the closed size only, at the execution price; the entry price does not change;
+//   net = pnl - fee: paid out when >= 0 (collateral unchanged), taken from the collateral when < 0 (nothing paid out).
+// With collateralUsdDelta = 0 the collateral stays in the smaller position, so leverage falls and the liquidation price
+// moves away from the mark.
+export interface ReducePreview {
+  sizeAfterUsd: number;
+  collateralAfterUsd: number;
+  closeFeeUsd: number;
+  impactFeeUsd: number;
+  borrowFeeUsd: number;
+  feeUsd: number;
+  /** Realised PnL on the closed size at `mark`, before fees (negative = loss). */
+  pnlUsd: number;
+  /** USD paid out to the wallet (in the collateral token): max(0, pnl - fee). */
+  receiveUsd: number;
+  liqBefore: number;
+  liqAfter: number;
+  distBefore: number;
+  distAfter: number;
+  leverageBefore: number;
+  leverageAfter: number;
+}
+
+type ReduceRateCustody = RateCustody & Parameters<typeof projectedCumulativeInterest>[0];
+
+/** Exact (bigint) post-state of closing `sizeUsdDelta` (x1e6) at `markX6` (x1e6). Throws when the result is not a valid position. */
+export function reduceAfter(p: PositionCore, custody: PriceCustody, collateralCustody: ReduceRateCustody, sizeUsdDelta: bigint, markX6: bigint, nowSec: bigint) {
+  if (sizeUsdDelta <= 0n) throw new Error("size to close must be > 0");
+  if (sizeUsdDelta >= p.sizeUsd) throw new Error("size to close must be smaller than the position");
+  const close = closeFeeUsd({ sizeUsd: sizeUsdDelta }, custody);
+  const s = custody.pricing.tradeImpactFeeScalar;
+  const impactBps = s > 0n ? divCeil(sizeUsdDelta * BPS_POWER, s) : 0n;
+  const impact = (sizeUsdDelta * impactBps) / BPS_POWER;
+  const borrow = borrowFeeUsd(p, collateralCustody, nowSec);
+  const fee = close + borrow;
+  const pnl = pnlBeforeFeesUsd({ side: p.side, price: p.price, sizeUsd: sizeUsdDelta }, markX6);
+  const net = pnl - fee;
+  const collateralAfter = net >= 0n ? p.collateralUsd : p.collateralUsd + net;
+  if (collateralAfter <= 0n) throw new Error("the loss and fees on the closed part exceed the collateral");
+  // The program refuses a position left with more collateral than size (simulated: InvalidPositionState at 0.8x).
+  if (collateralAfter > p.sizeUsd - sizeUsdDelta) throw new Error("the collateral would exceed the remaining size (leverage below 1x)");
+  const core: PositionCore = {
+    side: p.side, price: p.price, sizeUsd: p.sizeUsd - sizeUsdDelta, collateralUsd: collateralAfter,
+    cumulativeInterestSnapshot: projectedCumulativeInterest(collateralCustody, nowSec),
+  };
+  return { core, closeFee: close, impactFee: impact, borrowFee: borrow, fee, pnl, receive: net > 0n ? net : 0n };
+}
+
+export function previewReduce(
+  s: { core: PositionCore; custody: PriceCustody; collateralCustody: ReduceRateCustody },
+  sizeUsdDelta: bigint, mark: number, nowSec: number,
+): ReducePreview {
+  const now = BigInt(nowSec), m6 = BigInt(Math.round(mark * 1e6));
+  const a = reduceAfter(s.core, s.custody, s.collateralCustody, sizeUsdDelta, m6, now);
+  const before = liquidationPrice(s.core, s.custody, s.collateralCustody, { nowSec: now });
+  const after = liquidationPrice(a.core, s.custody, s.collateralCustody, { nowSec: now });
+  const u = (x: bigint) => Number(x) / 1e6;
+  const lb = u(before.liquidationPrice), la = u(after.liquidationPrice);
+  return {
+    sizeAfterUsd: u(a.core.sizeUsd), collateralAfterUsd: u(a.core.collateralUsd),
+    closeFeeUsd: u(a.closeFee), impactFeeUsd: u(a.impactFee), borrowFeeUsd: u(a.borrowFee), feeUsd: u(a.fee),
+    pnlUsd: u(a.pnl), receiveUsd: u(a.receive),
+    liqBefore: lb, liqAfter: la, distBefore: distanceToLiq(s.core.side, mark, lb), distAfter: distanceToLiq(s.core.side, mark, la),
+    leverageBefore: u(s.core.sizeUsd) / u(s.core.collateralUsd), leverageAfter: u(a.core.sizeUsd) / u(a.core.collateralUsd),
+  };
+}
+
+/** Smallest share (0..max, step 1 %) whose preview reaches `targetDist`; null when even `max` does not. */
+export function fractionForDistance(
+  s: { core: PositionCore; custody: PriceCustody; collateralCustody: ReduceRateCustody }, targetDist: number, mark: number, nowSec: number, max = 0.9,
+): number | null {
+  for (let pct = 1; pct <= Math.round(max * 100); pct++) {
+    const delta = (s.core.sizeUsd * BigInt(pct)) / 100n;
+    if (delta <= 0n) continue;
+    try {
+      if (previewReduce(s, delta, mark, nowSec).distAfter >= targetDist) return pct / 100;
+    } catch {
+      return null;
+    }
+  }
+  return null;
 }

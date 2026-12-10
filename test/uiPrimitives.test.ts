@@ -32,6 +32,7 @@ const ALLOW: Allow[] = [
   { file: "components/whatif/WhatIfPanel.tsx", kind: "stroke", token: "border-b", count: 1, reason: "row separators of the positions-at-this-price table (6 columns)" },
   { file: "components/collateral/AddCollateralSheet.tsx", kind: "stroke", token: "border", count: 1, reason: "state outline: simulation / send error (danger)" },
   { file: "components/collateral/LendingActionSheet.tsx", kind: "stroke", token: "border", count: 1, reason: "state outline: simulation / send error (danger)" },
+  { file: "components/collateral/ReduceSheet.tsx", kind: "stroke", token: "border", count: 1, reason: "state outline: simulation / send error (danger)" },
   { file: "components/watchlist/WatchlistPanel.tsx", kind: "stroke", token: "ring-1", count: 3, reason: "state outline: the selected wallet (row, chip link, chip button)" },
   { file: "components/watchlist/WatchlistPanel.tsx", kind: "stroke", token: "ring-2", count: 1, reason: "state outline: the chosen colour in the label editor" },
   // classes
