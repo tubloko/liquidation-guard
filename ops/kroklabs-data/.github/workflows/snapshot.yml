@@ -15,7 +15,8 @@
 # and a second trigger would double the runs. No pull_request triggers: secrets never reach a fork's code.
 #
 # Repository settings (owner): variable APP_REPO = <owner>/<app repo>; optional APP_REF (default main);
-# secrets APP_DEPLOY_KEY, optional SOLANA_RPC_URL and LENDING_RPC_URL (the same values the app repo has today).
+# secrets APP_DEPLOY_KEY, optional SOLANA_RPC_URL and LENDING_RPC_URL (the same values the app repo has today), optional
+# LIQ_FEED_RPC_URL (latest liquidations: used only when the public endpoint refuses; ~300 calls a run at most).
 name: Market map snapshot
 
 on:
@@ -82,6 +83,17 @@ jobs:
         run: |
           if [ "$LENDING_MODE" = "force" ]; then gate=""; else gate="--if-older-than 170"; fi
           npx tsx scripts/lending-snapshot.ts --out ../data-branch $gate
+
+      # Latest liquidations (scripts/liq-feed.ts): fail-soft, after the map and lending steps; writes
+      # liquidations/recent.json (no wallet, account or signature; the check below refuses any address-like string).
+      # Its optional RPC secret is used only when the public endpoint refuses, and never printed.
+      - name: Latest liquidations
+        continue-on-error: true
+        timeout-minutes: 7
+        working-directory: app
+        env:
+          LIQ_FEED_RPC_URL: ${{ secrets.LIQ_FEED_RPC_URL }}
+        run: npx tsx scripts/liq-feed.ts --out ../data-branch --budget-s 300
 
       - name: No addresses in published files
         run: |

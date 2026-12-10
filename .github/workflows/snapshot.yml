@@ -88,6 +88,16 @@ jobs:
           if [ "$LENDING_MODE" = "force" ]; then gate=""; else gate="--if-older-than 170"; fi
           npx tsx scripts/lending-snapshot.ts --out data-branch $gate
 
+      # Latest liquidations (scripts/liq-feed.ts): fail-soft, after the map and lending steps; writes
+      # liquidations/recent.json (no wallet, account or signature; the check below refuses any address-like string).
+      # Its optional RPC secret is used only when the public endpoint refuses, and never printed.
+      - name: Latest liquidations
+        continue-on-error: true
+        timeout-minutes: 7
+        env:
+          LIQ_FEED_RPC_URL: ${{ secrets.LIQ_FEED_RPC_URL }}
+        run: npx tsx scripts/liq-feed.ts --out data-branch --budget-s 300
+
       - name: No addresses in published files
         run: |
           if grep -rEl '[1-9A-HJ-NP-Za-km-z]{32,}' data-branch --include='*.json'; then

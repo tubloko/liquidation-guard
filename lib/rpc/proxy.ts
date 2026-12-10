@@ -11,6 +11,7 @@ import { checkKaminoStructure, isKaminoMessage } from "../kamino/structural";
 import { checkMarginfiStructure, isMarginfiMessage } from "../marginfi/structural";
 import { parseTransaction } from "../tx/wire";
 import { HAS_LENDING_SCAN, checkLendingScan } from "./lendingScans";
+import { HISTORY_METHODS, checkHistoryCall } from "./historyCalls";
 
 export const PUBLIC_RPC = "https://api.mainnet-beta.solana.com";
 
@@ -28,6 +29,8 @@ export const ALLOWED_METHODS = new Set([
   "getTokenAccountsByOwner", // per-wallet lending discovery only: SPL Token, a 72-byte slice (./lendingScans.ts)
   "simulateTransaction", // add-collateral (Jupiter) / repay or deposit (Kamino, marginfi) tx only, sigVerify false (see checkTxParams)
   "sendTransaction", //     the same transactions only, signed (see checkTxParams)
+  "getSignaturesForAddress", // per-wallet liquidation history only: one address, <= 1000 signatures (./historyCalls.ts)
+  "getTransaction", //          the same: one signature, JSON encoding (./historyCalls.ts)
 ]);
 
 export const MAX_BODY_BYTES = 64 * 1024;
@@ -180,6 +183,10 @@ export function validate(raw: string): { ok: true; req: { id: unknown; method: s
   if (readErr) return { ok: false, res: rpcError(400, req.id, -32602, `${req.method}: ${readErr}`) };
   if (HAS_LENDING_SCAN.has(req.method)) {
     const err = checkLendingScan(req.method, req.params);
+    if (err) return { ok: false, res: rpcError(403, req.id, -32602, `${req.method} refused: ${err}`) };
+  }
+  if (HISTORY_METHODS.has(req.method)) {
+    const err = checkHistoryCall(req.method, req.params);
     if (err) return { ok: false, res: rpcError(403, req.id, -32602, `${req.method} refused: ${err}`) };
   }
   if (req.method === "simulateTransaction" || req.method === "sendTransaction") {

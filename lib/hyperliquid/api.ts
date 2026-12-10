@@ -17,6 +17,9 @@ export const WEIGHT = {
   spotClearinghouseState: 2,
   metaAndAssetCtxs: 20,
   perpDexs: 20,
+  // Liquidation history (lib/liqHistory/wallet.ts): 20 + 1 per 20 fills returned, booked for a full page of 2,000.
+  userFillsByTime: 20 + 2000 / 20,
+  userNonFundingLedgerUpdates: 40,
   // Used only by scripts/hyperliquid-check.ts (candleSnapshot also costs 1 per 60 candles returned).
   userAbstraction: 20,
   candleSnapshot: 20 + 5000 / 60,
