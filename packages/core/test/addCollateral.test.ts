@@ -1,7 +1,7 @@
 // B7/B8: byte parity of the add-collateral builder with mainnet transactions and with the SP2 simulated messages,
 // and the guard rejecting tampered transactions. Fixtures: test/fixtures/sp2/add-collateral.json (recorded from mainnet).
 //
-// The fixture holds no real wallet (scripts/scrub-fixtures.ts, test/synthetic.ts): in the landed transactions and the
+// The fixture holds no real wallet (scrubbed by a script in the private app; keys from test/synthetic.ts): in the landed transactions and the
 // simulated messages, every signer, owner, fee payer, transfer target and lookup table was replaced by a synthetic key,
 // and every account derived from one (position PDA, position-request PDA, ATAs) was re-derived from it. The parity
 // checks below therefore compare our builder, fed the substituted inputs read from the fixture, with the substituted

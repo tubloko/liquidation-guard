@@ -1,6 +1,6 @@
 // Synthetic public keys for test fixtures, tests and docs: the repo keeps no real user, trader, signer, fee-payer or
-// other wallet address (user decision 2026-12-04). Protocol accounts (programs, mints, pools, custodies, reserves,
-// banks, oracles) stay real; they are listed in test/known-accounts.json and checked by test/noRealWallets.test.ts.
+// other wallet address. Protocol accounts (programs, mints, pools, custodies, reserves, banks, oracles) stay real; the
+// private app keeps their list and checks every fixture against it.
 //
 //   syntheticKeypair(label) = Keypair.fromSeed(sha256("liquidation-guard synthetic key v1/" + label))
 //

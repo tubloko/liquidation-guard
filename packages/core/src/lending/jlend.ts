@@ -77,7 +77,7 @@ export function parseVaultConfig(b: Uint8Array) {
     vaultId: r.u16(8),
     liquidationThreshold: r.u16(16) / 1000,
     /** VaultConfig.liquidation_penalty (u16 @22, 1e4 = 100%): the collateral bonus on each $ repaid (vaults IDL; equal
-     *  to reward / repaid in 1,609 of 1,609 recorded liquidations, docs/liq-cost.md). */
+     *  to reward / repaid in 1,609 of 1,609 recorded liquidations). */
     liquidationPenalty: r.u16(22) / 1e4,
     vaultType: r.u8(25),
     supplyToken: r.pubkey(154),

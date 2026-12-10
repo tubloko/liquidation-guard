@@ -70,6 +70,22 @@ every account re-derived, amounts and flags equal to what the user chose). After
 that the wallet returned the guarded message byte for byte and runs the guard again on the signed transaction.
 `rpc/proxy` relays `simulateTransaction` / `sendTransaction` only for transactions that pass a structural allow-list.
 
+## Sources and checks
+
+Where each rule comes from and how it was checked against the protocols (mainnet transactions, simulations, the
+protocols' own numbers):
+
+| Doc | Covers |
+|---|---|
+| [docs/gmtrade.md](docs/gmtrade.md) | GMTrade clean-room rules, provenance of every offset and formula, checks against real liquidations |
+| [docs/hyperliquid.md](docs/hyperliquid.md) | Hyperliquid Info API parsing, how each number is made, recomputation of the liquidation price |
+| [docs/hyperliquid-actions.md](docs/hyperliquid-actions.md) | Hyperliquid add margin / reduce: signing, the one-time key, guard, SDK vectors, testnet |
+| [docs/lending-levels.md](docs/lending-levels.md) | Kamino, marginfi and Jupiter Lend liquidation rules, the SOL-move solve, parity with each protocol |
+| [docs/lending-positions.md](docs/lending-positions.md) | The per-wallet borrow reader, health buffer, scan shapes, parity |
+| [docs/jupiter-partial-close.md](docs/jupiter-partial-close.md) | Jupiter Perps reduce and close-all requests: builder, checks, settlement against the program |
+| [docs/kamino-actions.md](docs/kamino-actions.md) | Kamino repay / add collateral: builder, checks, simulations against real obligations |
+| [docs/marginfi-actions.md](docs/marginfi-actions.md) | marginfi repay / add collateral: builder, checks, simulations against real accounts |
+
 ## Not included
 
 The Krok Labs app stays private: UI, alerts (Telegram and in-tab), usage metrics, the data collectors behind the
@@ -80,7 +96,7 @@ brand and site. This package makes no network request and ships no endpoint, key
 
 0.x: the API may change between minor versions. Not audited. GMTrade figures are computed from public docs and chain
 data and are not yet checked against GMTrade's own numbers (rows built here say so). Comments that point to `docs/…`
-refer to the app's documentation.
+refer to [docs/](docs) in this repository.
 
 ## Provenance
 

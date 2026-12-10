@@ -28,9 +28,9 @@ const known = JSON.parse(fs.readFileSync(path.join(ROOT, ALLOWLIST), "utf8")) as
   placeholders: Record<string, string>;
   synthetic: Record<string, string>;
 };
-// packages/core is the open core (mirrored to a public repo): its tests, fixtures and README are scanned too (its src,
+// packages/core is the open core (mirrored to a public repo): its tests, fixtures, README and docs are scanned too (its src,
 // like lib/, holds protocol constants only).
-const SCAN = ["README.md", ".env.example", "docs", "test", "scripts", "packages/core/README.md", "packages/core/test"];
+const SCAN = ["README.md", ".env.example", "docs", "test", "scripts", "packages/core/README.md", "packages/core/test", "packages/core/docs"];
 const SKIP_DIRS = new Set(["node_modules", "dist"]);
 const TEXT = /\.(md|ts|tsx|mjs|js|json|ya?ml|txt|example)$|^\.env\.example$/;
 

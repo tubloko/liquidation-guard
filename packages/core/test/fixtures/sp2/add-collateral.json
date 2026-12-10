@@ -1,5 +1,5 @@
 {
- "source": "spikes/sp2 (2026-12-01): mainnet createIncreasePositionMarketRequest txs with sizeUsdDelta=0 and the spike builder messages that simulated OK. Wallets replaced by synthetic keys (scripts/scrub-fixtures.ts, test/synthetic.ts), derived accounts re-derived, blockhash replaced, landed txs re-signed by the synthetic signers, slot dropped.",
+ "source": "Spike sp2 (2026-12-01): mainnet createIncreasePositionMarketRequest txs with sizeUsdDelta=0 and the spike builder messages that simulated OK. Wallets replaced by synthetic keys (test/synthetic.ts), derived accounts re-derived, blockhash replaced, landed txs re-signed by the synthetic signers, slot dropped.",
  "landed": [
   {
    "signature": "5oRJV9yjc7zhYKnybkJC2oe6SNcZEXYxi4T3PjM1fAGxvLbgK37NHuLi8zGiG6LRQhRf1wv9dDtwaAaoDjxFzA1U",

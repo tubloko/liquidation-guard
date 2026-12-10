@@ -1,10 +1,13 @@
 // The open core boundary (packages/core = @kroklabs/core, MIT, mirrored to a public repo): it never imports the app,
 // makes no network call, reads no environment variable and names none of our infrastructure; every package it imports
-// is one of its declared dependencies; the app reaches it only as `@kroklabs/core/<path>`.
+// is one of its declared dependencies; the app reaches it only as `@kroklabs/core/<path>`. Nothing in it points at the
+// private app repository or our private notes, its `docs/` pointers resolve to its own public docs, and the site links
+// the core repository (CORE_REPO_URL), never the app repository.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { CORE_REPO_URL, coreDocUrl } from "@/lib/brand/name";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CORE = path.join(ROOT, "packages/core");
@@ -91,6 +94,54 @@ describe("open core boundary", () => {
             if (!fs.existsSync(file)) bad.push(`${rel(f)}: ${s} has no packages/core/src file`);
           }
         }
+    expect(bad).toEqual([]);
+  });
+
+  // The app repository becomes private at the release (docs/release-checklist.md stage 6); only the core is public.
+  // APP_REPO_LINK: a page of the app repository (github.com/<owner>/liquidation-guard...). APP_REPO also catches any
+  // other path of it (raw files, the data branch).
+  const APP_REPO_LINK = /github\.com\/[\w.-]+\/liquidation-guard\b/i;
+  const APP_REPO = /github\.com\/[\w.-]+\/liquidation-guard\b|tubloko\/liquidation-guard\b/i;
+
+  it("never points at the private app repository or our private notes (every file, comments included)", () => {
+    const all = walk(CORE, (f) => /\.(ts|json|md|ya?ml|txt)$/.test(f) || /(^|[\\/])(LICENSE|\.gitignore)$/.test(f));
+    const bad: string[] = [];
+    for (const f of all) {
+      const t = fs.readFileSync(f, "utf8");
+      for (const [re, why] of [
+        [APP_REPO, "the private app repository"],
+        [/\bresearch\/|krok-labs docs|liq-radar\/|keeper-solana/i, "private notes"],
+      ] as const)
+        if (re.test(t)) bad.push(`${rel(f)}: ${why}`);
+    }
+    expect(all.length).toBeGreaterThan(80);
+    expect(bad).toEqual([]);
+  });
+
+  it("every docs/<file>.md the core or the site points to is one of the core's public docs", () => {
+    const docs = new Set(fs.readdirSync(path.join(CORE, "docs")));
+    expect(docs.size).toBeGreaterThan(0);
+    const bad: string[] = [];
+    for (const f of walk(CORE, (p) => /\.(ts|md)$/.test(p)))
+      for (const m of fs.readFileSync(f, "utf8").matchAll(/(?<![\w-])docs\/([\w-]+\.md)\b/g))
+        if (!docs.has(m[1])) bad.push(`${rel(f)}: docs/${m[1]}`);
+    for (const dir of ["app", "components", "lib"])
+      for (const f of walk(path.join(ROOT, dir), (p) => /\.(ts|tsx)$/.test(p)))
+        for (const m of fs.readFileSync(f, "utf8").matchAll(/coreDocUrl\(\s*["']([^"']+)["']\s*\)/g))
+          if (!docs.has(m[1])) bad.push(`${rel(f)}: coreDocUrl("${m[1]}")`);
+    expect(bad).toEqual([]);
+  });
+
+  // Links only: the map's data fallback (lib/data/fetchMap.ts, raw.githubusercontent.com/<owner>/liquidation-guard/data)
+  // is a fetch, replaced by NEXT_PUBLIC_DATA_BASE_URL in runbook stage 5.
+  it("the site links the public core repository, never the app repository", () => {
+    expect(CORE_REPO_URL).toMatch(/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/);
+    expect(CORE_REPO_URL).not.toMatch(APP_REPO);
+    expect(coreDocUrl("gmtrade.md")).toBe(`${CORE_REPO_URL}/blob/main/docs/gmtrade.md`);
+    const bad: string[] = [];
+    for (const dir of ["app", "components", "lib"])
+      for (const f of walk(path.join(ROOT, dir), (p) => /\.(ts|tsx|mjs)$/.test(p)))
+        if (APP_REPO_LINK.test(fs.readFileSync(f, "utf8"))) bad.push(rel(f));
     expect(bad).toEqual([]);
   });
 });

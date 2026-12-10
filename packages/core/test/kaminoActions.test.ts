@@ -1,7 +1,7 @@
 // Kamino repay / add-collateral (src/kamino/*): discriminators, account offsets against Kamino's own mainnet
 // transactions, the builder's instruction structure, the guard and the /api/rpc structural check refusing tampered
 // transactions, the target-buffer math and the fresh read. Reserve bytes: test/fixtures/kamino-actions
-// (protocol accounts, scripts/record-kamino-action-fixtures.ts); obligations and owners are synthetic.
+// (protocol accounts, recorded by a script in the private app); obligations and owners are synthetic.
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { ComputeBudgetProgram, PublicKey, SystemProgram, TransactionMessage, VersionedTransaction } from "@solana/web3.js";

@@ -75,7 +75,7 @@ export function parseReserve(address: string, bytes: Uint8Array): KReserve {
  * LendingMarket liquidation settings (klend v1.28.0 lending_market.rs; offsets checked on the main market 2026-12-09:
  * 10%, 95%, $2, $2,500,000): close factor @126 (u8 %), insolvency LTV @127 (u8 %), min full-liquidation value @128
  * (u64 USD), max liquidatable value at once @136 (u64 USD). The program logs "liquidation_close_factor_pct: 10,
- * liquidation_max_value: 2500000" in every liquidation read (docs/liq-cost.md).
+ * liquidation_max_value: 2500000" in every liquidation read (test/fixtures/liq-cost).
  */
 export function parseMarketLiq(bytes: Uint8Array): { closeFactor: number; insolvencyLtv: number; minFullUsd: number; maxAtOnceUsd: number } | null {
   if (bytes.length < 144) return null;

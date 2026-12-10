@@ -65,8 +65,8 @@ describe("L1 action signing = SDK vectors", () => {
     expect(l1({ type: "createSubAccount", name: "example" }, false)).toEqual({ r: "0xa699e3ed5c2b89628c746d3298b5dc1cca604694c2c855da8bb8250ec8014a5b", s: "0x53f1b8153a301c72ecc655b1c315d64e1dcea3ee58921fd7507e35818fcc1584", v: 28 });
   });
   // The SDK's vault, subAccountTransfer, usdSend and withdraw vectors also passed (2026-12-10, docs/hyperliquid-actions.md)
-  // but are not kept: they carry EVM addresses that are not synthetic (test/noRealWallets.test.ts). User-signed actions
-  // are covered by the testnet check (scripts/hyperliquid-testnet-sign.ts) and the round trip below.
+  // but are not kept: they carry EVM addresses that are not synthetic (the app checks fixtures for real wallets). User-signed actions
+  // are covered by the testnet check (docs/hyperliquid-actions.md "Testnet") and the round trip below.
 });
 
 describe("user-signed actions", () => {

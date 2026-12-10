@@ -14,7 +14,7 @@
 // C_other  = effective collateral without this market's uPnL (USDC + discounted spot + other markets' uPnL
 //            + unsettled funding), MM_other = maintenance margin of the other markets in the same subaccount.
 // Other markets are held at their current mark (the UI must say so). Resting limit orders are ignored
-// (the SDK models them as an extra linear MM term; omitted here, see RESULT.md).
+// (the SDK models them as an extra linear MM term; omitted here).
 
 export const BPS = 10_000;
 

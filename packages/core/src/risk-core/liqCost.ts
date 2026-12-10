@@ -1,5 +1,5 @@
 // What a liquidation would cost a position at its liquidation price, per venue. Pure, no I/O; every number is an
-// estimate. Rules, their sources and the check against real liquidations: docs/liq-cost.md.
+// estimate. The rules per venue, and the checks against recorded liquidations in test/liqCost.test.ts:
 //
 //   Kamino        partial: one liquidation repays up to close factor x total debt (10% in every market read), capped by
 //                 the largest borrow, the market's max-at-once value and the largest collateral; all of it when LTV at

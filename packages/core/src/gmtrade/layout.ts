@@ -49,7 +49,7 @@ export interface GmMarket {
     maxPositionImpactFactorForLiquidations: bigint;
     orderFeeFactorForPositiveImpact: bigint;
     /** Liquidation fee factor (x 1e20): GMX v2 config next to the liquidation fee receiver factor (0.99). Equals
-     *  liquidation fee / size in 300 of 300 recent liquidation TradeEvents (2026-12-09, docs/liq-cost.md). */
+     *  liquidation fee / size in 300 of 300 recent liquidation TradeEvents (2026-12-09, test/fixtures/liq-cost). */
     liquidationFeeFactor: bigint;
     orderFeeFactorForNegativeImpact: bigint;
     borrowingFeeFactor: Record<Side, bigint>;

@@ -1,6 +1,6 @@
 // What a liquidation would cost (src/risk-core/liqCost.ts): the pure rules with hand-computed numbers, the decoders of
 // the parameters on recorded protocol bytes, and the rules against recorded real liquidations (test/fixtures/liq-cost,
-// numbers only; docs/liq-cost.md).
+// numbers only).
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -238,7 +238,7 @@ describe("against recorded liquidations (test/fixtures/liq-cost/events.json)", (
   });
 
   // Premium here = (seized - repaid) / repaid valued at spot prices; the program caps it at its EMA prices, which differ
-  // by up to ~0.4 pp (research K149): 34 of 36 within 6%, 2 at 6.33%.
+  // by up to ~0.4 pp: 34 of 36 within 6%, 2 at 6.33%.
   it("marginfi, 87 receivership events: since the 2026-10-12 fee change the premium stays at the 6% cap read now (± the spot / EMA gap)", () => {
     const cap = marginfiPremium(M.parseFeeStateMaxFee(bytes(ev.marginfi.feeState)), [0.05]).rate;
     const after = (ev.marginfi.events as any[]).filter((e) => e.afterFeeChange).map((e) => e.premiumUsd / e.repaidUsd);
