@@ -10,7 +10,7 @@
 //   maps    map-<M>.json: the current map → the nearest of its biggest walls (lib/data/walls.ts).
 // Hyperliquid is not in the feed (its API has no market-wide liquidation list), so not in the pulse either.
 import type { HistoryRow } from "../data/history";
-import type { MarketMap } from "../data/mapSchema";
+import type { MarketMap } from "@kroklabs/core/map/schema";
 import { walls } from "../data/walls";
 import { FEED_VENUES, KEEP_PER_VENUE, touches, type LiqFeed } from "../liqHistory/feed";
 import { pctSigned, usdShort } from "./text";

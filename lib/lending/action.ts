@@ -1,10 +1,10 @@
 // What the shared "repay or add collateral" sheet (components/collateral/LendingActionSheet.tsx) needs from a lending
-// protocol: a fresh read in the common leg model (lib/kamino/math.ts), the prediction, and the protocol's own
+// protocol: a fresh read in the common leg model (packages/core/src/kamino/math.ts), the prediction, and the protocol's own
 // prepare (build -> guard -> simulate), signed-bytes check, pending record and status watch. Kamino and marginfi each
 // implement it next to their sheet wrapper; the safety logic stays in lib/kamino/* and lib/marginfi/*.
 import type { VersionedTransaction } from "@solana/web3.js";
-import type { WireMessage } from "../tx/wire";
-import type { KMetrics, KState } from "../kamino/math";
+import type { WireMessage } from "@kroklabs/core/tx/wire";
+import type { KMetrics, KState } from "@kroklabs/core/kamino/math";
 
 export type ActionKind = "repay" | "deposit";
 

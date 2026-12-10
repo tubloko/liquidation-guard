@@ -1,8 +1,8 @@
 // M6: the slider tile and the positions table use one definition of "liquidates before you".
 import { describe, expect, it } from "vitest";
 import { aggregate, type LiqPoint } from "../lib/data/aggregate";
-import { aheadInQueue } from "../lib/data/queries";
-import { liquidatesBefore } from "../lib/risk-core/whatIf";
+import { aheadInQueue } from "@kroklabs/core/map/queries";
+import { liquidatesBefore } from "@kroklabs/core/risk-core/whatIf";
 
 const T0 = Date.parse("2026-12-01T12:00:00Z");
 

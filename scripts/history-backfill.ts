@@ -12,7 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { addHourlyMap, addIndexDay, isDay, parseMapDay, type MapDay } from "../lib/data/history";
-import { isMarketMap, type MarketMap } from "../lib/data/mapSchema";
+import { isMarketMap, type MarketMap } from "@kroklabs/core/map/schema";
 
 const args = process.argv.slice(2);
 const arg = (k: string) => (args.indexOf(k) >= 0 ? args[args.indexOf(k) + 1] : undefined);

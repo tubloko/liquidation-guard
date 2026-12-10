@@ -3,7 +3,7 @@
 // the fallback, and four requests:
 //   eth_requestAccounts   connect: the account address only, nothing signed
 //   eth_chainId           the wallet's network (a user-signed Hyperliquid action is signed for it)
-//   eth_signTypedData_v4  the one signature the app asks for, after the guard (lib/hyperliquid/act/guard.ts)
+//   eth_signTypedData_v4  the one signature the app asks for, after the guard (packages/core/src/hyperliquid/act/guard.ts)
 //   accountsChanged       the account switch continues the flow ("Switch to <label> in Rabby")
 // One connection per tab, never automatic (like the Solana side: autoConnect off). Accounts are kept lowercase.
 // A module store bound to React with useSyncExternalStore (lib/hooks/useEvmWallet.ts).

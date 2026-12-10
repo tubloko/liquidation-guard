@@ -2,8 +2,8 @@
 //   Jupiter: readJupiterWalletChain (through RPC_URL, e.g. the local /api/rpc) vs perps-api.jup.ag/v1/positions.
 //   Phoenix: fetchPhoenixAccount vs the raw trader-state margin block, plus our closed form as a cross-check.
 // Usage: RPC_URL=http://localhost:3200/api/rpc npx tsx scripts/verify-parity.ts jup:<wallet> ... phx:<wallet> ...
-import { readJupiterWalletChain } from "../lib/jupiter/positions";
-import { JUPITER_API } from "../lib/jupiter/constants";
+import { readJupiterWalletChain } from "../lib/jupiter/read";
+import { JUPITER_API } from "@kroklabs/core/jupiter/constants";
 import { fetchPhoenixAccount, fetchUpnlFactors, PHOENIX_API } from "../lib/phoenix/client";
 
 const url = process.env.RPC_URL || "https://api.mainnet-beta.solana.com";

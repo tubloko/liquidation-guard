@@ -8,9 +8,9 @@
 // would wait for a quieter slot. Kamino: the main market's SOL reserve (every SOL obligation's repay refreshes it);
 // marginfi: its SOL bank. Jupiter Perps is not checked: the user's add-collateral request is executed by Jupiter's keeper.
 import { rpc, type RpcOptions } from "../rpc/client";
-import { KAMINO_CU_PRICE_MICROLAMPORTS } from "../kamino/constants";
-import { MARGINFI_CU_PRICE_MICROLAMPORTS } from "../marginfi/constants";
-import { KAMINO_SOL_RESERVE, MARGINFI_SOL_BANK } from "../lending/wallet";
+import { KAMINO_CU_PRICE_MICROLAMPORTS } from "@kroklabs/core/kamino/constants";
+import { MARGINFI_CU_PRICE_MICROLAMPORTS } from "@kroklabs/core/marginfi/constants";
+import { KAMINO_SOL_RESERVE, MARGINFI_SOL_BANK } from "@kroklabs/core/lending/wallet";
 import type { AlertProtocol } from "./tiers";
 
 export const HOT_ACCOUNT: Partial<Record<AlertProtocol, { account: string; cuPrice: number }>> = {

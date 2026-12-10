@@ -1,0 +1,37 @@
+{
+  "name": "@kroklabs/core",
+  "version": "0.1.0",
+  "description": "Liquidation math, venue decoders and transaction guards for Solana perps and lending (Jupiter Perps, Phoenix, GMTrade, Kamino, marginfi, Jupiter Lend) and Hyperliquid. Pure functions: bring your own RPC.",
+  "license": "MIT",
+  "author": "Ruslan Shukiurov",
+  "keywords": ["solana", "liquidation", "jupiter-perps", "phoenix", "gmtrade", "kamino", "marginfi", "jupiter-lend", "hyperliquid", "defi"],
+  "type": "module",
+  "sideEffects": false,
+  "engines": { "node": ">=22" },
+  "exports": {
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "import": "./dist/*.js",
+      "default": "./dist/*.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": ["dist", "!dist/**/*.tsbuildinfo", "LICENSE", "README.md"],
+  "publishConfig": { "access": "public" },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "@noble/curves": "^1.9.7",
+    "@noble/hashes": "^1.8.0",
+    "@solana/web3.js": "^1.99.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}

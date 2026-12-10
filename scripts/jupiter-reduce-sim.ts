@@ -9,8 +9,8 @@
 // is rare (internal-swap executions are a few per thousand transactions).
 //
 // 1. Collects open positions from recent Jupiter Perps transactions (one per market / side where possible).
-// 2. For each: fresh read like the app (lib/tx/flow.ts readFresh), the app's preview (lib/risk-core/jupiterMath.ts
-//    previewReduce), the app's transaction (lib/tx/reduceBuild.ts) through the guard (lib/tx/reduceGuard.ts), then
+// 2. For each: fresh read like the app (lib/tx/flow.ts readFresh), the app's preview (packages/core/src/risk-core/jupiterMath.ts
+//    previewReduce), the app's transaction (packages/core/src/tx/reduceBuild.ts) through the guard (packages/core/src/tx/reduceGuard.ts), then
 //    simulateTransaction with the owner as fee payer (sigVerify false, replaceRecentBlockhash true).
 // 3. Keeper step (request model): the same request followed by the keeper's own decreasePosition4 +
 //    closePositionRequest3 (account lists copied from a recent execution of the same market / collateral pair, the
@@ -26,18 +26,18 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { AddressLookupTableAccount, ComputeBudgetProgram, PublicKey, TransactionInstruction, TransactionMessage, VersionedTransaction } from "@solana/web3.js";
 import { rpc } from "../lib/rpc/client";
-import { b64ToBytes } from "../lib/jupiter/bytes";
-import { b58decode } from "../lib/tx/base58";
-import { bytesToB64, parseTransaction } from "../lib/tx/wire";
-import { decodePosition, DISC, POSITION_OFFSETS } from "../lib/jupiter/layout";
-import { CUSTODIES } from "../lib/jupiter/constants";
+import { b64ToBytes } from "@kroklabs/core/jupiter/bytes";
+import { b58decode } from "@kroklabs/core/tx/base58";
+import { bytesToB64, parseTransaction } from "@kroklabs/core/tx/wire";
+import { decodePosition, DISC, POSITION_OFFSETS } from "@kroklabs/core/jupiter/layout";
+import { CUSTODIES } from "@kroklabs/core/jupiter/constants";
 import { fetchMark } from "../lib/jupiter/prices";
 import { readFresh } from "../lib/tx/flow";
-import { buildReduceTx, decreaseRequestPda, reduceSlippageBound } from "../lib/tx/reduceBuild";
-import { assertReduceIntent } from "../lib/tx/reduceGuard";
-import { closeAllAfter, previewCloseAll, previewReduce, reduceAfter } from "../lib/risk-core/jupiterMath";
-import { PERPS_PROGRAM_ID, REDUCE_SLIPPAGE_DEFAULT, REDUCE_SLIPPAGE_MAX, USDC_MINT } from "../lib/tx/constants";
-import { randomCounter } from "../lib/tx/build";
+import { buildReduceTx, decreaseRequestPda, reduceSlippageBound } from "@kroklabs/core/tx/reduceBuild";
+import { assertReduceIntent } from "@kroklabs/core/tx/reduceGuard";
+import { closeAllAfter, previewCloseAll, previewReduce, reduceAfter } from "@kroklabs/core/risk-core/jupiterMath";
+import { PERPS_PROGRAM_ID, REDUCE_SLIPPAGE_DEFAULT, REDUCE_SLIPPAGE_MAX, USDC_MINT } from "@kroklabs/core/tx/constants";
+import { randomCounter } from "@kroklabs/core/tx/build";
 
 const o = { minGapMs: 60, retries: 4 };
 const arg = (k: string, d: string) => {

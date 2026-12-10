@@ -5,8 +5,8 @@
 // Main group only. Loaded only when opened (next/dynamic in the cockpit).
 import { useMemo } from "react";
 import LendingActionSheet, { type SheetProps } from "./LendingActionSheet";
-import { MARGINFI_PROGRAM_ID } from "@/lib/marginfi/constants";
-import { debtBaseUnits, readAccount, type FreshAccount } from "@/lib/marginfi/read";
+import { MARGINFI_PROGRAM_ID } from "@kroklabs/core/marginfi/constants";
+import { debtBaseUnits, readAccount, type FreshAccount } from "@kroklabs/core/marginfi/read";
 import {
   clearMPending, loadMPending, predict, prepareMarginfiAction, readBalances, rpcGmo, saveMPending, unsupported, verifySignedMarginfi, watchMarginfi,
   REPAY_ALL_MARGIN_BPS, type MPending, type MPrepared,

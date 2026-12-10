@@ -1,7 +1,7 @@
 // Server-side snapshot read for the link-card image: the collector's `data` branch first, the copy bundled with the
 // deployment as the fallback; the newer valid one wins (same rule as lib/data/fetchMap.ts in the browser).
 import { DATA_BASE_URL, readWith } from "../data/fetchMap";
-import { isMarketMap, type MarketMap } from "../data/mapSchema";
+import { isMarketMap, type MarketMap } from "@kroklabs/core/map/schema";
 import { oldestPartAt, parseLendingMap, type LendingMap } from "../data/lendingSchema";
 import { lendingFreshness } from "../data/freshness";
 import { FEED_FILE, parseFeed, type LiqFeed } from "../liqHistory/feed";

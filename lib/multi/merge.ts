@@ -1,16 +1,16 @@
 // Combined cockpit model: every watched wallet's Jupiter + Phoenix positions merged into one list, tagged by wallet.
 // Pure (no I/O): the same functions build one wallet's view and the all-wallets view, so the totals of the combined
 // view are by construction the sum of the per-wallet views (tested).
-import type { JupiterWallet } from "../jupiter/positions";
-import type { CustodySymbol } from "../jupiter/constants";
+import type { JupiterWallet } from "@kroklabs/core/jupiter/positions";
+import type { CustodySymbol } from "@kroklabs/core/jupiter/constants";
 import type { Marks } from "../jupiter/prices";
-import { lastHourFundingCost, type FundingHourlyEvent, type PhoenixAccount } from "../phoenix/client";
-import type { MarketMap } from "../data/mapSchema";
-import { aheadInQueue, type SideSum } from "../data/queries";
-import type { MeasuredRate } from "../risk-core/carryWindow";
-import { unifyJupiter, unifyPhoenix } from "../risk-core/unify";
-import type { UnifiedPosition } from "../risk-core/types";
-import { whatIfFromJupiter, whatIfFromPhoenix, type WhatIfPosition } from "../risk-core/whatIf";
+import { lastHourFundingCost, type FundingHourlyEvent, type PhoenixAccount } from "@kroklabs/core/phoenix/trader";
+import type { MarketMap } from "@kroklabs/core/map/schema";
+import { aheadInQueue, type SideSum } from "@kroklabs/core/map/queries";
+import type { MeasuredRate } from "@kroklabs/core/risk-core/carryWindow";
+import { unifyJupiter, unifyPhoenix } from "@kroklabs/core/risk-core/unify";
+import type { UnifiedPosition } from "@kroklabs/core/risk-core/types";
+import { whatIfFromJupiter, whatIfFromPhoenix, type WhatIfPosition } from "@kroklabs/core/risk-core/whatIf";
 import type { WalletTag } from "../watchlist/types";
 
 /** `aheadAt` = generatedAt of the market-map snapshot `ahead` was computed from (the UI shows its age). */

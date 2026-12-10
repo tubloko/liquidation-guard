@@ -2,6 +2,7 @@
 // isolated / HIP-3 / portfolio margin / no liquidation price), margin tiers and the liquidation cost, the account read
 // (HIP-3 listing, fail closed), the loader, the weight limiter and the alert reads. Synthetic accounts and shaped
 // answers only (no real wallet: test/noRealWallets.test.ts).
+// The Info API parsers and the account read are the open core's tests (packages/core/test/hyperliquid.test.ts).
 import { describe, expect, it } from "vitest";
 import { chainOf, evmOnly, isEvmAddress, normalizeAddress, solanaOnly } from "../lib/address";
 import { addWallets, parseWatchlist, splitAddresses } from "../lib/watchlist/store";
@@ -10,10 +11,10 @@ import { alertLink, highlightCard, isPositionId, parseAlertParams, venueOfPositi
 import { parseBeacon } from "../lib/metrics/shared";
 import { DEFAULT_LINE, protocolOf, watchLine } from "../lib/alerts/tiers";
 import { HlRateLimited, WeightLimiter, httpHlIo, parseClearinghouse, parseMeta, parsePerpDexs, parseSpot, tiersOf, type HlIo } from "../lib/hyperliquid/api";
-import { readAccount, type HlWallet } from "../lib/hyperliquid/wallet";
+import { readAccount, type HlWallet } from "@kroklabs/core/hyperliquid/wallet";
 import { HyperliquidLoader } from "../lib/hyperliquid/loader";
 import { hyperliquidRow, hyperliquidRows, hyperliquidSummary, hyperliquidWatched, maintenanceMargin, marketOf, tradeUrl } from "../lib/hyperliquid/rows";
-import { hyperliquidLiqCost, liqCostText } from "../lib/risk-core/liqCost";
+import { hyperliquidLiqCost, liqCostText } from "@kroklabs/core/risk-core/liqCost";
 import { readWatched, statusText, type ReadDeps } from "../lib/alerts/readWallet";
 import { hyperliquidBatch } from "../lib/alerts/hyperliquidBatch";
 import { incompleteNote } from "../lib/multi/venueState";
@@ -130,38 +131,6 @@ describe("addresses: Solana and EVM side by side", () => {
   });
 });
 
-describe("Info API parsers", () => {
-  it("clearinghouseState: positions with their margin mode; a null liquidationPx stays null; size 0 is skipped", () => {
-    const s = parseClearinghouse(ch([pos("BTC", "-2.5", { liquidationPx: null }), pos("ETH", "0.0"), pos("xyz:NVDA", "3", { leverage: { type: "isolated", value: 5, rawUsd: "-100" } })]), "xyz");
-    expect(s.positions.map((p) => [p.coin, p.szi, p.marginMode, p.liquidationPx])).toEqual([
-      ["BTC", -2.5, "cross", null],
-      ["xyz:NVDA", 3, "isolated", 80],
-    ]);
-    expect(s.crossAccountValue).toBe(900);
-    expect(s.crossMaintenanceMarginUsed).toBe(50);
-    expect(s.positions[0].fundingSinceOpen).toBe(0.5);
-  });
-  it("fails on anything malformed instead of reading it as zero", () => {
-    expect(() => parseClearinghouse(ch([pos("BTC", "x")]), "")).toThrow(/szi/);
-    expect(() => parseClearinghouse(ch([pos("B TC", "1")]), "")).toThrow(/coin/);
-    expect(() => parseClearinghouse(ch([pos("BTC", "1", { leverage: { type: "portfolio", value: 1 } })]), "")).toThrow(/margin mode/);
-    expect(() => parseClearinghouse({ assetPositions: [] }, "")).toThrow();
-  });
-  it("metaAndAssetCtxs: funding, oracle price and margin tiers per market; table ids below 50 are a single tier", () => {
-    const m = parseMeta(META, "");
-    expect(m.assets.BTC.tiers).toEqual([{ lowerBound: 0, maxLeverage: 40 }, { lowerBound: 150_000_000, maxLeverage: 20 }]);
-    expect(m.assets.ETH.tiers).toEqual([{ lowerBound: 0, maxLeverage: 25 }]);
-    expect(m.assets.BTC.funding).toBe(0.0000125);
-    expect(m.assets.ETH.oraclePx).toBe(2000);
-    expect(tiersOf(undefined, 7, new Map())).toEqual([{ lowerBound: 0, maxLeverage: 7 }]);
-  });
-  it("perpDexs lists the HIP-3 dexs (null = the first dex); spot tells portfolio margin apart", () => {
-    expect(parsePerpDexs([null, { name: "xyz" }, { name: "flx" }, { name: "Bad Name" }])).toEqual(["xyz", "flx"]);
-    expect(parseSpot({ balances: [] })).toEqual({ portfolioMargin: false, portfolioMarginRatio: null });
-    expect(parseSpot({ balances: [], portfolioMarginEnabled: true, portfolioMarginRatio: "0.0624" })).toEqual({ portfolioMargin: true, portfolioMarginRatio: 0.0624 });
-  });
-});
-
 describe("rows: cross / isolated distance, HIP-3, portfolio margin, no liquidation price", () => {
   const asset = parseMeta(META, "").assets;
   const read = (raw: unknown, dex = "") => parseClearinghouse(ch([raw]), dex).positions.map((p) => ({ ...p, asset: asset[p.coin] ?? null }))[0];
@@ -272,25 +241,6 @@ describe("margin tiers and the liquidation cost", () => {
   });
 });
 
-describe("account read (first dex + HIP-3 listing), fail closed", () => {
-  it("a due listing reads every HIP-3 dex and remembers those with positions", async () => {
-    const { io, calls } = fakeIo({ ch: { "": ch([pos("BTC", "1")]), xyz: ch([pos("xyz:NVDA", "2")]) } });
-    const r = await readAccount(A, io, { allDexes: ["xyz", "flx"], discovery: undefined, discover: true, spot: true }, 7);
-    expect(calls.filter((c) => c.type === "clearinghouseState").map((c) => c.dex ?? "")).toEqual(["", "xyz", "flx"]);
-    expect(r.wallet.positions.map((p) => p.coin)).toEqual(["BTC", "xyz:NVDA"]);
-    expect(r.discovery).toEqual({ at: 7, dexes: ["xyz"] });
-  });
-  it("between listings only the first dex and the known HIP-3 dexs are read", async () => {
-    const { io, calls } = fakeIo({ ch: { xyz: ch([pos("xyz:NVDA", "2")]) } });
-    const r = await readAccount(A, io, { allDexes: ["xyz", "flx"], discovery: { at: 7, dexes: ["xyz"] }, discover: false, spot: false }, 99);
-    expect(calls.map((c) => c.dex ?? "")).toEqual(["", "xyz"]);
-    expect(r.discovery.at).toBe(7);
-  });
-  it("any request failing fails the whole read (never a partial 'no positions')", async () => {
-    const { io } = fakeIo({ fail: (b) => b.dex === "flx" });
-    await expect(readAccount(A, io, { allDexes: ["xyz", "flx"], discovery: undefined, discover: true, spot: false }, 1)).rejects.toThrow(/500/);
-  });
-});
 
 describe("loader", () => {
   it("lists HIP-3 dexs once per 5 min (or on Retry), reads market data once per minute, keeps data on error", async () => {

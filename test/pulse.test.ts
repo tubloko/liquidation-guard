@@ -22,7 +22,7 @@ import { pctSigned, usdShort } from "@/lib/pulse/text";
 import { loadPulseInputs } from "@/lib/pulse/load";
 import { emptyFeed, KEEP_PER_VENUE, type FeedEvent, type LiqFeed } from "@/lib/liqHistory/feed";
 import type { HistoryRow } from "@/lib/data/history";
-import type { MarketMap } from "@/lib/data/mapSchema";
+import type { MarketMap } from "@kroklabs/core/map/schema";
 import type { LiqVenue } from "@/lib/liqHistory/types";
 
 const NOW_S = Date.UTC(2026, 11, 10, 12, 5) / 1000; // 12:05Z

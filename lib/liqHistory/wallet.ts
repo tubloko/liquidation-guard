@@ -2,10 +2,10 @@
 // Window: the last LOOKBACK_DAYS; caps per venue below, every cap shown in the card ("checked N of M").
 //
 // Solana wallet (calls go through the user's own RPC or /api/rpc, whose allow-list has exactly these shapes):
-//   Jupiter Perps  the wallet's 12 position PDAs (lib/jupiter/pdas.ts) → 1 getMultipleAccounts (which exist) → 1
+//   Jupiter Perps  the wallet's 12 position PDAs (packages/core/src/jupiter/pdas.ts) → 1 getMultipleAccounts (which exist) → 1
 //                  getSignaturesForAddress per existing PDA → getTransaction for the newest successful ones (cap) →
 //                  LiquidateFullPositionEvent of that position.
-//   Kamino         the wallet's obligations (the discovery scan of lib/lending/wallet.ts) → signatures → transactions →
+//   Kamino         the wallet's obligations (the discovery scan of packages/core/src/lending/wallet.ts) → signatures → transactions →
 //                  the liquidate instruction on that obligation + klend's log lines.
 //   marginfi       the wallet's main-group accounts (same) → signatures → transactions → the account's liquidation events.
 //   GMTrade        GMTrade's public indexer: the wallet's TradeEvents with a liquidation fee (1 request) + 1
@@ -13,12 +13,12 @@
 //   Jupiter Lend   not available: a liquidation absorbs a range of ticks and never touches the position account.
 //   Phoenix        not available: no documented liquidation history and no decoded liquidation event.
 // EVM wallet: Hyperliquid's Info API (userFillsByTime pages + userNonFundingLedgerUpdates).
-import { walletPositionPdas } from "../jupiter/pdas";
-import { KLEND_PROGRAM, OBLIGATION_SIZE } from "../lending/kamino";
-import { ACCOUNT_SIZE, MARGINFI_GROUP, MARGINFI_PROGRAM } from "../lending/marginfi";
-import { isRateLimit, KEYS_ONLY, type LendingIo } from "../lending/wallet";
-import { marketPda } from "../gmtrade/wallet";
-import { decodeMarket } from "../gmtrade/layout";
+import { walletPositionPdas } from "@kroklabs/core/jupiter/pdas";
+import { KLEND_PROGRAM, OBLIGATION_SIZE } from "@kroklabs/core/lending/kamino";
+import { ACCOUNT_SIZE, MARGINFI_GROUP, MARGINFI_PROGRAM } from "@kroklabs/core/lending/marginfi";
+import { isRateLimit, KEYS_ONLY, type LendingIo } from "@kroklabs/core/lending/wallet";
+import { marketPda } from "@kroklabs/core/gmtrade/wallet";
+import { decodeMarket } from "@kroklabs/core/gmtrade/layout";
 import { jupiterLiquidations } from "./jupiter";
 import { kaminoLiquidations } from "./kamino";
 import { marginfiLiquidations } from "./marginfi";

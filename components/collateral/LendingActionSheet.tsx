@@ -10,8 +10,8 @@ import { trackAction } from "@/lib/metrics/client";
 import type { ActionVenue } from "@/lib/metrics/shared";
 import { fmtPct, fmtPrice, fmtUsd, shortAddr } from "@/lib/format";
 import { formatUnits, parseAmount } from "@/lib/tx/flow";
-import { WSOL_MINT } from "@/lib/tx/constants";
-import { depositForBuffer, metrics, repayForBuffer, toBaseUnitsCeil, type KMetrics, type ToTarget, type WeightedLeg } from "@/lib/kamino/math";
+import { WSOL_MINT } from "@kroklabs/core/tx/constants";
+import { depositForBuffer, metrics, repayForBuffer, toBaseUnitsCeil, type KMetrics, type ToTarget, type WeightedLeg } from "@kroklabs/core/kamino/math";
 import {
   isActionTerminal, type ActionBalances, type ActionFresh, type ActionKind, type ActionPending, type ActionPrepared, type ActionStatus, type LendingActionAdapter,
 } from "@/lib/lending/action";
@@ -21,7 +21,7 @@ import type { WalletTag } from "@/lib/watchlist/types";
 import ConnectButton from "../wallet/ConnectButton";
 import { SwitchPrompt } from "../wallet/WalletPrompts";
 import { riskLevel } from "@/components/ui/risk";
-import { riskState } from "@/lib/risk-core/types";
+import { riskState } from "@kroklabs/core/risk-core/types";
 import { Alert, ArrowRight, Check, CheckCircle, External, Eye, Lock, Shield, Spinner, XOctagon } from "@/components/ui/icons";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";

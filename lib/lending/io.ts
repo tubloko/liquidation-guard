@@ -1,9 +1,9 @@
 // LendingIo over JSON-RPC (lib/rpc/client.ts): in the browser the user's own RPC first, then /api/rpc (whose
-// allow-list forwards exactly these scan shapes, lib/rpc/lendingScans.ts); on the server (Telegram worker) the
+// allow-list forwards exactly these scan shapes, packages/core/src/rpc/lendingScans.ts); on the server (Telegram worker) the
 // server's SOLANA_RPC_URL or the public endpoint. Counts calls by kind, for the card's "calls per refresh" line.
-import { b64ToBytes } from "../jupiter/bytes";
+import { b64ToBytes } from "@kroklabs/core/jupiter/bytes";
 import { getMultipleAccounts, rpc, type RpcOptions } from "../rpc/client";
-import { TOKEN_PROGRAM, TOKEN_SLICE, type LendingIo } from "./wallet";
+import { TOKEN_PROGRAM, TOKEN_SLICE, type LendingIo } from "@kroklabs/core/lending/wallet";
 
 export interface CallCount { gpa: number; tok: number; gma: number }
 export const noCalls = (): CallCount => ({ gpa: 0, tok: 0, gma: 0 });

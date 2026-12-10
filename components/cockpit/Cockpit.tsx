@@ -31,12 +31,12 @@ import { usePolling } from "@/lib/hooks/usePolling";
 import { useWatchlist } from "@/lib/hooks/useWatchlist";
 import { useMine } from "@/lib/hooks/useMine";
 import { LIVE_MARKS_MS, SLOW_MARKS_MS, useLiveMarks } from "@/lib/hooks/useLiveMarks";
-import { MARKETS, type MarketSymbol } from "@/lib/jupiter/constants";
-import type { CustodySymbol } from "@/lib/jupiter/constants";
+import { MARKETS, type MarketSymbol } from "@kroklabs/core/jupiter/constants";
+import type { CustodySymbol } from "@kroklabs/core/jupiter/constants";
 import { fetchMapIndex, fetchMarketMap } from "@/lib/data/fetchMap";
 import { usableMaps } from "@/lib/data/freshness";
-import { measuredRates } from "@/lib/risk-core/carryWindow";
-import type { CumSample } from "@/lib/risk-core/jupiterCarry";
+import { measuredRates } from "@kroklabs/core/risk-core/carryWindow";
+import type { CumSample } from "@kroklabs/core/risk-core/jupiterCarry";
 import { byRisk, mergeWallets, ownerOf, totals, venueIdOf, type CockpitRow } from "@/lib/multi/merge";
 import { venueStale, walletSummary } from "@/lib/multi/loader";
 import { accessFor, nextStep, viaFor } from "@/lib/watchlist/access";
@@ -421,7 +421,7 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
 
   // Kamino / marginfi repay / add collateral (any wallet; the sheet decides who can sign). The open sheet keeps the row
   // it was opened with if a refresh drops it (repaid in full, or a failed read) while the wallet is open or a tx is
-  // tracked. marginfi rows are read for the main group only (lib/lending/wallet.ts), the only group the sheet acts on.
+  // tracked. marginfi rows are read for the main group only (packages/core/src/lending/wallet.ts), the only group the sheet acts on.
   const [kamId, setKamId] = useState<string | null>(null);
   const canActLending = useCallback((r: LendingRow) => r.protocol === "kamino" || r.protocol === "marginfi", []);
   const lastKam = useRef<LendingRow | null>(null);

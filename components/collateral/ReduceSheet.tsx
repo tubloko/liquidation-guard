@@ -9,13 +9,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { trackAction } from "@/lib/metrics/client";
-import type { JupiterPosition } from "@/lib/jupiter/positions";
-import type { Custody } from "@/lib/jupiter/layout";
-import { CUSTODIES } from "@/lib/jupiter/constants";
-import { PERPS_PROGRAM_ID, REDUCE_MAX_FRACTION, REDUCE_SLIPPAGE_DEFAULT, REDUCE_SLIPPAGE_OPTIONS, WSOL_MINT } from "@/lib/tx/constants";
+import type { JupiterPosition } from "@kroklabs/core/jupiter/positions";
+import type { Custody } from "@kroklabs/core/jupiter/layout";
+import { CUSTODIES } from "@kroklabs/core/jupiter/constants";
+import { PERPS_PROGRAM_ID, REDUCE_MAX_FRACTION, REDUCE_SLIPPAGE_DEFAULT, REDUCE_SLIPPAGE_OPTIONS, WSOL_MINT } from "@kroklabs/core/tx/constants";
 import { SUPPORTED_COLLATERAL, formatUnits, sendSigned, watchRequest } from "@/lib/tx/flow";
 import { MIN_REDUCE_USD, prepareReduce, sizeForFraction, verifySignedReduce, type ReducePrepared } from "@/lib/tx/reduceFlow";
-import { SWAP_FEE_BPS_ESTIMATE, fractionForDistance, previewCloseAll, previewReduce, type ClosePreview, type ReducePreview } from "@/lib/risk-core/jupiterMath";
+import { SWAP_FEE_BPS_ESTIMATE, fractionForDistance, previewCloseAll, previewReduce, type ClosePreview, type ReducePreview } from "@kroklabs/core/risk-core/jupiterMath";
 import { isTerminal, type PostSignState } from "@/lib/tx/status";
 import { clearPending, FORGET_AFTER_MS, loadPending, savePending, type PendingRequest } from "@/lib/tx/pending";
 import { fmtPct, fmtPrice, fmtUsd, shortAddr } from "@/lib/format";

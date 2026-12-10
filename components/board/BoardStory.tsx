@@ -10,21 +10,21 @@ import TrustBar from "./TrustBar";
 import { BoardProvider, type BoardData } from "./context";
 import { useBoardLayout } from "./useBoardLayout";
 import { LIVE_MARKS_MS, useLiveMarks } from "@/lib/hooks/useLiveMarks";
-import type { MarketSymbol } from "@/lib/jupiter/constants";
+import type { MarketSymbol } from "@kroklabs/core/jupiter/constants";
 import { usePolling } from "@/lib/hooks/usePolling";
 import { fetchMarketMap } from "@/lib/data/fetchMap";
 import { usableMaps } from "@/lib/data/freshness";
-import { aheadInQueue } from "@/lib/data/queries";
+import { aheadInQueue } from "@kroklabs/core/map/queries";
 import { byRisk, totals, type CockpitRow } from "@/lib/multi/merge";
-import { riskState } from "@/lib/risk-core/types";
-import type { WhatIfPosition } from "@/lib/risk-core/whatIf";
+import { riskState } from "@kroklabs/core/risk-core/types";
+import type { WhatIfPosition } from "@kroklabs/core/risk-core/whatIf";
 import type { WalletSummary, WalletTag } from "@/lib/watchlist/types";
 import type { RedealTechnique } from "@/lib/ui/redeal";
 import { riskLevel } from "@/components/ui/risk";
 import AlertRunner, { type AlertRow } from "@/components/alerts/AlertRunner";
 import { closestLending, lendingRisk, lendingWatched, type LendingRow } from "@/lib/lending/rows";
-import type { LendingLeg, LendingPosition } from "@/lib/lending/wallet";
-import { jupiterLiqCost, kaminoLiqCost, phoenixLiqCost, restoreLiqCost } from "@/lib/risk-core/liqCost";
+import type { LendingLeg, LendingPosition } from "@kroklabs/core/lending/wallet";
+import { jupiterLiqCost, kaminoLiqCost, phoenixLiqCost, restoreLiqCost } from "@kroklabs/core/risk-core/liqCost";
 
 const ALPHA = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 /** Not a real address: a fixed pattern of base58 characters. */

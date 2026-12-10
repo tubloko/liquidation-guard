@@ -11,7 +11,7 @@ export const EVM_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 export const WALLET_ADDRESS = /^([1-9A-HJ-NP-Za-km-z]{32,44}|0x[0-9a-f]{40})$/;
 
 export const isEvmAddress = (s: string): boolean => EVM_ADDRESS.test(s);
-/** Cheap shape check (base58 alphabet and length); lib/jupiter/pdas.ts isValidAddress also checks the 32 bytes. */
+/** Cheap shape check (base58 alphabet and length); packages/core/src/jupiter/pdas.ts isValidAddress also checks the 32 bytes. */
 export const looksLikeSolana = (s: string): boolean => SOLANA_ADDRESS.test(s);
 
 /** Trimmed; an EVM address lowercased. Anything else is returned trimmed and unchanged. */

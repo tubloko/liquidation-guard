@@ -2,10 +2,10 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import { cspHeader } from "../lib/security/csp.mjs";
-import { JUPITER_API } from "../lib/jupiter/constants";
+import { JUPITER_API } from "@kroklabs/core/jupiter/constants";
 import { PHOENIX_API, PHOENIX_WS } from "../lib/phoenix/client";
 import { DATA_BASE_URL } from "../lib/data/fetchMap";
-import { KEEPER_API } from "../lib/gmtrade/constants";
+import { KEEPER_API } from "@kroklabs/core/gmtrade/constants";
 import { HL_INFO_URL } from "../lib/hyperliquid/api";
 
 const dir = (csp: string, name: string) => csp.split("; ").find((d) => d.startsWith(name + " "))!.split(" ").slice(1);

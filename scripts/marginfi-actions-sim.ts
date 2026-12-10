@@ -5,27 +5,27 @@
 //
 // 1. Collects marginfi accounts from recent lending_account_repay / _deposit / _borrow transactions of the main group
 //    (signatures of the marginfi program, or of one bank with --from, e.g. the SOL bank for SOL debts).
-// 2. Reads each like the app (lib/marginfi/read.ts) and the authority's balances; picks a repay and / or a deposit the
+// 2. Reads each like the app (packages/core/src/marginfi/read.ts) and the authority's balances; picks a repay and / or a deposit the
 //    authority can fund from its wallet (30 % of a debt, all of it when the wallet covers it, 20 % of a wallet balance).
-// 3. Builds the app's transaction (lib/marginfi/build.ts), runs the guard, simulates it with the authority as fee payer
+// 3. Builds the app's transaction (packages/core/src/marginfi/build.ts), runs the guard, simulates it with the authority as fee payer
 //    (sigVerify false, replaceRecentBlockhash true) and reads the account as the simulation leaves it: the trailing
 //    pulse_health makes marginfi's program compute the new health itself. Compares that buffer with ours. "Before" is a
 //    pulse-only simulation.
 // Nothing is signed or sent. Accounts are printed only as a short hash. RPC: SOLANA_RPC_URL (never printed).
 import { createHash } from "node:crypto";
 import { rpc } from "../lib/rpc/client";
-import { b64ToBytes } from "../lib/jupiter/bytes";
-import { b58decode } from "../lib/tx/base58";
-import { bytesToB64 } from "../lib/tx/wire";
-import { WSOL_MINT } from "../lib/tx/constants";
-import { metrics } from "../lib/kamino/math";
-import { healthAccounts, healthCache, isLiability, parseAccountRefs } from "../lib/marginfi/accounts";
-import * as Mx from "../lib/lending/marginfi";
-import { Le } from "../lib/lending/bytes";
-import { ataFor, buildMarginfiActionTx, pulseIx } from "../lib/marginfi/build";
-import { BANK_PREMIUM_ACTIVE, MARGINFI_MAIN_GROUP, MARGINFI_PROGRAM_ID, MDISC, STANDARD_ASSET_TAGS } from "../lib/marginfi/constants";
-import { assertMarginfiIntent } from "../lib/marginfi/guard";
-import { debtBaseUnits, predictAfter, readAccount, sharesAfter, stateOf, type FreshAccount, type Gmo } from "../lib/marginfi/read";
+import { b64ToBytes } from "@kroklabs/core/jupiter/bytes";
+import { b58decode } from "@kroklabs/core/tx/base58";
+import { bytesToB64 } from "@kroklabs/core/tx/wire";
+import { WSOL_MINT } from "@kroklabs/core/tx/constants";
+import { metrics } from "@kroklabs/core/kamino/math";
+import { healthAccounts, healthCache, isLiability, parseAccountRefs } from "@kroklabs/core/marginfi/accounts";
+import * as Mx from "@kroklabs/core/lending/marginfi";
+import { Le } from "@kroklabs/core/lending/bytes";
+import { ataFor, buildMarginfiActionTx, pulseIx } from "@kroklabs/core/marginfi/build";
+import { BANK_PREMIUM_ACTIVE, MARGINFI_MAIN_GROUP, MARGINFI_PROGRAM_ID, MDISC, STANDARD_ASSET_TAGS } from "@kroklabs/core/marginfi/constants";
+import { assertMarginfiIntent } from "@kroklabs/core/marginfi/guard";
+import { debtBaseUnits, predictAfter, readAccount, sharesAfter, stateOf, type FreshAccount, type Gmo } from "@kroklabs/core/marginfi/read";
 import { ComputeBudgetProgram, PublicKey, TransactionMessage, VersionedTransaction } from "@solana/web3.js";
 
 const URL = process.env.SOLANA_RPC_URL?.trim() || "https://api.mainnet-beta.solana.com";

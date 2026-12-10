@@ -10,12 +10,12 @@
 import fs from "node:fs";
 import zlib from "node:zlib";
 import { rpc } from "../lib/rpc/client";
-import { solLiquidation, type Exposure } from "../lib/lending/exposure";
-import { SOL_MINT } from "../lib/lending/groups";
-import * as K from "../lib/lending/kamino";
-import * as M from "../lib/lending/marginfi";
-import * as J from "../lib/lending/jlend";
-import { b58decode, b58encode } from "../lib/tx/base58";
+import { solLiquidation, type Exposure } from "@kroklabs/core/lending/exposure";
+import { SOL_MINT } from "@kroklabs/core/lending/groups";
+import * as K from "@kroklabs/core/lending/kamino";
+import * as M from "@kroklabs/core/lending/marginfi";
+import * as J from "@kroklabs/core/lending/jlend";
+import { b58decode, b58encode } from "@kroklabs/core/tx/base58";
 import { createHash } from "node:crypto";
 import { ComputeBudgetProgram, PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
 

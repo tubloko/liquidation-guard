@@ -4,7 +4,7 @@
 // the owner over the exact shown action -> POST to Hyperliquid -> the position re-read. Loaded only when opened
 // (next/dynamic in the cockpit). The sign button exists only for the owner's connected account. Orders and margin
 // changes: the wallet signs them itself when it can; MetaMask / Rabby cannot (chain 1337), so their wallet approves a
-// one-time key made for this review, shown in "What you sign" first (lib/hyperliquid/act/agent.ts). The key is in
+// one-time key made for this review, shown in "What you sign" first (packages/core/src/hyperliquid/act/agent.ts). The key is in
 // memory only, signs once and is wiped after use, on error, on edit, on close and when the tab is hidden.
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CockpitRow } from "@/lib/multi/merge";
@@ -13,11 +13,11 @@ import { trackAction } from "@/lib/metrics/client";
 import { fmtPct, fmtPrice, fmtUsd } from "@/lib/format";
 import { tradeUrl } from "@/lib/hyperliquid/rows";
 import { readFresh, sendAction, track, type HlFresh, type SendOutcome } from "@/lib/hyperliquid/act/exchange";
-import { addIsolatedMargin, nextNonce, priceWire, reduceOrder, sizeWire, toPerpTransfer, type HlAction } from "@/lib/hyperliquid/act/build";
-import { addForDistance, afterAdd, afterReduce, boundPrice, BOUNDS, DEFAULT_BOUND, distanceOf, reduceForDistance, type HlAfter } from "@/lib/hyperliquid/act/math";
-import { prepare, verifySigned, type Intent, type Prepared } from "@/lib/hyperliquid/act/guard";
-import { AGENT_NAME, OneTimeKey, ONE_TIME_KEY_ENABLED, signL1 } from "@/lib/hyperliquid/act/agent";
-import { toHex, typedDataDigest } from "@/lib/hyperliquid/act/sign";
+import { addIsolatedMargin, nextNonce, priceWire, reduceOrder, sizeWire, toPerpTransfer, type HlAction } from "@kroklabs/core/hyperliquid/act/build";
+import { addForDistance, afterAdd, afterReduce, boundPrice, BOUNDS, DEFAULT_BOUND, distanceOf, reduceForDistance, type HlAfter } from "@kroklabs/core/hyperliquid/act/math";
+import { prepare, verifySigned, type Intent, type Prepared } from "@kroklabs/core/hyperliquid/act/guard";
+import { AGENT_NAME, OneTimeKey, ONE_TIME_KEY_ENABLED, signL1 } from "@kroklabs/core/hyperliquid/act/agent";
+import { toHex, typedDataDigest } from "@kroklabs/core/hyperliquid/act/sign";
 import { evmChainId, isChainMismatch, signTypedDataEvm, walletError } from "@/lib/wallet/evm";
 import { useEvmWallet } from "@/lib/hooks/useEvmWallet";
 import type { HlPosition } from "@/lib/hyperliquid/api";

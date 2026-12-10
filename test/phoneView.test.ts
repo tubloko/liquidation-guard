@@ -10,7 +10,7 @@ import type { CockpitRow } from "@/lib/multi/merge";
 import type { LendingRow } from "@/lib/lending/rows";
 import PhoneView, { type PhoneViewProps } from "@/components/phone/PhoneView";
 import { syntheticKey } from "./synthetic";
-import { jupiterLiqCost } from "@/lib/risk-core/liqCost";
+import { jupiterLiqCost } from "@kroklabs/core/risk-core/liqCost";
 
 const OWNER = syntheticKey("jupiter/wallet-04");
 const row = (i: number, venue: "jupiter" | "phoenix", distance: number | null, over: Partial<CockpitRow> = {}): CockpitRow => ({

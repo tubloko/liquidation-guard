@@ -1,4 +1,4 @@
-// GMTrade positions for the Telegram worker, read for all the run's wallets at once (lib/gmtrade/wallet.ts), the
+// GMTrade positions for the Telegram worker, read for all the run's wallets at once (packages/core/src/gmtrade/wallet.ts), the
 // sibling of ./lendingBatch.ts:
 //   - listings are kept in the alert store per wallet (`gmt:disc:<wallet>`, 24 h) and repeated only when older than
 //     DISCOVERY_TTL_MS, at most MAX_DISCOVERIES_PER_RUN wallets per run, oldest first, a few at a time; after an RPC
@@ -8,7 +8,7 @@
 // A wallet whose positions were not read in this run (never listed yet, or the batch failed) is an error for that
 // wallet ("could not read"), never "no GMTrade positions". I/O is injected; unit-tested with fakes.
 import type { Store } from "./telegram";
-import { discover, newReadCache, readWallets, type GmDiscovery, type GmtradeIo, type GmtradeWallet } from "../gmtrade/wallet";
+import { discover, newReadCache, readWallets, type GmDiscovery, type GmtradeIo, type GmtradeWallet } from "@kroklabs/core/gmtrade/wallet";
 
 export const DISCOVERY_TTL_MS = 10 * 60_000;
 export const MAX_DISCOVERIES_PER_RUN = 40;

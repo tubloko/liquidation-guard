@@ -5,7 +5,7 @@
 // (lib/data/historyUrl.ts; its link card renders the same state). Reduce motion: no animation, a Before / After switch.
 // It draws nothing on the chart itself: it hands the parent the map, mark and overlay to show (onFrame).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { MarketMap } from "@/lib/data/mapSchema";
+import type { MarketMap } from "@kroklabs/core/map/schema";
 import { biggestMove, daysBetween, hourFloor, mapAt, pricePath, rowAt, utcDay, type HistoryRow, type PathPoint } from "@/lib/data/history";
 import { historyReader, loadReplay, rowsFor } from "@/lib/data/fetchHistory";
 import { frameAt, replayFrames, replaySummary, replayWindow, type ReplayFrame, type ReplaySummary } from "@/lib/data/replay";

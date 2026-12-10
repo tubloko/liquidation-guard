@@ -6,7 +6,7 @@
 // changes (module cache) and never runs two refreshes at once. I/O is injected, so the scheduling is unit-tested.
 import type { VenueState } from "../multi/loader";
 import { parseMeta, parsePerpDexs, type HlIo, type HlMeta } from "./api";
-import { DISCOVERY_MS, dexesOf, readAccount, type HlDiscovery, type HlWallet } from "./wallet";
+import { DISCOVERY_MS, dexesOf, readAccount, type HlDiscovery, type HlWallet } from "@kroklabs/core/hyperliquid/wallet";
 
 export const META_MS = 60_000;
 export const DEX_LIST_MS = 60 * 60_000;

@@ -5,8 +5,8 @@
 // components/phone/PhoneView.tsx, the switch is in components/cockpit/Cockpit.tsx.
 import type { CockpitRow } from "../multi/merge";
 import type { LendingRow } from "../lending/rows";
-import type { RiskState, Side } from "../risk-core/types";
-import type { LiqCost } from "../risk-core/liqCost";
+import type { RiskState, Side } from "@kroklabs/core/risk-core/types";
+import type { LiqCost } from "@kroklabs/core/risk-core/liqCost";
 import type { WalletAccess } from "../watchlist/types";
 import { positionPair, PROTOCOL_NAME } from "../lending/labels";
 
@@ -54,7 +54,7 @@ export interface PhoneItem {
   /** Which sheet acts on it here: add collateral (Jupiter), add margin (Hyperliquid), repay or add (Kamino, marginfi), or none. */
   action: "add" | "margin" | "lend" | null;
   access?: WalletAccess;
-  /** What a liquidation would cost at the liquidation price (lib/risk-core/liqCost.ts). */
+  /** What a liquidation would cost at the liquidation price (packages/core/src/risk-core/liqCost.ts). */
   liqCost?: LiqCost | null;
   /** Venue page where the position is managed (Hyperliquid), shown when there is no action here. */
   link?: string;

@@ -4,8 +4,8 @@ import { aggregate, type LiqPoint } from "../data/aggregate";
 import {
   LENDING_PROTOCOLS, LENDING_SCHEMA, parseLendingMap, parseLendingPart, type LendingError, type LendingMap, type LendingPart, type LendingProtocol, type UsdCount,
 } from "../data/lendingSchema";
-import type { Bucket, Overflow } from "../data/mapSchema";
-import { solLiquidation, type Exposure } from "./exposure";
+import type { Bucket, Overflow } from "@kroklabs/core/map/schema";
+import { solLiquidation, type Exposure } from "@kroklabs/core/lending/exposure";
 
 export const DEFAULT_MIN_DEBT_USD = 1;
 
@@ -26,7 +26,7 @@ export type Outcome = "skip" | "down" | "up" | "now" | "none" | "partly-sol";
 export function addExposure(t: Tally, e: Exposure, solPrice: number, minDebtUsd = DEFAULT_MIN_DEBT_USD): Outcome {
   if (!(e.debtUsd >= minDebtUsd)) return "skip";
   if (e.partlySolLeg) {
-    // JLP and the like: neither held at its price nor moved with SOL (lib/lending/groups.ts PARTLY_SOL).
+    // JLP and the like: neither held at its price nor moved with SOL (packages/core/src/lending/groups.ts PARTLY_SOL).
     t.partlySol.usd += e.debtUsd;
     t.partlySol.n += 1;
     return "partly-sol";

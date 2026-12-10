@@ -1,5 +1,5 @@
 // Mark prices from the keyless Jupiter endpoint (CORS *). One small GET per market.
-import { JUPITER_API, MARKET_MINTS, MARKETS, type MarketSymbol } from "./constants";
+import { JUPITER_API, MARKET_MINTS, MARKETS, type MarketSymbol } from "@kroklabs/core/jupiter/constants";
 
 export type Marks = Partial<Record<MarketSymbol, number>>;
 

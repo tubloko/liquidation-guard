@@ -1,7 +1,7 @@
 // Biggest walls: the largest clusters of liquidation levels still ahead of the mark. Pure; tested.
 // A wall is the densest price span about `spanPct` of the mark wide (a few adjacent buckets summed), picked greedily
 // without overlap: longs below the mark (they go as the price falls), shorts above it.
-import type { BucketMap } from "./mapSchema";
+import type { BucketMap } from "@kroklabs/core/map/schema";
 
 export interface Wall {
   side: "long" | "short";

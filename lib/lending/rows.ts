@@ -7,7 +7,7 @@ import type { WalletTag } from "../watchlist/types";
 import type { Watched } from "../alerts/crossing";
 import { fmtAge } from "../format";
 import { positionPair, PROTOCOL_NAME } from "./labels";
-import type { LendingPosition, LendingWallet } from "./wallet";
+import type { LendingPosition, LendingWallet } from "@kroklabs/core/lending/wallet";
 
 export type LendingRow = LendingPosition & {
   /** `${owner}|${position id}`: unique across wallets (the same id scheme as the perps rows). */

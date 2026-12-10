@@ -3,8 +3,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { aggregate, niceStep, type LiqPoint } from "../lib/data/aggregate";
-import { isMapIndex, isMarketMap } from "../lib/data/mapSchema";
-import { aheadInQueue, bucketTotals, liquidatedWithin } from "../lib/data/queries";
+import { isMapIndex, isMarketMap } from "@kroklabs/core/map/schema";
+import { aheadInQueue, bucketTotals, liquidatedWithin } from "@kroklabs/core/map/queries";
 import { BASE58_ADDR } from "./helpers";
 
 const meta = { generatedAt: "2026-12-01T00:00:00.000Z", slot: 1, scannedAccounts: 10 };

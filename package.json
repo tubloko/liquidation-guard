@@ -6,6 +6,7 @@
   "license": "MIT",
   "type": "module",
   "engines": { "node": ">=22" },
+  "workspaces": ["packages/*"],
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -19,6 +20,7 @@
     "screenshots": "node scripts/screenshots.mjs"
   },
   "dependencies": {
+    "@kroklabs/core": "0.1.0",
     "@noble/curves": "1.9.7",
     "@noble/hashes": "1.8.0",
     "@solana/wallet-adapter-base": "0.9.28",

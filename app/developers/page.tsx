@@ -4,7 +4,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import bundledMap from "@/public/data/map-SOL.json";
-import type { MarketMap } from "@/lib/data/mapSchema";
+import type { MarketMap } from "@kroklabs/core/map/schema";
 import { perpsLevels } from "@/lib/publicApi/levels";
 
 export const metadata: Metadata = {

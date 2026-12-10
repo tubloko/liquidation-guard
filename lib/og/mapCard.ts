@@ -1,8 +1,8 @@
 // Numbers and bars for the dynamic link-card image of /map/[symbol] (app/map/[symbol]/opengraph-image.tsx). Pure;
 // tested. Only our own aggregates (on-chain positions and lending levels) plus the snapshot's mark price.
 import type { LendingMap } from "../data/lendingSchema";
-import type { BucketMap, MarketMap } from "../data/mapSchema";
-import { liquidatedWithin } from "../data/queries";
+import type { BucketMap, MarketMap } from "@kroklabs/core/map/schema";
+import { liquidatedWithin } from "@kroklabs/core/map/queries";
 import { fmtAge, fmtPrice, fmtUsd } from "../format";
 import { MAP_EXPIRED_MS, mapFreshness } from "../data/freshness";
 

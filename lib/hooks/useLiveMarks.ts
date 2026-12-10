@@ -9,7 +9,7 @@
 // A tick never lands inside a view transition (lib/ui/tickGate.ts): it is applied when the transition finished.
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { fetchMark, type Marks } from "@/lib/jupiter/prices";
-import { MARKETS, type MarketSymbol } from "@/lib/jupiter/constants";
+import { MARKETS, type MarketSymbol } from "@kroklabs/core/jupiter/constants";
 import { tickGate } from "@/lib/ui/tickGate";
 import { dueMarkets, nextDelay, wantedIntervals, type MarkSub } from "@/lib/ui/markSchedule";
 

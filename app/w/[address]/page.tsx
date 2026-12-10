@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { isEvmAddress, normalizeAddress } from "@/lib/address";
 import Cockpit from "@/components/cockpit/Cockpit";
 import AddressInput from "@/components/wallet/AddressInput";
-import { isValidAddress } from "@/lib/jupiter/pdas";
+import { isValidAddress } from "@kroklabs/core/jupiter/pdas";
 import { shortAddr } from "@/lib/format";
 import { XOctagon } from "@/components/ui/icons";
 import { waitlistEnv } from "@/lib/waitlist/waitlist";

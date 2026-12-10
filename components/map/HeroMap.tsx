@@ -2,11 +2,11 @@
 // Home hero: the live market liquidation map (real snapshot + live mark), with a market switch.
 import { useState } from "react";
 import { usePolling, type PollState } from "@/lib/hooks/usePolling";
-import type { MarketMap } from "@/lib/data/mapSchema";
+import type { MarketMap } from "@kroklabs/core/map/schema";
 import { fetchMarketMap } from "@/lib/data/fetchMap";
-import { liquidatedWithin } from "@/lib/data/queries";
+import { liquidatedWithin } from "@kroklabs/core/map/queries";
 import { useLiveMark } from "@/lib/hooks/useLiveMarks";
-import type { MarketSymbol } from "@/lib/jupiter/constants";
+import type { MarketSymbol } from "@kroklabs/core/jupiter/constants";
 import { fmtAge, fmtUsd } from "@/lib/format";
 import { ArrowDown, ArrowRight, ArrowUp } from "@/components/ui/icons";
 import LiquidationHistogram from "./LiquidationHistogram";

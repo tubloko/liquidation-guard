@@ -11,10 +11,10 @@
 // Multi-wallet seam: pass positions of ALL wallets and `tags` (position id -> wallet); the order of death, the
 // markers and the rows then cover every wallet, each row carrying its wallet chip.
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { MarketMap } from "@/lib/data/mapSchema";
+import type { MarketMap } from "@kroklabs/core/map/schema";
 import {
   cascade, evaluate, firstToDie, liqMove, liquidatesBefore, liquidationOrder, sliderRange, type WhatIfPosition,
-} from "@/lib/risk-core/whatIf";
+} from "@kroklabs/core/risk-core/whatIf";
 import type { WalletTag } from "@/lib/watchlist/types";
 import { fmtAge, fmtPct, fmtPrice, fmtUsd } from "@/lib/format";
 import { mapFreshness } from "@/lib/data/freshness";

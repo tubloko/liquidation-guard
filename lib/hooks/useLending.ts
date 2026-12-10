@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { LendingLoader } from "@/lib/lending/loader";
 import type { VenueState } from "@/lib/multi/loader";
-import type { LendingWallet } from "@/lib/lending/wallet";
+import type { LendingWallet } from "@kroklabs/core/lending/wallet";
 import { POSITIONS_MS } from "./useMultiWallet";
 
 let loader: Promise<LendingLoader> | null = null;

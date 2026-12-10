@@ -1,9 +1,9 @@
 // POST /api/rpc — allow-listed Solana JSON-RPC proxy for this site's pages only. Gate (lib/rpc/edgeGuard.ts): Origin /
 // Referer must be this site (production, its Vercel previews, localhost), a per-IP token bucket (per Edge instance),
-// and a 64 KB body cap read without buffering more. Then the method/params allow-list (lib/rpc/proxy.ts). The
+// and a 64 KB body cap read without buffering more. Then the method/params allow-list (packages/core/src/rpc/proxy.ts). The
 // optional SOLANA_RPC_URL (server-side env, never NEXT_PUBLIC_) is tried first, then the public endpoint. No logging
 // of URLs or bodies; no response header or error reveals the upstream.
-import { forward } from "@/lib/rpc/proxy";
+import { forward } from "@kroklabs/core/rpc/proxy";
 import { gate, TokenBucket } from "@/lib/rpc/edgeGuard";
 
 export const runtime = "edge";

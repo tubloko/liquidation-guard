@@ -3,7 +3,7 @@
 // refresh every 20 s while the tab is visible, immediate load of wallets added to the list.
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { getMultipleAccounts } from "@/lib/rpc/client";
-import { readJupiterWalletApi } from "@/lib/jupiter/positions";
+import { readJupiterWalletApi } from "@/lib/jupiter/read";
 import { fetchFundingHourly, fetchPhoenixAccount } from "@/lib/phoenix/client";
 import { MultiWalletLoader, type WalletState } from "@/lib/multi/loader";
 import { RateQueue } from "@/lib/multi/queue";

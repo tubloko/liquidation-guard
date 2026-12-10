@@ -3,18 +3,19 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RPC_KEY } from "../lib/settings/rpc";
 import { Keypair } from "@solana/web3.js";
-import { buildJupiterWallet } from "../lib/jupiter/positions";
-import { CUSTODIES, CUSTODY_SYMBOLS } from "../lib/jupiter/constants";
-import { parseTraderState, PhoenixHttpError, type PhoenixAccount } from "../lib/phoenix/client";
+import { buildJupiterWallet } from "@kroklabs/core/jupiter/positions";
+import { CUSTODIES, CUSTODY_SYMBOLS } from "@kroklabs/core/jupiter/constants";
+import { PhoenixHttpError } from "../lib/phoenix/client";
+import { parseTraderState, type PhoenixAccount } from "@kroklabs/core/phoenix/trader";
 import { batchKeys, cachedPdas, GMA_MAX_ACCOUNTS, planJupiterBatches, readJupiterBatched, splitBatch, walletsPerCall } from "../lib/multi/batch";
 import { RateQueue, rateLimitOf } from "../lib/multi/queue";
 import { accessFor, canSignFor, forgetMine, nextStep, parseMine, recordConnection, viaFor } from "../lib/watchlist/access";
 import { mergeWallets, ownerOf, scopedId, totals, venueIdOf, walletRows, type RowContext, type WalletData } from "../lib/multi/merge";
 import { MultiWalletLoader, walletLoad, walletSummary } from "../lib/multi/loader";
-import { evaluate, firstToDie, liquidationOrder, liqMove, whatIfFromJupiter } from "../lib/risk-core/whatIf";
+import { evaluate, firstToDie, liquidationOrder, liqMove, whatIfFromJupiter } from "@kroklabs/core/risk-core/whatIf";
 import type { WalletTag } from "../lib/watchlist/types";
 import { fixtureData, jupiterFixtures, readFixture } from "./helpers";
-import { b64ToBytes } from "../lib/jupiter/bytes";
+import { b64ToBytes } from "@kroklabs/core/jupiter/bytes";
 
 const fixtures = jupiterFixtures();
 const owners = fixtures.map((f) => f.owner);

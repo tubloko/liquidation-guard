@@ -11,18 +11,18 @@
 // Usage: npx tsx scripts/record-liq-fixtures.ts <raw dir> name=file.json [name=file.json …]
 import fs from "node:fs";
 import path from "node:path";
-import { b58decode, b58encode } from "../lib/tx/base58";
-import { b64ToBytes } from "../lib/jupiter/bytes";
-import { CUSTODIES, JLP_POOL } from "../lib/jupiter/constants";
+import { b58decode, b58encode } from "@kroklabs/core/tx/base58";
+import { b64ToBytes } from "@kroklabs/core/jupiter/bytes";
+import { CUSTODIES, JLP_POOL } from "@kroklabs/core/jupiter/constants";
 import { syntheticBytes, syntheticKey } from "../test/synthetic";
 import { accountKeys, instructions, programData, type TxJson } from "../lib/liqHistory/txjson";
 import { jupiterLiquidations, LIQ_EVENT_DISC } from "../lib/liqHistory/jupiter";
 import { kaminoLiquidations } from "../lib/liqHistory/kamino";
 import { marginfiLiquidations } from "../lib/liqHistory/marginfi";
 import { jlendRaw } from "../lib/liqHistory/jlend";
-import { MARGINFI_PROGRAM } from "../lib/lending/marginfi";
-import { JLEND_VAULTS_PROGRAM } from "../lib/lending/jlend";
-import { KAMINO_MAIN_MARKET } from "../lib/lending/kamino";
+import { MARGINFI_PROGRAM } from "@kroklabs/core/lending/marginfi";
+import { JLEND_VAULTS_PROGRAM } from "@kroklabs/core/lending/jlend";
+import { KAMINO_MAIN_MARKET } from "@kroklabs/core/lending/kamino";
 
 const [dir, ...pairs] = process.argv.slice(2);
 const KNOWN = "test/known-accounts.json";

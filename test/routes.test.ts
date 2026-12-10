@@ -10,7 +10,7 @@ import { navigateWithTransition, noteHistoryNavigation, ROUTE_WAIT_MS, routeComm
 import { quietTransition } from "@/lib/ui/redeal";
 import { MapBody } from "@/components/map/MapView";
 import LiquidationHistogram from "@/components/map/LiquidationHistogram";
-import type { MarketMap } from "@/lib/data/mapSchema";
+import type { MarketMap } from "@kroklabs/core/map/schema";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (f: string) => fs.readFileSync(path.join(root, f), "utf8");

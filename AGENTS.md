@@ -8,3 +8,10 @@
   `test/uiCopy.test.ts` checks banned phrases and sentence length, `test/uiPrimitives.test.ts` checks raw classes, strokes
   and colours; do not widen their allow-lists to make new code pass.
 - Run `npx vitest run` and `npx next build` before committing.
+- `packages/core` is the MIT open core (`@kroklabs/core`), mirrored with its history to a public repo and published to npm
+  (`.github/workflows/core-mirror.yml`, docs/release-checklist.md stage 6). Keep it pure: no network call, no
+  `process.env`, no secret, none of our URLs, no UI / alerts / metrics / collectors / brand; it never imports the app.
+  Inside it, imports are relative with the `.ts` extension; the app imports it as `@kroklabs/core/<path>` (tsconfig
+  `paths` + the vitest alias map that to `packages/core/src`). `test/openCore.test.ts` checks the boundary; run
+  `npm run typecheck -w @kroklabs/core` and `npm run build -w @kroklabs/core` after changing it. Never copy code from
+  local branch `local/gmtrade-busl` (BUSL-derived) into it.

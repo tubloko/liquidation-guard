@@ -2,7 +2,7 @@
 // One side of a before/after picture in the action sheets: liquidation price + the distance gauge.
 import { useTween } from "@/components/ui/hooks";
 import { DistanceBar, riskLevel } from "@/components/ui/risk";
-import { riskState } from "@/lib/risk-core/types";
+import { riskState } from "@kroklabs/core/risk-core/types";
 import { fmtPct, fmtPrice } from "@/lib/format";
 
 /** One side of the before/after picture: liquidation price + the distance gauge. */

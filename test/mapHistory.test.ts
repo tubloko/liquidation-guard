@@ -13,9 +13,9 @@ import {
 } from "../lib/data/history";
 import { frameAt, replayFrames, replaySummary, replayWindow } from "../lib/data/replay";
 import { walls } from "../lib/data/walls";
-import { sumInRange } from "../lib/data/queries";
+import { sumInRange } from "@kroklabs/core/map/queries";
 import { aggregate } from "../lib/data/aggregate";
-import type { MarketMap } from "../lib/data/mapSchema";
+import type { MarketMap } from "@kroklabs/core/map/schema";
 import {
   ANY_TIME, MAX_REPLAY_MS, fmtRangeLabel, fmtWhen, fmtWhenLabel, historyMeta, historyPath, parseAtView, parseReplayView, parseWhen,
 } from "../lib/data/historyUrl";

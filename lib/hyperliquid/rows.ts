@@ -16,14 +16,14 @@
 import type { CockpitRow } from "../multi/merge";
 import { scopedId, STALE_NOTE } from "../multi/merge";
 import { venueStale, type VenueState } from "../multi/loader";
-import { distance, pnlUsd } from "../risk-core/unify";
-import { riskState } from "../risk-core/types";
-import { hyperliquidLiqCost } from "../risk-core/liqCost";
+import { distance, pnlUsd } from "@kroklabs/core/risk-core/unify";
+import { riskState } from "@kroklabs/core/risk-core/types";
+import { hyperliquidLiqCost } from "@kroklabs/core/risk-core/liqCost";
 import type { WalletTag, WalletSummary, WalletLoad } from "../watchlist/types";
 import type { Watched } from "../alerts/crossing";
 import { fmtPrice } from "../format";
 import type { MarginTier } from "./api";
-import type { HlReadPosition, HlWallet } from "./wallet";
+import type { HlReadPosition, HlWallet } from "@kroklabs/core/hyperliquid/wallet";
 
 export const HL_APP = "https://app.hyperliquid.xyz";
 /** Where the position is managed: the market's trade page (HIP-3 names keep their dex prefix). */

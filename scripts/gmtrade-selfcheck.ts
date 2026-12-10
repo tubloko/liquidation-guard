@@ -1,15 +1,15 @@
 // GMTrade self-check against real liquidations (docs/gmtrade.md "Self-check"). Reads the latest liquidation
 // TradeEvents from GMTrade's public indexer (each is the decoded event of a `liquidate` transaction) and the markets'
 // config from chain, then checks, per liquidation:
-//   1. our price PnL (lib/gmtrade/math.ts pricePnl) equals the program's own PnL;
+//   1. our price PnL (packages/core/src/gmtrade/math.ts pricePnl) equals the program's own PnL;
 //   2. collateral + PnL - borrow - funding - close fee was below max(min collateral, size x factor) at execution;
 //   3. how far past our liquidation price (with the event's borrow / funding and the negative-impact close fee) the
 //      position was executed, in bps.
 // No wallet is printed. Usage: npx tsx scripts/gmtrade-selfcheck.ts [--n 100] [--rpc <url>]
-import { decodeMarket, type GmPosition } from "../lib/gmtrade/layout";
-import { marketPda } from "../lib/gmtrade/wallet";
-import { pricePnl } from "../lib/gmtrade/math";
-import { USD_UNIT } from "../lib/gmtrade/constants";
+import { decodeMarket, type GmPosition } from "@kroklabs/core/gmtrade/layout";
+import { marketPda } from "@kroklabs/core/gmtrade/wallet";
+import { pricePnl } from "@kroklabs/core/gmtrade/math";
+import { USD_UNIT } from "@kroklabs/core/gmtrade/constants";
 import { getMultipleAccounts } from "../lib/rpc/client";
 
 const INDEXER = "https://gmx-solana-sqd.squids.live/gmx-solana-base:prod/api/graphql";

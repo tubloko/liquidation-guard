@@ -1,9 +1,9 @@
 "use client";
 // "If liquidated ≈ $57 penalty · $5.7k of $57k debt repaid": what a liquidation would cost at the liquidation price
-// (lib/risk-core/liqCost.ts). One line inside the places that already show the position (action sheets, Closest card,
+// (packages/core/src/risk-core/liqCost.ts). One line inside the places that already show the position (action sheets, Closest card,
 // phone view top position); the rule lives in the info popover and on /method#liq-cost.
-import type { LiqCost } from "@/lib/risk-core/liqCost";
-import { liqCostHow, liqCostText } from "@/lib/risk-core/liqCost";
+import type { LiqCost } from "@kroklabs/core/risk-core/liqCost";
+import { liqCostHow, liqCostText } from "@kroklabs/core/risk-core/liqCost";
 import InfoPopover from "./InfoPopover";
 
 export default function LiqCostLine({ cost, className = "" }: { cost: LiqCost | null | undefined; className?: string }) {

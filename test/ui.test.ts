@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { addWallets, filterWallets, groupWallets, parseWatchlist, removeWallet, splitAddresses, updateWallet, WALLET_COLORS } from "@/lib/watchlist/store";
 import { rpcHost, testRpc, validateRpcUrl } from "@/lib/settings/rpc";
 import { niceMax, rebin } from "@/components/ui/bins";
-import type { MarketMap } from "@/lib/data/mapSchema";
+import type { MarketMap } from "@kroklabs/core/map/schema";
 import { syntheticKey } from "./synthetic";
 
 // Synthetic wallets (test/synthetic.ts): two Jupiter fixture owners and a Phoenix trader.

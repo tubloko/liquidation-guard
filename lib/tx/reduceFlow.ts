@@ -4,23 +4,17 @@
 // "reduce" record: filled when the position's size fell, closed-unfilled when the keeper closed the request without it.
 import type { VersionedTransaction } from "@solana/web3.js";
 import { rpc, type RpcOptions } from "../rpc/client";
-import { previewCloseAll, previewReduce, type ClosePreview, type ReducePreview } from "../risk-core/jupiterMath";
-import { randomCounter } from "./build";
-import { REDUCE_MAX_FRACTION, REDUCE_SLIPPAGE_MAX, REDUCE_SOL_RESERVE_LAMPORTS, USDC_MINT } from "./constants";
+import { previewCloseAll, previewReduce, type ClosePreview, type ReducePreview } from "@kroklabs/core/risk-core/jupiterMath";
+import { randomCounter } from "@kroklabs/core/tx/build";
+import { REDUCE_MAX_FRACTION, REDUCE_SLIPPAGE_MAX, REDUCE_SOL_RESERVE_LAMPORTS, USDC_MINT } from "@kroklabs/core/tx/constants";
 import { SUPPORTED_COLLATERAL, formatUnits, readFresh, simulate, type FreshState, type SimResult } from "./flow";
-import { buildReduceTx, reduceSlippageBound } from "./reduceBuild";
-import { assertReduceIntent, type ReduceGuardResult, type ReduceIntent } from "./reduceGuard";
-import { verifySignedBytes } from "./signed";
-import { bytesToB64 } from "./wire";
+import { buildReduceTx, MIN_REDUCE_USD, reduceSlippageBound, sizeForFraction } from "@kroklabs/core/tx/reduceBuild";
+import { assertReduceIntent, verifySignedReduce, type ReduceGuardResult, type ReduceIntent } from "@kroklabs/core/tx/reduceGuard";
+import { bytesToB64 } from "@kroklabs/core/tx/wire";
 
-/** Smallest size a reduce may close, USD x1e6 (below this the fee rounding dominates). */
-export const MIN_REDUCE_USD = 1_000_000n;
+// Pure parts in the open core, re-exported for the sheet.
+export { MIN_REDUCE_USD, sizeForFraction, verifySignedReduce };
 
-/** Size to close for a share of the position (0 < fraction <= REDUCE_MAX_FRACTION), USD x1e6, floored. */
-export function sizeForFraction(sizeUsd: bigint, fraction: number): bigint {
-  if (!(fraction > 0) || fraction > REDUCE_MAX_FRACTION + 1e-9) throw new Error(`share must be between 0 and ${REDUCE_MAX_FRACTION * 100}%`);
-  return (sizeUsd * BigInt(Math.round(fraction * 10_000))) / 10_000n;
-}
 
 export interface ReducePrepared {
   tx: VersionedTransaction;
@@ -99,7 +93,3 @@ export async function prepareReduce(a: {
   };
 }
 
-/** Signed bytes must carry the guarded message byte for byte; the guard runs again on the signed transaction. */
-export function verifySignedReduce(signed: Uint8Array, guardedMessage: Uint8Array, intent: ReduceIntent) {
-  return verifySignedBytes(signed, guardedMessage, (b) => assertReduceIntent(b, intent));
-}

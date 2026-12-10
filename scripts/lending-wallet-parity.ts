@@ -1,4 +1,4 @@
-// Parity check of the PER-WALLET lending reader (lib/lending/wallet.ts: discover + readWallets, the code the cockpit
+// Parity check of the PER-WALLET lending reader (packages/core/src/lending/wallet.ts: discover + readWallets, the code the cockpit
 // and the Telegram worker run) against each protocol's own numbers, read at the same moment. Local tool: never run
 // in CI; prints rows numbered and shortened (no wallet or account address is printed or written).
 //   Kamino      : api.kamino.finance /kamino-market/<market>/users/<owner>/obligations (refreshedStats)
@@ -17,12 +17,12 @@ import fs from "node:fs";
 import { createHash } from "node:crypto";
 import { ComputeBudgetProgram, PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
 import { rpc } from "../lib/rpc/client";
-import { b58decode, b58encode } from "../lib/tx/base58";
-import { solLiquidation, type Exposure } from "../lib/lending/exposure";
-import * as K from "../lib/lending/kamino";
-import * as M from "../lib/lending/marginfi";
-import * as J from "../lib/lending/jlend";
-import { discover, newReadCache, readWallets, TOKEN_PROGRAM, type LendingIo, type LendingPosition } from "../lib/lending/wallet";
+import { b58decode, b58encode } from "@kroklabs/core/tx/base58";
+import { solLiquidation, type Exposure } from "@kroklabs/core/lending/exposure";
+import * as K from "@kroklabs/core/lending/kamino";
+import * as M from "@kroklabs/core/lending/marginfi";
+import * as J from "@kroklabs/core/lending/jlend";
+import { discover, newReadCache, readWallets, TOKEN_PROGRAM, type LendingIo, type LendingPosition } from "@kroklabs/core/lending/wallet";
 
 const args = process.argv.slice(2);
 const arg = (k: string) => {

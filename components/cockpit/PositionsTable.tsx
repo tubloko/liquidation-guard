@@ -10,8 +10,8 @@
 //   watch    -> "Preview" (simulation only; signing needs the owner to connect)
 // Hyperliquid rows: "Add margin" + "Reduce" for the owner (EVM wallet), "Preview" for anyone else, and the market link.
 import { memo } from "react";
-import type { UnifiedPosition } from "@/lib/risk-core/types";
-import type { SideSum } from "@/lib/data/queries";
+import type { UnifiedPosition } from "@kroklabs/core/risk-core/types";
+import type { SideSum } from "@kroklabs/core/map/queries";
 import type { WalletAccess, WalletTag } from "@/lib/watchlist/types";
 import { fmtAge, fmtPct, fmtPrice, fmtUsd } from "@/lib/format";
 import { mapFreshness } from "@/lib/data/freshness";

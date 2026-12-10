@@ -5,9 +5,9 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CARD_CACHE_CONTROL, FALLBACK_CACHE_CONTROL, cardBars, cardModel } from "../lib/og/mapCard";
 import { clearCardCache } from "../lib/og/cardCache";
-import { isMarketMap, type MarketMap } from "../lib/data/mapSchema";
+import { isMarketMap, type MarketMap } from "@kroklabs/core/map/schema";
 import { isLendingMap, type LendingMap } from "../lib/data/lendingSchema";
-import { liquidatedWithin } from "../lib/data/queries";
+import { liquidatedWithin } from "@kroklabs/core/map/queries";
 import { fmtUsd } from "../lib/format";
 
 const dataDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "public", "data");
