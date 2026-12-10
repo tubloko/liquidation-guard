@@ -46,6 +46,14 @@ export interface AskEnv {
   config: AskConfig;
 }
 
+/** The Ask store's REST URL + token (ASK_REDIS_REST_* when set, else the shared UPSTASH_REDIS_REST_*), flag or not. */
+export function askRedisEnv(env: Record<string, string | undefined>): { url: string; token: string } | null {
+  const own = env.ASK_REDIS_REST_URL?.trim() && env.ASK_REDIS_REST_TOKEN?.trim();
+  const url = (own ? env.ASK_REDIS_REST_URL : env.UPSTASH_REDIS_REST_URL)?.trim().replace(/\/+$/, "");
+  const token = (own ? env.ASK_REDIS_REST_TOKEN : env.UPSTASH_REDIS_REST_TOKEN)?.trim();
+  return url && token && /^https:\/\//.test(url) ? { url, token } : null;
+}
+
 /** The in-memory store is allowed only under `next dev` on a machine that is not a Vercel build or function. */
 export const devStoreAllowed = (env: Record<string, string | undefined>) => env.NODE_ENV === "development" && !env.VERCEL && !env.VERCEL_ENV && !env.VERCEL_URL;
 
@@ -62,10 +70,8 @@ const num = (v: string | undefined, d: number, min: number, max: number) => {
 export function askEnv(env: Record<string, string | undefined>): AskEnv | null {
   if (!on(env.ASK_ENABLED)) return null;
   if (!env.ANTHROPIC_API_KEY?.trim()) return null;
-  const own = env.ASK_REDIS_REST_URL?.trim() && env.ASK_REDIS_REST_TOKEN?.trim();
-  const url = (own ? env.ASK_REDIS_REST_URL : env.UPSTASH_REDIS_REST_URL)?.trim().replace(/\/+$/, "");
-  const token = (own ? env.ASK_REDIS_REST_TOKEN : env.UPSTASH_REDIS_REST_TOKEN)?.trim();
-  const store = url && token && /^https:\/\//.test(url) ? { url, token } : null;
+  const store = askRedisEnv(env);
+  const token = store?.token;
   if (!store && !devStoreAllowed(env)) return null;
   const salt = env.ASK_SALT?.trim() || createHash("sha256").update(`ask-salt\n${token ?? "local-dev"}`).digest("hex");
   return {

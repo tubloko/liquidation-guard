@@ -13,6 +13,8 @@ import AskField from "./AskField";
 import AskAnswer from "./AskAnswer";
 import AskSources from "./AskSources";
 import AskProgress from "./AskProgress";
+import AskLogin, { type LoginProviders } from "./AskLogin";
+import { Button } from "@/components/ui/Button";
 
 type Phase =
   | { k: "idle" }
@@ -43,14 +45,32 @@ function highlightRow(rowId: string) {
   setTimeout(() => el.removeAttribute("data-ask-hit"), isReducedMotion() ? 1200 : 1800);
 }
 
-export default function AskPanel({ context, initialQuestion, focusRowId, login: _login, onClose }: {
+export default function AskPanel({ context, initialQuestion, focusRowId, login = null, onClose }: {
   context: AskContext;
   initialQuestion?: string;
   focusRowId?: string;
-  /** Sign-in is configured on this deployment. */
-  login?: boolean;
+  /** The sign-in providers this deployment has (null: no sign-in). */
+  login?: LoginProviders | null;
   onClose?: () => void;
 }) {
+  // Signed in? (GET /api/auth/get-session reads the encrypted cookie; undefined until known.)
+  const [me, setMe] = useState<string | null | undefined>(login ? undefined : null);
+  const [showLogin, setShowLogin] = useState(false);
+  useEffect(() => {
+    if (!login) return;
+    let live = true;
+    fetch("/api/auth/get-session")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { user?: { email?: string } } | null) => live && setMe(j?.user?.email ?? null))
+      .catch(() => live && setMe(null));
+    return () => {
+      live = false;
+    };
+  }, [login]);
+  const signOut = async () => {
+    await fetch("/api/auth/sign-out", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => null);
+    setMe(null);
+  };
   const [question, setQuestion] = useState(initialQuestion ?? "");
   const [consent, setConsent] = useState(false);
   const [phase, setPhase] = useState<Phase>({ k: "idle" });
@@ -132,6 +152,29 @@ export default function AskPanel({ context, initialQuestion, focusRowId, login: 
         onConsent={setConsent}
         positions={positions.length}
       />
+      {login && me === null && (showLogin || (phase.k === "error" && phase.code === "quota")) && (
+        <AskLogin
+          providers={login}
+          onSignedIn={(email) => {
+            setMe(email);
+            setShowLogin(false);
+            if (phase.k === "error") setPhase({ k: "idle" });
+          }}
+        />
+      )}
+      {login && me && (
+        <p className="flex flex-wrap items-center gap-x-2 text-[13px] text-muted" data-ask="account">
+          Signed in as {me}
+          <Button variant="ghost" size="xs" onClick={() => void signOut()}>
+            Sign out
+          </Button>
+        </p>
+      )}
+      {login && me === null && !showLogin && !(phase.k === "error" && phase.code === "quota") && (
+        <Button variant="ghost" size="sm" className="self-start" onClick={() => setShowLogin(true)} data-ask="login-open">
+          Sign in for 5 questions a day
+        </Button>
+      )}
       <p className="text-[13px] text-muted" data-ask="footer">
         {left !== undefined && left !== null ? <span className="num">{left === 1 ? "1 question left today. " : `${left} questions left today. `}</span> : null}
         Explanations and maths, not advice. Ask Krok never signs or sends.{" "}

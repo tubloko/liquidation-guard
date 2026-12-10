@@ -8,10 +8,11 @@ import { Drawer, Sheet } from "@/components/ui/Sheet";
 import { useAskContext, type AskOpen } from "@/lib/ask/bus";
 import { ASK_NAME } from "@/lib/ask/shared";
 import AskPanel from "./AskPanel";
+import type { LoginProviders } from "./AskLogin";
 
 const WIDE = "(min-width: 768px)";
 
-export default function AskShell({ request, login, onClose }: { request: AskOpen & { n: number }; login: boolean; onClose: () => void }) {
+export default function AskShell({ request, login, onClose }: { request: AskOpen & { n: number }; login: LoginProviders | null; onClose: () => void }) {
   const ctx = useAskContext();
   const [wide, setWide] = useState(() => typeof window !== "undefined" && !!window.matchMedia?.(WIDE).matches);
   useEffect(() => {

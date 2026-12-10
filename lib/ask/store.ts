@@ -97,6 +97,12 @@ export function memoryStore(now: () => number = Date.now): AskStore & { dump(): 
       }
       case "DEL":
         return data.delete(k) ? 1 : 0;
+      case "GETDEL": {
+        const e = live(k);
+        if (!e) return null;
+        data.delete(k);
+        return e.v;
+      }
       default:
         throw new Error(`memoryStore: ${op} not supported`);
     }

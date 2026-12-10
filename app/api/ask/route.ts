@@ -8,12 +8,12 @@ import { allowedOrigins, clientIp, isAllowedOrigin, readCapped, requestOrigin } 
 import { askEnv } from "@/lib/ask/config";
 import { BODY_MAX, parseAskBody } from "@/lib/ask/body";
 import { anthropicClient, anthropicStream, runAsk } from "@/lib/ask/engine";
-import { anonIdentity, networkOf } from "@/lib/ask/identity";
+import { anonIdentity, networkOf, userIdentity } from "@/lib/ask/identity";
 import { AskMemory } from "@/lib/ask/quota";
 import { askRpc } from "@/lib/ask/rpc";
 import { ERRORS, type AskErrorCode, type AskEvent } from "@/lib/ask/shared";
-import { upstashMetricsStore } from "@/lib/metrics/metrics";
-import { memoryStore, type AskStore } from "@/lib/ask/store";
+import { askStoreFor, getAuth } from "@/lib/ask/server";
+import { verifiedEmail } from "@/lib/auth/auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,8 +22,6 @@ export const maxDuration = 60;
 const NO_STORE = { "cache-control": "no-store", "x-robots-tag": "noindex" };
 const memory = new AskMemory();
 let client: ReturnType<typeof anthropicClient> | null = null;
-/** `next dev` without Redis only (lib/ask/config.ts devStoreAllowed): caps and log in this process. */
-let devStore: AskStore | null = null;
 
 const refuse = (status: number, code: AskErrorCode, extra: Record<string, string> = {}) =>
   Response.json({ ok: false, code, error: ERRORS[code] }, { status, headers: { ...NO_STORE, ...extra } });
@@ -35,7 +33,10 @@ export async function POST(req: Request): Promise<Response> {
   if (!origin || !isAllowedOrigin(origin, allowedOrigins(process.env))) return Response.json({ ok: false, error: "origin not allowed" }, { status: 403, headers: NO_STORE });
   const now = Date.now();
   const ip = clientIp(req.headers);
-  const id = anonIdentity(ip, env.salt, now);
+  // Signed in (a verified e-mail in the encrypted session cookie, no store command): 5 a day per account; else 1 per network.
+  const auth = getAuth();
+  const email = auth ? await verifiedEmail(auth, req.headers) : null;
+  const id = email ? userIdentity(email, env.salt, now) : anonIdentity(ip, env.salt, now);
   const gate = memory.check(networkOf(ip), id, now);
   if (gate === "flood") return refuse(429, "busy", { "retry-after": "60" });
   if (gate) return refuse(gate === "quota" ? 429 : 503, gate);
@@ -46,7 +47,7 @@ export async function POST(req: Request): Promise<Response> {
 
   client ??= anthropicClient();
   const deps = {
-    store: env.redis ? upstashMetricsStore(env.redis.url, env.redis.token) : (devStore ??= memoryStore()),
+    store: askStoreFor(env),
     stream: anthropicStream(client),
     rpc: askRpc(),
     config: env.config,

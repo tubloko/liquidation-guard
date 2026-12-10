@@ -22,6 +22,7 @@ import FeedbackLink from "@/components/feedback/FeedbackLink";
 import PulseChip from "@/components/pulse/PulseChip";
 import AskEntry from "@/components/ask/AskEntry";
 import { askEnv } from "@/lib/ask/config";
+import { loginProviders } from "@/lib/auth/config";
 
 const sans = Geist({ subsets: ["latin"], variable: "--font-sans-loaded", display: "swap" });
 const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-mono-loaded", display: "swap" });
@@ -75,7 +76,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <WalletsLink />
               <div className="ml-auto flex items-center gap-1">
                 <PulseChip place="header" className="mr-1" />
-                {ask ? <AskEntry /> : <FeedbackLink place="header" />}
+                {ask ? <AskEntry login={loginProviders(process.env)} /> : <FeedbackLink place="header" />}
                 <MarkTicker className="mr-1" />
                 <RpcSettingsButton header />
                 {/* With Ask on, phones below 420 px keep the header switcher's room for Ask; the footer picker stays. */}

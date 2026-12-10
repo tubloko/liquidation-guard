@@ -26,6 +26,8 @@ import { anonIdentity, userIdentity } from "../lib/ask/identity";
 import { countingStore, memoryStore } from "../lib/ask/store";
 import { parseAskBody } from "../lib/ask/body";
 import { SYSTEM } from "../lib/ask/prompt";
+import { askStats } from "../lib/ask/stats";
+import { askStoreFor } from "../lib/ask/server";
 import type { AskEvent } from "../lib/ask/shared";
 
 // ---- fixtures: real Kamino reserves (protocol accounts), synthetic obligation and owner -------------------------------
@@ -159,8 +161,12 @@ describe("local development store", () => {
     expect(askEnv({ ...local, NODE_ENV: "development", VERCEL: "1", VERCEL_ENV: "preview" })).toBeNull();
     expect(askEnv({ NODE_ENV: "development", ANTHROPIC_API_KEY: "k" })).toBeNull(); // the flag is still needed
   });
-  it("the route builds its store from the env: Upstash when configured, the in-memory one only without it", () => {
-    const src = fs.readFileSync(path.join(process.cwd(), "app/api/ask/route.ts"), "utf8");
+  it("the store for an env: Upstash when configured, the in-memory one only without it", () => {
+    const up = askStoreFor(askEnv({ ...local, NODE_ENV: "production", UPSTASH_REDIS_REST_URL: "https://x.upstash.io", UPSTASH_REDIS_REST_TOKEN: "t" })!);
+    const dev = askStoreFor(askEnv({ ...local, NODE_ENV: "development" })!);
+    expect(up).not.toBe(dev);
+    expect(askStoreFor(askEnv({ ...local, NODE_ENV: "development" })!)).toBe(dev); // one per process
+    const src = fs.readFileSync(path.join(process.cwd(), "lib/ask/server.ts"), "utf8");
     expect(src).toMatch(/env\.redis \? upstashMetricsStore\(env\.redis\.url, env\.redis\.token\) : \(devStore \?\?= memoryStore\(\)\)/);
   });
 });
@@ -477,5 +483,24 @@ describe("browser side", () => {
     expect(chipsFor({ page: "map", wallet: null, kamino: [] }, undefined)[0]).toBe("What is a liquidation wall?");
     expect(orderPositions([a, b], "w|kamino:b").map((p) => p.account)).toEqual(["b", "a"]);
     expect(orderPositions([a, b]).map((p) => p.account)).toEqual(["a", "b"]);
+  });
+});
+
+describe("owner view (/api/stats/ask)", () => {
+  it("counts questions, outcomes, cost per day and per answer, topics and top questions from the day logs", async () => {
+    const mem = memoryStore(() => NOW);
+    const memory = new AskMemory();
+    const turn = () => [msg([{ type: "text", text: "Kamino liquidates when the buffer reaches 0." }], "end_turn")];
+    await ask({ ...WALLET_INPUT, question: "How far can SOL drop before $200?" }, turn(), { store: mem, memory });
+    await ask({ ...WALLET_INPUT, question: "how far can sol drop before $350" }, turn(), { store: mem, memory }); // quota
+    await ask({ ...WALLET_INPUT, question: "How does Kamino liquidate?" }, [msg([], "refusal")], { store: mem, id: anon("192.0.2.44") });
+    const s = await askStats(mem, NOW, 7);
+    expect(s.days).toHaveLength(7);
+    expect(s.days[0]).toMatchObject({ date: dayId(NOW), questions: 3, answered: 1, outcomes: { answered: 1, quota: 1, refusal: 1 } });
+    expect(s.days[0].usd).toBeGreaterThan(0);
+    expect(s.totals).toMatchObject({ questions: 3, answered: 1, refusals: 1, spendLimitStops: 0, walletShared: 3 });
+    expect(s.topQuestions[0]).toMatchObject({ count: 2, topic: "liq-price" });
+    expect(JSON.stringify(s)).not.toContain(OWNER);
+    expect((await askStats(mem, NOW, 500)).days).toHaveLength(90);
   });
 });

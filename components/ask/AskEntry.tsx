@@ -8,12 +8,13 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Sparkle } from "@/components/ui/icons";
 import { ASK_OPEN_EVENT, openAsk, setAskAvailable, type AskOpen } from "@/lib/ask/bus";
+import type { LoginProviders } from "./AskLogin";
 import "./ask.css";
 
 const AskShell = dynamic(() => import("./AskShell"), { ssr: false });
 const preload = () => void import("./AskShell");
 
-export default function AskEntry({ login = false }: { /** Sign-in is configured (Google or e-mail). */ login?: boolean }) {
+export default function AskEntry({ login = null }: { /** Sign-in providers on this deployment (lib/auth/config.ts), or null. */ login?: LoginProviders | null }) {
   const [open, setOpen] = useState<(AskOpen & { n: number }) | null>(null);
   useEffect(() => {
     setAskAvailable(true);
