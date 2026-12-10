@@ -4,7 +4,7 @@
 import { ASSOCIATED_TOKEN_PROGRAM_ID, EVENT_AUTHORITY, PERPS_PROGRAM_ID, SYSTEM_PROGRAM_ID, TOKEN_PROGRAM_ID } from "./constants";
 import { ataAddress, perpetualsPda, type PositionRef } from "./build";
 import { decreaseRequestPda } from "./reduceBuild";
-import { checkReduceStructure, type ReduceStructuralSummary } from "./reduceStructural";
+import { allowedPayoutMints, checkReduceStructure, type ReduceStructuralSummary } from "./reduceStructural";
 import { TxRejected } from "./structural";
 import { parseMessage, parseTransaction, type WireMessage } from "./wire";
 
@@ -13,9 +13,11 @@ export interface ReduceIntent {
   wallet: string;
   /** Position as re-read from chain right before building. */
   position: PositionRef;
-  /** The collateral custody's mint: what the keeper pays out (no swap). */
+  /** What the keeper pays out: the collateral custody's mint, or USDC for a long. */
   desiredMint: string;
-  /** Exact size to close, USD x1e6. Must be below the position size (never the whole position). */
+  /** Whole position (entirePosition true, size 0 in the data) or a part. */
+  entire: boolean;
+  /** Exact size to close for a part, USD x1e6, below the position size; 0 for the whole position. */
   sizeUsdDelta: bigint;
   /** Position size at the fresh read, USD x1e6. */
   sizeUsdBefore: bigint;
@@ -52,9 +54,14 @@ export function assertReduceIntent(bytes: Uint8Array, intent: ReduceIntent, opts
   if (p.owner !== intent.wallet) fail("connected wallet is not the position owner");
   if (s.feePayer !== intent.wallet) fail("fee payer is not the connected wallet");
   const prm = s.params;
-  if (prm.sizeUsdDelta !== intent.sizeUsdDelta) fail("size to close does not match what you chose");
-  if (prm.sizeUsdDelta >= intent.sizeUsdBefore) fail("size to close must be smaller than the position");
-  if (prm.entirePosition !== null) fail("entirePosition must be unset");
+  if (intent.entire) {
+    if (prm.entirePosition !== true || prm.sizeUsdDelta !== 0n) fail("you chose to close the whole position");
+  } else {
+    if (prm.entirePosition !== null) fail("you chose to close a part, not the whole position");
+    if (prm.sizeUsdDelta !== intent.sizeUsdDelta) fail("size to close does not match what you chose");
+    if (prm.sizeUsdDelta >= intent.sizeUsdBefore) fail("size to close must be smaller than the position");
+  }
+  if (!allowedPayoutMints(p.collateralCustody).includes(intent.desiredMint)) fail("payout token must be the collateral token, or USDC for a long");
   if (prm.priceSlippage < intent.slippage.min || prm.priceSlippage > intent.slippage.max) fail("price bound outside the allowed band around the mark");
 
   const receiving = ataAddress(intent.desiredMint, intent.wallet);

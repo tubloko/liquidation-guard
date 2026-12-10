@@ -5,10 +5,13 @@
 //   ComputeBudget SetComputeUnitLimit · ComputeBudget SetComputeUnitPrice
 //   · [not for wSOL: Associated Token CreateIdempotent (payer = owner, wallet = owner, account = the request's
 //     receivingAccount, mint = desiredMint)]
-//   · Jupiter Perps createDecreasePositionMarketRequest (16 accounts; sizeUsdDelta > 0; collateralUsdDelta 0; no swap;
-//     entirePosition None or false)
-import { ASSOCIATED_TOKEN_PROGRAM_ID, COMPUTE_BUDGET_PROGRAM_ID, CREATE_DECREASE_MARKET_REQUEST_DISC, MAX_CU_LIMIT, MAX_CU_PRICE_MICROLAMPORTS, PERPS_PROGRAM_ID, SYSTEM_PROGRAM_ID, TOKEN_PROGRAM_ID, WSOL_MINT } from "./constants";
+//   · Jupiter Perps createDecreasePositionMarketRequest (16 accounts; collateralUsdDelta 0; jupiterMinimumOut None) as
+//     either a part (sizeUsdDelta > 0, entirePosition None) or the whole position (sizeUsdDelta 0, entirePosition
+//     Some(true): Jupiter's own full-close request); paid out in the collateral token, or in USDC for a long (the
+//     keeper's internal pool swap, as Jupiter's own requests do it: no jupiterMinimumOut).
+import { ASSOCIATED_TOKEN_PROGRAM_ID, COMPUTE_BUDGET_PROGRAM_ID, CREATE_DECREASE_MARKET_REQUEST_DISC, MAX_CU_LIMIT, MAX_CU_PRICE_MICROLAMPORTS, PERPS_PROGRAM_ID, SYSTEM_PROGRAM_ID, TOKEN_PROGRAM_ID, USDC_MINT, USDT_MINT, WSOL_MINT } from "./constants";
 import { decodeCreateDecreasePositionMarketRequest, type DecreaseMarketRequestParams } from "./encode";
+import { CUSTODIES, MARKET_MINTS } from "../jupiter/constants";
 import { classify as classifyAdd, TxRejected } from "./structural";
 import type { WireInstruction, WireMessage } from "./wire";
 
@@ -47,6 +50,23 @@ function classify(ix: WireInstruction): ReduceIxKind {
   return fail(`instruction not allowed in a reduce: ${k.kind}`);
 }
 
+/** Collateral custody -> its mint, for the supported collaterals (JUPUSD is not offered). */
+const CUSTODY_MINT: Record<string, string> = {
+  [CUSTODIES.SOL]: MARKET_MINTS.SOL,
+  [CUSTODIES.ETH]: MARKET_MINTS.ETH,
+  [CUSTODIES.BTC]: MARKET_MINTS.BTC,
+  [CUSTODIES.USDC]: USDC_MINT,
+  [CUSTODIES.USDT]: USDT_MINT,
+};
+const LONG_COLLATERAL = new Set([CUSTODIES.SOL, CUSTODIES.ETH, CUSTODIES.BTC] as string[]);
+
+/** Mints a reduce of this collateral custody may pay out in: its own token, or USDC for a long's SOL/ETH/BTC. */
+export function allowedPayoutMints(collateralCustody: string): string[] {
+  const own = CUSTODY_MINT[collateralCustody];
+  if (!own) return [];
+  return LONG_COLLATERAL.has(collateralCustody) ? [own, USDC_MINT] : [own];
+}
+
 const SEQ_TOKEN = ["cuLimit", "cuPrice", "ataCreateIdempotent", "perpsDecrease"];
 const SEQ_SOL = ["cuLimit", "cuPrice", "perpsDecrease"];
 
@@ -79,10 +99,15 @@ export function checkReduceStructure(m: WireMessage): ReduceStructuralSummary {
   const params = (kinds[kinds.length - 1] as { params: DecreaseMarketRequestParams }).params;
   const desiredMint = perpsIx.accounts[9].pubkey;
   if ((path === "sol") !== (desiredMint === WSOL_MINT)) fail("token account creation must be present for tokens and absent for SOL");
-  if (params.sizeUsdDelta <= 0n) fail("sizeUsdDelta must be > 0");
   if (params.collateralUsdDelta !== 0n) fail("collateralUsdDelta must be 0 (no collateral withdrawal)");
-  if (params.jupiterMinimumOut !== null) fail("swap leg not allowed (jupiterMinimumOut must be None)");
-  if (params.entirePosition === true) fail("closing the entire position is not allowed here");
+  if (params.jupiterMinimumOut !== null) fail("jupiterMinimumOut must be None (the keeper's pool swap needs none)");
+  if (params.entirePosition === true) {
+    if (params.sizeUsdDelta !== 0n) fail("a whole-position close carries sizeUsdDelta 0");
+  } else {
+    if (params.entirePosition !== null) fail("entirePosition must be None or true");
+    if (params.sizeUsdDelta <= 0n) fail("sizeUsdDelta must be > 0");
+  }
+  if (!allowedPayoutMints(perpsIx.accounts[8].pubkey).includes(desiredMint)) fail("payout token must be the collateral token, or USDC for a long");
   const owner = perpsIx.accounts[0];
   if (owner.pubkey !== feePayer || !owner.isSigner || !owner.isWritable) fail("request owner must be the fee payer and the only signer");
   for (const ix of m.instructions) for (const a of ix.accounts) if (a.isSigner && a.pubkey !== feePayer) fail("unexpected signer");

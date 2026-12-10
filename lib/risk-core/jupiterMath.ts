@@ -147,3 +147,47 @@ export function fractionForDistance(
   }
   return null;
 }
+
+// ---- Close the whole position (entirePosition) and the USDC payout of a long ---------------------------------------
+// Whole position: the same fee rule on the full size; payout = collateral + PnL - fees (nothing when that is below 0,
+// i.e. the position is at or past its liquidation price). Checked against DecreasePositionEvents of mainnet full closes
+// and in simulation (scripts/jupiter-reduce-sim.ts --entire).
+export interface ClosePreview {
+  closeFeeUsd: number;
+  impactFeeUsd: number;
+  borrowFeeUsd: number;
+  feeUsd: number;
+  pnlUsd: number;
+  /** USD paid out before any swap: max(0, collateral + PnL - fees). */
+  receiveUsd: number;
+}
+
+export function closeAllAfter(p: PositionCore, custody: PriceCustody, collateralCustody: ReduceRateCustody, markX6: bigint, nowSec: bigint) {
+  if (p.sizeUsd === 0n) throw new Error("closed position");
+  const close = closeFeeUsd(p, custody);
+  const s = custody.pricing.tradeImpactFeeScalar;
+  const impactBps = s > 0n ? divCeil(p.sizeUsd * BPS_POWER, s) : 0n;
+  const impact = (p.sizeUsd * impactBps) / BPS_POWER;
+  const borrow = borrowFeeUsd(p, collateralCustody, nowSec);
+  const fee = close + borrow;
+  const pnl = pnlBeforeFeesUsd(p, markX6);
+  const net = p.collateralUsd + pnl - fee;
+  return { closeFee: close, impactFee: impact, borrowFee: borrow, fee, pnl, receive: net > 0n ? net : 0n };
+}
+
+export function previewCloseAll(s: { core: PositionCore; custody: PriceCustody; collateralCustody: ReduceRateCustody }, mark: number, nowSec: number): ClosePreview {
+  const a = closeAllAfter(s.core, s.custody, s.collateralCustody, BigInt(Math.round(mark * 1e6)), BigInt(nowSec));
+  const u = (x: bigint) => Number(x) / 1e6;
+  return { closeFeeUsd: u(a.closeFee), impactFeeUsd: u(a.impactFee), borrowFeeUsd: u(a.borrowFee), feeUsd: u(a.fee), pnlUsd: u(a.pnl), receiveUsd: u(a.receive) };
+}
+
+/**
+ * USDC paid out of the pool's internal swap for a long (decreasePositionWithInternalSwap): the USD amount, less the
+ * pool's swap fee, floored per Jupiter's PoolSwapEvent (amountOutAfterFees = out - floor(out x feeBps / 1e4); 2 of 2
+ * mainnet executions matched). feeBps is dynamic (8 and 12 bps observed); the app shows it as an estimate.
+ */
+export function usdcAfterSwap(usdX6: bigint, feeBps: bigint): bigint {
+  return usdX6 - (usdX6 * feeBps) / BPS_POWER;
+}
+/** Swap fee used for the preview of a USDC payout (observed 8-12 bps on mainnet, 2026-12-10). */
+export const SWAP_FEE_BPS_ESTIMATE = 12n;

@@ -41,6 +41,8 @@ export interface Facts {
   before: bigint;
   /** "up": filled when the field rose (add collateral); "down": filled when it fell (reduce size). */
   direction: "up" | "down";
+  /** A whole-position close: filled only when the size is 0. */
+  toZero?: boolean;
   /** The most recent poll could not read the chain. */
   readFailed: boolean;
 }
@@ -61,8 +63,8 @@ export const isTerminal = (s: PostSignState) => TERMINAL.has(s.k);
 
 const errText = (e: unknown) => (typeof e === "string" ? e : JSON.stringify(e)?.slice(0, 200) ?? "error");
 
-export function initialFacts(lastValidBlockHeight: number, before: bigint, send: SendResult = "pending", direction: Facts["direction"] = "up"): Facts {
-  return { send, lastValidBlockHeight, before, direction, requestSeen: false, requestGoneReads: 0, readFailed: false };
+export function initialFacts(lastValidBlockHeight: number, before: bigint, send: SendResult = "pending", direction: Facts["direction"] = "up", toZero = false): Facts {
+  return { send, lastValidBlockHeight, before, direction, toZero, requestSeen: false, requestGoneReads: 0, readFailed: false };
 }
 
 /** Folds one account read into the facts (only reads at or after the transaction's slot count). */
@@ -83,9 +85,13 @@ export function classify(f: Facts): PostSignState {
   if (s?.found && (s.status === "confirmed" || s.status === "finalized")) {
     const a = f.acct;
     if (a && a.contextSlot >= s.slot) {
-      // A reduce that finds the position at size 0 did not do that itself (it never closes the whole position).
-      if (f.direction === "down" && a.value === 0n) return { k: "unknown", reason: "the position is now closed (liquidated or closed elsewhere); check the transaction on the explorer" };
-      if (a.value !== null && (f.direction === "up" ? a.value > f.before : a.value < f.before))
+      // A whole-position close is filled at size 0 only; a partial reduce that finds size 0 did not do that itself.
+      if (f.toZero) {
+        if (a.value === 0n) return { k: "filled", before: Number(f.before) / 1e6, after: 0 };
+        if (a.value !== null && a.value < f.before) return { k: "unknown", reason: "the position is smaller but still open; check the transaction on the explorer" };
+      } else if (f.direction === "down" && a.value === 0n)
+        return { k: "unknown", reason: "the position is now closed (liquidated or closed elsewhere); check the transaction on the explorer" };
+      if (!f.toZero && a.value !== null && (f.direction === "up" ? a.value > f.before : a.value < f.before))
         return { k: "filled", before: Number(f.before) / 1e6, after: Number(a.value) / 1e6 };
       // A missing request right after confirmation could be a lagging node: require having seen it, or two reads.
       if (!a.requestExists && a.value !== null && (f.requestSeen || f.requestGoneReads >= 2)) return { k: "closed-unfilled" };

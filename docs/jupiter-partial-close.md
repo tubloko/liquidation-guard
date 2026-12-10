@@ -154,6 +154,54 @@ payer, `sigVerify: false`, `replaceRecentBlockhash: true`; 25 % of each position
 ## 6. Owner decisions
 
 1. First real send, by the owner from his own wallet on a small position (e.g. 25 % of a ~$50 position), then update
-   the "not yet proven" line.
-2. Whether "close all" should exist here (today: no, up to 90 %).
-3. Whether longs should be able to receive USDC (adds the keeper's internal-swap path to the allow-list).
+   the "not yet proven" line. Open.
+2. "Close all": **yes** (owner, 2026-12-10). Built, §7.
+3. USDC payout for longs: **yes** (owner, 2026-12-10). Built, §7.
+
+## 7. Whole position and USDC payout (2026-12-10, owner decisions 2 and 3)
+
+**How Jupiter does it.** perps-api `POST /v1/positions/decrease` with `entirePosition: true` (it requires
+`sizeUsdDelta` and `collateralUsdDelta`, sent as "0") built `collateralUsdDelta 0, sizeUsdDelta 0, entirePosition
+Some(true), jupiterMinimumOut None`, a bound 2 % from the mark; for a SOL long paid in SOL it added a Token
+CloseAccount of the owner's wSOL account, for USDC payouts nothing else. The full closes in the mainnet sample have the
+same data (size 0, collateral 0, Some(true)). A long paid in USDC (`desiredMint` USDC, request ATA in USDC) carries **no
+jupiterMinimumOut** in both the API's request and the 2 mainnet ones: the keeper executes
+`decreasePositionWithInternalSwap` and swaps in Jupiter's own pool at the oracle price, so the price bound is the only
+protection (as in Jupiter's own requests). Settlement read from those 2 executions: payout USD = collateral + PnL − fees,
+then `PoolSwapEvent`: USDC = amount − floor(amount × feeBps / 1e4), feeBps 8 (BTC) and 12 (SOL), dynamic.
+
+**What changed.**
+- Builder: `entire` → size 0, `entirePosition Some(true)`; `desiredMint` USDC for a long (owner's USDC account created
+  idempotently, the token path).
+- Structural rule (browser + `/api/rpc`): either a part (size > 0, entirePosition None) or the whole (size 0,
+  Some(true)); `Some(false)` refused; jupiterMinimumOut must be None; collateral withdrawal 0; the payout mint must be
+  the collateral custody's own token, or USDC when that custody is SOL / ETH / BTC (a long). Everything else unchanged.
+- Guard: the intent says part or whole, and its payout mint must pass the same rule.
+- Math: `closeAllAfter` / `previewCloseAll` (payout = collateral + PnL − close fee on the full size − borrow fee, 0 when
+  under water); `usdcAfterSwap` (the pool's rounding); the preview uses 12 bps as an estimate and says so.
+- Tracking: a whole close is filled when the position's size is 0 (the account stays with size 0); a smaller but open
+  position is "unknown"; unchanged + request gone = closed by the keeper.
+- Sheet: "All" next to 25 / 50 / 75 %; "Receive SOL | USDC" (ETH, BTC) for longs; the whole-close preview lists
+  collateral, fees, PnL and the payout; the review says "You close your whole …".
+
+**Acceptance (mainnet simulation, 2026-12-10 ~12:00 UTC, owner as fee payer, read-only):**
+
+| Case | Request sim | Keeper step | Settlement vs ours |
+|---|---|---|---|
+| Whole position, collateral token (12 positions, all 6 kinds) | 11/12 OK; 1 failed: the owner holds 0.0008 SOL, less than the request rent (the app's balance check refuses it first) | 5 reach 6042; 6 had no recent execution of their pair to copy | 8/8 instant-variant settlements equal ours to $0.0000 (fee, position fee, borrow fee, PnL, payout; size and collateral 0 after) |
+| Part, USDC (8 longs: SOL, ETH, BTC) | 8/8 OK | with the 2 internal-swap executions copied (`--tpl`): 6/6 SOL and BTC reach 6042 through `decreasePositionWithInternalSwap`; ETH: none to copy | the 2 mainnet internal-swap executions: payout identity and pool rounding exact (unit test) |
+| Whole position, USDC (6 longs) | 6/6 OK | — | same as above |
+
+Examples (whole, collateral token): BTC short $7,420: fee $5.20, PnL −$7.24, payout $482.31 (ours $482.31); BTC long
+$808: PnL +$52.81, payout $455.05 (ours $455.05); SOL long $83,218: fee $58.27, payout $4,349.84 (ours $4,349.84).
+Local app (watch-only SOL long): All + USDC showed payout ≈ 58.67 USDC; Check & simulate passed (102,649 CU) and the
+review read "You close your whole SOL Long … paid out in USDC".
+
+Tests 827 (+9: API full-close and USDC request data re-encoded byte for byte, part/whole intent mismatches,
+Some(false), USDC for a long accepted, USDT/ETH for a SOL long and USDC for a USDT short refused, the token path
+required for a USDC payout, `/api/rpc` on both, settlement identities, tracking at size 0). Build OK; First Load JS
+`/w` 287 → 288 kB at 5bc059b, the sheet chunk 35 kB / 11 kB gzip.
+
+**Not verified:** the pool's swap fee for a given amount (dynamic; the preview uses 12 bps); the USDC settlement only
+on 2 real executions (the instant variant swaps through Jupiter's aggregator instead of the pool, so it cannot check
+it); ETH internal-swap keeper step (no execution to copy); still no real send.

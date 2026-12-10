@@ -20,6 +20,8 @@ export interface PendingRequest {
   amount: string;
   /** Absent = add collateral (records stored before reduce existed); "reduce" = part of the position closed. */
   kind?: "reduce";
+  /** A reduce that closes the whole position (filled when the size is 0). */
+  entire?: true;
   createdAt: number;
   /** Last state the watcher saw (display only). */
   last?: PostSignState["k"];

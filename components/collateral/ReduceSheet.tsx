@@ -1,5 +1,6 @@
 "use client";
-// Reduce a Jupiter Perps position: close part of its size so the liquidation price moves away (docs/jupiter-partial-close.md).
+// Reduce a Jupiter Perps position: close part of its size so the liquidation price moves away, or close all of it
+// (docs/jupiter-partial-close.md). Longs choose the payout token: their collateral token or USDC (Jupiter's pool swap).
 // share or target distance -> live preview -> fresh read + build + guard + simulate -> review ("what you sign") -> sign in
 // the connected wallet (signTransaction only) -> signed-bytes check -> broadcast -> track the keeper's execution.
 // The same trust model as AddCollateralSheet: the sign button exists only for the owner, after the guard and the
@@ -14,7 +15,7 @@ import { CUSTODIES } from "@/lib/jupiter/constants";
 import { PERPS_PROGRAM_ID, REDUCE_MAX_FRACTION, REDUCE_SLIPPAGE_DEFAULT, REDUCE_SLIPPAGE_OPTIONS, WSOL_MINT } from "@/lib/tx/constants";
 import { SUPPORTED_COLLATERAL, formatUnits, sendSigned, watchRequest } from "@/lib/tx/flow";
 import { MIN_REDUCE_USD, prepareReduce, sizeForFraction, verifySignedReduce, type ReducePrepared } from "@/lib/tx/reduceFlow";
-import { fractionForDistance, previewReduce, type ReducePreview } from "@/lib/risk-core/jupiterMath";
+import { SWAP_FEE_BPS_ESTIMATE, fractionForDistance, previewCloseAll, previewReduce, type ClosePreview, type ReducePreview } from "@/lib/risk-core/jupiterMath";
 import { isTerminal, type PostSignState } from "@/lib/tx/status";
 import { clearPending, FORGET_AFTER_MS, loadPending, savePending, type PendingRequest } from "@/lib/tx/pending";
 import { fmtPct, fmtPrice, fmtUsd, shortAddr } from "@/lib/format";
@@ -32,7 +33,7 @@ const MAX_AGE_MS = 45_000;
 const explorer = (kind: "tx" | "account", v: string) => `https://solscan.io/${kind}/${v}`;
 const linkClass = "num inline-flex items-center gap-1 underline decoration-[var(--border-strong)] underline-offset-2";
 
-type Choice = "25" | "50" | "75" | "custom" | "dist";
+type Choice = "25" | "50" | "75" | "100" | "custom" | "dist";
 
 interface Props {
   owner: string;
@@ -73,6 +74,9 @@ export default function ReduceSheet({ owner, position, custody, collateralCustod
   const [custom, setCustom] = useState("");
   const [target, setTarget] = useState("");
   const [slippage, setSlippage] = useState<number>(REDUCE_SLIPPAGE_DEFAULT);
+  // Payout token of a long: its own collateral token (SOL / ETH / BTC) or USDC through Jupiter's pool swap.
+  const [usdc, setUsdc] = useState(false);
+  const canUsdc = position.side === "long";
   const [phase, setPhase] = useState<Phase>({ k: "edit" });
   const [now, setNow] = useState(Date.now());
   const ctrl = useRef<AbortController | null>(null);
@@ -134,8 +138,18 @@ export default function ReduceSheet({ owner, position, custody, collateralCustod
     return Number(choice) / 100;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [choice, custom, distTarget, state?.core, mark]);
+  const entire = fraction === 1;
+  const closeAll = useMemo((): ClosePreview | null => {
+    if (!state || !entire) return null;
+    try {
+      return previewCloseAll(state, mark, nowSec);
+    } catch {
+      return null;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state?.core, entire, mark]);
   const [preview, previewError] = useMemo((): [ReducePreview | null, string | null] => {
-    if (!state || fraction === null) return [null, null];
+    if (!state || fraction === null || fraction === 1) return [null, null];
     try {
       const delta = sizeForFraction(state.core.sizeUsd, fraction);
       return delta >= MIN_REDUCE_USD ? [previewReduce(state, delta, mark, nowSec), null] : [null, "The part to close is below $1 of size."];
@@ -159,7 +173,7 @@ export default function ReduceSheet({ owner, position, custody, collateralCustod
     try {
       const { prepared } = await prepareReduce({
         position: position.pubkey, custody: CUSTODIES[position.market], collateralCustody: CUSTODIES[position.collateral],
-        wallet: owner, fraction, mark, slippage, signal: ctrl.current.signal,
+        wallet: owner, fraction, mark, slippage, usdc: canUsdc && usdc, signal: ctrl.current.signal,
       });
       setNow(Date.now());
       setPhase({ k: "ready", p: prepared });
@@ -193,9 +207,9 @@ export default function ReduceSheet({ owner, position, custody, collateralCustod
       return;
     }
     const rec: PendingRequest = {
-      v: 1, kind: "reduce", position: position.pubkey, owner, signature: v.signature, positionRequest: p.guard.positionRequest, positionRequestAta: p.guard.positionRequestAta,
+      v: 1, kind: "reduce", ...(p.intent.entire ? { entire: true as const } : {}), position: position.pubkey, owner, signature: v.signature, positionRequest: p.guard.positionRequest, positionRequestAta: p.guard.positionRequestAta,
       lastValidBlockHeight: p.lastValidBlockHeight, collateralBefore: p.sizeUsdBefore.toString(),
-      amount: `${fmtUsd(Number(p.guard.params.sizeUsdDelta) / 1e6)} of size`, createdAt: Date.now(),
+      amount: p.intent.entire ? "the whole position" : `${fmtUsd(Number(p.guard.params.sizeUsdDelta) / 1e6)} of size`, createdAt: Date.now(),
     };
     // Stored before broadcasting: without it a reload could not stop a second request while this one may land.
     if (!savePending(rec)) {
@@ -230,7 +244,17 @@ export default function ReduceSheet({ owner, position, custody, collateralCustod
     if (phase.k === "ready" || phase.k === "error" || (phase.k === "tracking" && !unresolved)) setPhase({ k: "edit" });
   };
   const symbol = col?.symbol ?? "?";
-  const receiveTokens = preview && collateralPrice > 0 ? preview.receiveUsd / collateralPrice : null;
+  const payUsdc = canUsdc && usdc;
+  const receiveUsd = entire ? closeAll?.receiveUsd ?? null : preview?.receiveUsd ?? null;
+  // Tokens paid out: the collateral token at the mark, or USDC after the pool's swap fee (estimate).
+  const receiveText =
+    receiveUsd === null || receiveUsd <= 0
+      ? "nothing"
+      : payUsdc
+        ? `≈ ${(receiveUsd * (1 - Number(SWAP_FEE_BPS_ESTIMATE) / 1e4)).toFixed(2)} USDC`
+        : collateralPrice > 0
+          ? `≈ ${(receiveUsd / collateralPrice).toFixed(col && col.decimals > 6 ? 4 : 2)} ${symbol} (${fmtUsd(receiveUsd)})`
+          : fmtUsd(receiveUsd);
 
   return (
     <Sheet
@@ -267,7 +291,9 @@ export default function ReduceSheet({ owner, position, custody, collateralCustod
       </ol>
 
       <div className="flex-1 overflow-y-auto px-4 pb-4 pt-4 sm:px-5 sm:pb-5">
-        <p className="text-[13px] leading-relaxed text-muted">Closes part of the size. The collateral stays, so the liquidation price moves away.</p>
+        <p className="text-[13px] leading-relaxed text-muted">
+          {entire ? "Closes the whole position." : "Closes part of the size. The collateral stays, so the liquidation price moves away."}
+        </p>
         <p className="mt-2 flex items-start gap-2 rounded-lg bg-surface-2 p-2.5 text-[13px] leading-relaxed text-ink">
           <Alert size={14} className="mt-0.5 shrink-0 text-watch" />
           <span>
@@ -303,6 +329,7 @@ export default function ReduceSheet({ owner, position, custody, collateralCustod
                   { value: "25", label: "25%" },
                   { value: "50", label: "50%" },
                   { value: "75", label: "75%" },
+                  { value: "100", label: "All" },
                   { value: "custom", label: "Custom" },
                   { value: "dist", label: "To distance" },
                 ]}
@@ -354,6 +381,27 @@ export default function ReduceSheet({ owner, position, custody, collateralCustod
                 <XOctagon size={15} className="mt-0.5 shrink-0" /> {previewError}
               </p>
             )}
+            {entire ? (
+              <Tile aria-label="Preview" as="section" className="mt-4 p-3.5">
+                <p className="text-[15px]">
+                  Closes the whole <span className="num">{fmtUsd(position.sizeUsd)}</span> position and returns what is left of its collateral.
+                </p>
+                {closeAll && (
+                  <dl className="num mt-3 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-[13px]">
+                    <dt className="font-sans text-muted">Collateral</dt>
+                    <dd className="text-right">{fmtUsd(position.collateralUsd)}</dd>
+                    <dt className="font-sans text-muted">Close fee</dt>
+                    <dd className="text-right">{fmtUsd(closeAll.closeFeeUsd)}</dd>
+                    <dt className="font-sans text-muted">Borrow fee due</dt>
+                    <dd className="text-right">{fmtUsd(closeAll.borrowFeeUsd)}</dd>
+                    <dt className="font-sans text-muted">PnL</dt>
+                    <dd className="text-right">{fmtUsd(closeAll.pnlUsd, { sign: true })}</dd>
+                    <dt className="font-sans text-muted">You receive</dt>
+                    <dd className="text-right">{receiveText}</dd>
+                  </dl>
+                )}
+              </Tile>
+            ) : (
             <Tile aria-label="Preview" as="section" className="mt-4 p-3.5">
               <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
                 <LiqSide title="Now" liq={position.liquidationPrice} dist={preview?.distBefore ?? distNow} />
@@ -381,11 +429,30 @@ export default function ReduceSheet({ owner, position, custody, collateralCustod
                   <dd className="text-right">{fmtUsd(preview.pnlUsd, { sign: true })}</dd>
                   <dt className="font-sans text-muted">You receive</dt>
                   <dd className="text-right">
-                    {preview.receiveUsd > 0 && receiveTokens !== null ? `≈ ${receiveTokens.toFixed(col.decimals > 6 ? 4 : 2)} ${symbol} (${fmtUsd(preview.receiveUsd)})` : "nothing"}
+                    {receiveText}
                   </dd>
                 </dl>
               )}
             </Tile>
+            )}
+
+            {canUsdc && (
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <span className="text-[13px] font-medium">Receive</span>
+                <Segmented
+                  mode="pressed"
+                  label="Payout token"
+                  value={usdc ? "usdc" : "own"}
+                  disabled={busy}
+                  onChange={(v) => edit(() => setUsdc(v === "usdc"))}
+                  options={[
+                    { value: "own", label: symbol },
+                    { value: "usdc", label: "USDC" },
+                  ]}
+                />
+                {usdc && <span className="text-[13px] text-muted">Jupiter&apos;s pool swaps it (fee about 0.1%).</span>}
+              </div>
+            )}
 
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <span className="text-[13px] font-medium">Max price move</span>
@@ -403,7 +470,7 @@ export default function ReduceSheet({ owner, position, custody, collateralCustod
               Jupiter&apos;s keeper executes the request within seconds. If the price moves past your bound first, the keeper closes it and nothing changes.
             </p>
 
-            <Button variant="primary" size="lg" className="mt-4 w-full" onClick={prepare} disabled={fraction === null || !preview || busy}>
+            <Button variant="primary" size="lg" className="mt-4 w-full" onClick={prepare} disabled={fraction === null || (entire ? !closeAll : !preview) || busy}>
               {phase.k === "preparing" ? (
                 <>
                   <Spinner size={15} /> Checking…
@@ -490,8 +557,10 @@ export default function ReduceSheet({ owner, position, custody, collateralCustod
 function Review({ p, position, symbol, isSol }: { p: ReducePrepared; position: JupiterPosition; symbol: string; isSol: boolean }) {
   const g = p.guard;
   const lamports = (v: bigint) => `${formatUnits(v, 9)} SOL`;
-  const size = fmtUsd(Number(g.params.sizeUsdDelta) / 1e6);
-  const share = Number(g.params.sizeUsdDelta) / Number(p.sizeUsdBefore);
+  const entire = p.intent.entire;
+  const size = fmtUsd(Number(entire ? p.sizeUsdBefore : g.params.sizeUsdDelta) / 1e6);
+  const share = entire ? 1 : Number(g.params.sizeUsdDelta) / Number(p.sizeUsdBefore);
+  const payout = p.usdc ? "USDC" : symbol;
   const title = `${position.market} ${position.side === "long" ? "Long" : "Short"}`;
   return (
     <section aria-label="What you sign" className="mt-4 overflow-hidden rounded-xl bg-surface-2">
@@ -499,15 +568,29 @@ function Review({ p, position, symbol, isSol }: { p: ReducePrepared; position: J
         <h3 className="flex items-center gap-2 font-semibold">
           <Shield size={15} className="text-accent" /> What you sign
         </h3>
-        <p className="mt-1.5 text-[15px] leading-relaxed">
-          You close <b className="num">{size}</b> ({fmtPct(share, 0)}) of your <b>{title}</b> on Jupiter Perps. The collateral stays in the position
-          {p.preview && (
-            <>
-              ; the liquidation price moves to about <b className="num">{fmtPrice(p.preview.liqAfter)}</b>
-            </>
-          )}
-          . This transaction cannot do anything else. If your wallet changes anything while signing, nothing is sent.
-        </p>
+        {entire ? (
+          <p className="mt-1.5 text-[15px] leading-relaxed">
+            You close your whole <b>{title}</b> (<b className="num">{size}</b>) on Jupiter Perps. What is left of the collateral is paid out in{" "}
+            <b>{payout}</b>
+            {p.closePreview && (
+              <>
+                , about <b className="num">{fmtUsd(p.closePreview.receiveUsd)}</b>
+                {p.usdc ? " before the swap fee" : ""}
+              </>
+            )}
+            . This transaction cannot do anything else. If your wallet changes anything while signing, nothing is sent.
+          </p>
+        ) : (
+          <p className="mt-1.5 text-[15px] leading-relaxed">
+            You close <b className="num">{size}</b> ({fmtPct(share, 0)}) of your <b>{title}</b> on Jupiter Perps. The collateral stays in the position
+            {p.preview && (
+              <>
+                ; the liquidation price moves to about <b className="num">{fmtPrice(p.preview.liqAfter)}</b>
+              </>
+            )}
+            . This transaction cannot do anything else. If your wallet changes anything while signing, nothing is sent.
+          </p>
+        )}
         <ul className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted">
           <li className="flex items-center gap-1.5">
             <Check size={13} className="text-safe" strokeWidth={2.5} /> Fresh position read
@@ -526,7 +609,9 @@ function Review({ p, position, symbol, isSol }: { p: ReducePrepared; position: J
             Jupiter Perps <span className="num block break-all text-[11px] text-faint">{PERPS_PROGRAM_ID}</span>
           </dd>
           <dt className="text-muted">Instruction</dt>
-          <dd className="min-w-0 break-words">createDecreasePositionMarketRequest · collateral withdrawal 0 · no swap</dd>
+          <dd className="min-w-0 break-words">
+            createDecreasePositionMarketRequest · {entire ? "whole position" : "collateral withdrawal 0"} · {p.usdc ? "paid in USDC (pool swap)" : "no swap"}
+          </dd>
           <dt className="text-muted">Position</dt>
           <dd>
             <a className={linkClass} href={explorer("account", position.pubkey)} target="_blank" rel="noreferrer">
@@ -535,13 +620,16 @@ function Review({ p, position, symbol, isSol }: { p: ReducePrepared; position: J
             ({position.market} {position.side})
           </dd>
           <dt className="text-muted">Size to close</dt>
-          <dd className="num font-semibold">{size}</dd>
+          <dd className="num font-semibold">{entire ? `${size} (all)` : size}</dd>
           <dt className="text-muted">Price bound</dt>
           <dd className="num">
             {position.side === "long" ? "min" : "max"} {fmtPrice(Number(g.params.priceSlippage) / 1e6)} ({fmtPct(p.slippage, p.slippage < 0.01 ? 1 : 0)} from the mark)
           </dd>
           <dt className="text-muted">Paid out</dt>
-          <dd>{isSol ? "to your wallet as SOL" : `to your ${symbol} account`}, only if the closed part&apos;s PnL exceeds its fees</dd>
+          <dd>
+            {p.usdc ? "to your USDC account" : isSol ? "to your wallet as SOL" : `to your ${symbol} account`}
+            {entire ? ": collateral plus PnL, less fees" : ", only if the closed part's PnL exceeds its fees"}
+          </dd>
           <dt className="text-muted">Network fee</dt>
           <dd className="num">
             ≤ {lamports(p.sim.feeLamports)} · {p.sim.unitsConsumed?.toLocaleString() ?? "?"} CU used (limit {g.cuLimit.toLocaleString()})
@@ -609,7 +697,8 @@ function Status({ rec, st, onForget }: { rec: PendingRequest; st: PostSignState 
         )}
         {st?.k === "filled" && (
           <p data-state="safe">
-            <span className="state-text font-semibold">Done, confirmed on chain.</span> Size <span className="num">{fmtUsd(st.before)} → {fmtUsd(st.after)}</span>. Tx {tx}.
+            <span className="state-text font-semibold">Done, confirmed on chain.</span>{" "}
+            {rec.entire ? "Position closed." : <>Size <span className="num">{fmtUsd(st.before)} → {fmtUsd(st.after)}</span>.</>} Tx {tx}.
           </p>
         )}
         {k === "closed-unfilled" && (

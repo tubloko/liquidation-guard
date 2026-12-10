@@ -20,7 +20,7 @@ import { SignedTxMismatch } from "../lib/tx/signed";
 import { parseTransaction } from "../lib/tx/wire";
 import { checkTxParams } from "../lib/rpc/proxy";
 import { PERPS_PROGRAM_ID, REDUCE_SLIPPAGE_MAX, USDC_MINT, WSOL_MINT } from "../lib/tx/constants";
-import { distanceToLiq, fractionForDistance, liquidationPrice, previewReduce, reduceAfter } from "../lib/risk-core/jupiterMath";
+import { closeAllAfter, closeFeeUsd, distanceToLiq, fractionForDistance, liquidationPrice, previewCloseAll, previewReduce, reduceAfter, usdcAfterSwap } from "../lib/risk-core/jupiterMath";
 import { borrowFeeUsd, projectedCumulativeInterest } from "../lib/risk-core/jupiterCarry";
 import { classify, initialFacts, withAccountRead, type Facts } from "../lib/tx/status";
 import { blockingRequest, clearPending, loadPending, pendingKey, savePending, type KV, type PendingRequest } from "../lib/tx/pending";
@@ -39,6 +39,12 @@ const MAINNET_DATA = [
   "4ac6c356c163014fae86520100000000d2576398000000006459745800000000000100ed235f75e3923627",
   // built by Jupiter's perps-api POST /v1/positions/decrease (25 % of a SOL long)
   "4ac6c356c163014f2d25ae3b000000003be0c60a04000000855e7a0300000000000100ffba618e36998844",
+  // perps-api, whole position (SOL long, paid in SOL): size 0, collateral 0, entirePosition Some(true)
+  "4ac6c356c163014f0000000000000000000000000000000083aa7a0300000000000101578917ae46a7620e",
+  // perps-api, whole position (SOL short, USDC)
+  "4ac6c356c163014f00000000000000000000000000000000d6069f030000000000010102ed1a8938f129a8",
+  // perps-api, 25 % of a SOL long paid in USDC: no jupiterMinimumOut (the keeper's pool swap)
+  "4ac6c356c163014f5047d79300000000b3fa3cdc04000000fe5d7a03000000000001001460f4fa40b130e0",
 ];
 
 describe("createDecreasePositionMarketRequest layout", () => {
@@ -83,10 +89,10 @@ const MARK = 60;
 function intentFor(position: PositionRef, desiredMint: string, sizeUsdDelta: bigint): ReduceIntent {
   const lo = reduceSlippageBound(position.side, MARK, position.side === "long" ? REDUCE_SLIPPAGE_MAX : 0);
   const hi = reduceSlippageBound(position.side, MARK, position.side === "long" ? 0 : REDUCE_SLIPPAGE_MAX);
-  return { wallet: OWNER, position, desiredMint, sizeUsdDelta, sizeUsdBefore: SIZE, slippage: { min: lo < hi ? lo : hi, max: lo < hi ? hi : lo } };
+  return { wallet: OWNER, position, desiredMint, entire: false, sizeUsdDelta, sizeUsdBefore: SIZE, slippage: { min: lo < hi ? lo : hi, max: lo < hi ? hi : lo } };
 }
-function build(position: PositionRef, desiredMint: string, o: Partial<{ size: bigint; counter: bigint; slip: number }> = {}) {
-  return buildReduceTx({ position, desiredMint, sizeUsdDelta: o.size ?? SIZE / 4n, priceSlippage: reduceSlippageBound(position.side, MARK, o.slip ?? 0.01), counter: o.counter ?? 42n, recentBlockhash: BH });
+function build(position: PositionRef, desiredMint: string, o: Partial<{ size: bigint; counter: bigint; slip: number; entire: boolean }> = {}) {
+  return buildReduceTx({ position, desiredMint, entire: o.entire, sizeUsdDelta: o.size ?? SIZE / 4n, priceSlippage: reduceSlippageBound(position.side, MARK, o.slip ?? 0.01), counter: o.counter ?? 42n, recentBlockhash: BH });
 }
 /** Rebuilds a message from instructions (tamper helper). */
 function txOf(ixs: TransactionInstruction[], payer = OWNER) {
@@ -156,9 +162,10 @@ describe("reduce guard: accepts the app's transaction, rejects tampering", () =>
   it("collateral withdrawal, swap leg or entire-position flag in the data", () => {
     for (const [patch, re] of [
       [{ collateralUsdDelta: 1n }, /collateralUsdDelta must be 0/],
-      [{ jupiterMinimumOut: 5n }, /swap leg/],
-      [{ entirePosition: true }, /entire position/],
-      [{ entirePosition: false }, /entirePosition must be unset/],
+      [{ jupiterMinimumOut: 5n }, /jupiterMinimumOut must be None/],
+      [{ entirePosition: true }, /whole-position close carries sizeUsdDelta 0/],
+      [{ entirePosition: true, sizeUsdDelta: 0n }, /you chose to close a part/],
+      [{ entirePosition: false }, /entirePosition must be None or true/],
     ] as const) {
       const ixs = ixsOf(good.tx);
       const d = decodeCreateDecreasePositionMarketRequest(ixs[3].data);
@@ -203,7 +210,7 @@ describe("reduce guard: accepts the app's transaction, rejects tampering", () =>
     };
     swap(1, ataAddress(USDC_MINT, OTHER), /receiving|receivingAccount/);
     swap(5, decreaseRequestPda(p.address, 43n), /positionRequest/);
-    swap(9, CUSTODIES.USDT, /desiredMint|receiving account/);
+    swap(9, CUSTODIES.USDT, /payout token|desiredMint|receiving account/);
     swap(4, positionPda(OTHER, CUSTODIES.SOL, CUSTODIES.USDC, "short"), /position/);
   });
   it("the position marked writable, a second signer, a lookup table, another fee payer", () => {
@@ -374,7 +381,7 @@ describe("tracking a signed reduce", () => {
     await pollOnce(f0(), { signature: "S", position: "P", positionRequest: "R", kind: "reduce" }, reader);
     await pollOnce(f0(), { signature: "S", position: "P", positionRequest: "R" }, reader);
     expect(fields).toEqual(["sizeUsd", "collateralUsd"]);
-    expect(trackOf({ kind: "reduce" })).toEqual({ field: "sizeUsd", direction: "down" });
+    expect(trackOf({ kind: "reduce" })).toEqual({ field: "sizeUsd", direction: "down", toZero: false });
   });
   it("pending records: separate keys per kind, either kind blocks a new request", () => {
     const m = new Map<string, string>();
@@ -387,5 +394,88 @@ describe("tracking a signed reduce", () => {
     expect(blockingRequest("P", kv)?.kind).toBe("reduce");
     clearPending("P", kv, "reduce");
     expect(blockingRequest("P", kv)).toBeNull();
+  });
+});
+
+// ---- owner decisions 2026-12-10: the whole position, and USDC for longs ------------------------------------------
+describe("whole position (entirePosition) and USDC payout", () => {
+  const sp = ref("short");
+  const lp = ref("long");
+  const whole = (position: PositionRef, mint: string): ReduceIntent => ({ ...intentFor(position, mint, 0n), entire: true });
+  it("whole position: the same data as Jupiter's own full-close request (size 0, collateral 0, Some(true), no min out)", () => {
+    const b = build(sp, USDC_MINT, { entire: true });
+    const m = parseTransaction(b.tx.serialize()).message;
+    const d = decodeCreateDecreasePositionMarketRequest(m.instructions[3].data);
+    expect(d).toMatchObject({ collateralUsdDelta: 0n, sizeUsdDelta: 0n, entirePosition: true, jupiterMinimumOut: null });
+    const api = decodeCreateDecreasePositionMarketRequest(hex(MAINNET_DATA[5]));
+    expect({ c: api.collateralUsdDelta, s: api.sizeUsdDelta, e: api.entirePosition, j: api.jupiterMinimumOut }).toEqual({ c: 0n, s: 0n, e: true, j: null });
+    expect(() => assertReduceIntent(b.tx.serialize(), whole(sp, USDC_MINT))).not.toThrow();
+    expect(() => assertReduceIntent(build(lp, WSOL_MINT, { entire: true }).tx.serialize(), whole(lp, WSOL_MINT))).not.toThrow();
+  });
+  it("intent and data must agree on part vs whole", () => {
+    expect(() => assertReduceIntent(build(sp, USDC_MINT, { entire: true }).tx.serialize(), intentFor(sp, USDC_MINT, SIZE / 4n))).toThrow(/close a part/);
+    expect(() => assertReduceIntent(build(sp, USDC_MINT).tx.serialize(), whole(sp, USDC_MINT))).toThrow(/whole position/);
+  });
+  it("USDC for a long: owner's USDC account created, desiredMint USDC, request ATA in USDC; accepted", () => {
+    const b = build(lp, USDC_MINT);
+    const m = parseTransaction(b.tx.serialize()).message;
+    expect(m.instructions.map((i) => i.programId.slice(0, 6))).toEqual(["Comput", "Comput", "AToken", "PERPHj"]);
+    const ix = m.instructions[3];
+    expect(ix.accounts[9].pubkey).toBe(USDC_MINT);
+    expect(ix.accounts[1].pubkey).toBe(ataAddress(USDC_MINT, OWNER));
+    expect(ix.accounts[6].pubkey).toBe(ataAddress(USDC_MINT, decreaseRequestPda(lp.address, 42n)));
+    expect(() => assertReduceIntent(b.tx.serialize(), intentFor(lp, USDC_MINT, SIZE / 4n))).not.toThrow();
+    expect(() => assertReduceIntent(build(lp, USDC_MINT, { entire: true }).tx.serialize(), whole(lp, USDC_MINT))).not.toThrow();
+    // what the API built for a SOL long paid in USDC: same params shape
+    const api = decodeCreateDecreasePositionMarketRequest(hex(MAINNET_DATA[6]));
+    expect(api.jupiterMinimumOut).toBeNull();
+  });
+  it("payout token outside the rule: USDT or ETH for a SOL long, USDC for a USDT short, SOL for a short", () => {
+    expect(() => assertReduceIntent(build(lp, "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB").tx.serialize(), intentFor(lp, "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB", SIZE / 4n))).toThrow(/payout token/);
+    expect(() => assertReduceIntent(build(lp, "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs").tx.serialize(), intentFor(lp, "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs", SIZE / 4n))).toThrow(/payout token/);
+    const usdtShort = ref("short", "SOL", "USDT" as any);
+    expect(() => assertReduceIntent(build(usdtShort, USDC_MINT).tx.serialize(), intentFor(usdtShort, USDC_MINT, SIZE / 4n))).toThrow(/payout token/);
+    expect(() => assertReduceIntent(build(sp, WSOL_MINT).tx.serialize(), intentFor(sp, WSOL_MINT, SIZE / 4n))).toThrow(/payout token/);
+  });
+  it("USDC for a SOL long keeps the token path (an ATA instruction); a USDC payout without it is refused", () => {
+    const ixs = ixsOf(build(lp, USDC_MINT).tx);
+    expect(() => assertReduceIntent(txOf([ixs[0], ixs[1], ixs[3]]).serialize(), intentFor(lp, USDC_MINT, SIZE / 4n))).toThrow(/must be present for tokens/);
+  });
+  it("/api/rpc relays a whole close and a USDC payout, and refuses USDT for a long", () => {
+    const b64 = (t: VersionedTransaction) => Buffer.from(t.serialize()).toString("base64");
+    const cfg = { encoding: "base64", sigVerify: false };
+    expect(checkTxParams("simulateTransaction", [b64(build(sp, USDC_MINT, { entire: true }).tx), cfg])).toBeNull();
+    expect(checkTxParams("simulateTransaction", [b64(build(lp, USDC_MINT).tx), cfg])).toBeNull();
+    expect(checkTxParams("simulateTransaction", [b64(build(lp, "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB").tx), cfg])).toMatch(/payout token/);
+  });
+  it("whole-position settlement: payout = collateral + PnL - fees on the full size, nothing when under water", () => {
+    const core = longCore(500_000n);
+    const a = closeAllAfter(core, SOLC, SOLC, 61_200_000n, NOW);
+    expect(a.closeFee).toBe(closeFeeUsd(core, SOLC));
+    expect(a.borrowFee).toBe(borrowFeeUsd(core, SOLC, NOW));
+    expect(a.pnl).toBe(200_000_000n); // +2 % on $10,000
+    expect(a.receive).toBe(core.collateralUsd + a.pnl - a.fee);
+    expect(closeAllAfter(core, SOLC, SOLC, 55_000_000n, NOW).receive).toBe(0n);
+    const pv = previewCloseAll({ core, custody: SOLC, collateralCustody: SOLC }, 61.2, fx.nowSec);
+    expect(pv.receiveUsd).toBeCloseTo(Number(a.receive) / 1e6, 6);
+  });
+  it("whole-position settlement identity on two mainnet full closes paid in USDC (DecreasePositionEvent + PoolSwapEvent)", () => {
+    // BTC long: collateral 2.455531, loss 0.436310, fees 0.108028 -> transferAmountUsd 1.911193; pool swap at 8 bps
+    expect(2_455_531n - 436_310n - 108_028n).toBe(1_911_193n);
+    expect(usdcAfterSwap(1_910_747n, 8n)).toBe(1_909_219n);
+    // SOL long: collateral 9.956501, loss 1.813355, fees 0.043175 -> 8.099971; pool swap at 12 bps
+    expect(9_956_501n - 1_813_355n - 43_175n).toBe(8_099_971n);
+    expect(usdcAfterSwap(8_099_970n, 12n)).toBe(8_090_251n);
+  });
+  it("tracking a whole close: filled only at size 0", () => {
+    const BEFORE = 1_000_000_000n;
+    const confirmed = { found: true as const, err: null, status: "confirmed" as const, slot: 50 };
+    const f0 = { ...initialFacts(1000, BEFORE, "accepted", "down", true), sig: confirmed };
+    expect(classify(withAccountRead(f0, { contextSlot: 51, value: 0n, requestExists: false }))).toEqual({ k: "filled", before: 1000, after: 0 });
+    expect(classify(withAccountRead(f0, { contextSlot: 51, value: 400_000_000n, requestExists: false })).k).toBe("unknown");
+    let f = withAccountRead(f0, { contextSlot: 51, value: BEFORE, requestExists: true });
+    f = withAccountRead(f, { contextSlot: 52, value: BEFORE, requestExists: false });
+    expect(classify(f).k).toBe("closed-unfilled");
+    expect(trackOf({ kind: "reduce", entire: true })).toEqual({ field: "sizeUsd", direction: "down", toZero: true });
   });
 });

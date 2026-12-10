@@ -195,8 +195,8 @@ export interface ChainReader {
 
 export type TrackedField = "collateralUsd" | "sizeUsd";
 /** What a stored request tracks: an add raises collateralUsd, a reduce lowers sizeUsd. */
-export const trackOf = (rec: Pick<PendingRequest, "kind">): { field: TrackedField; direction: "up" | "down" } =>
-  rec.kind === "reduce" ? { field: "sizeUsd", direction: "down" } : { field: "collateralUsd", direction: "up" };
+export const trackOf = (rec: Pick<PendingRequest, "kind" | "entire">): { field: TrackedField; direction: "up" | "down"; toZero: boolean } =>
+  rec.kind === "reduce" ? { field: "sizeUsd", direction: "down", toZero: !!rec.entire } : { field: "collateralUsd", direction: "up", toZero: false };
 
 export const rpcReader = (o: RpcOptions = {}): ChainReader => ({
   async sigStatus(signature) {
@@ -261,7 +261,8 @@ export async function watchRequest(a: {
     () => (sendRes = "accepted"),
     (e) => (sendRes = sendOutcome(e)),
   );
-  let facts = initialFacts(a.rec.lastValidBlockHeight, BigInt(a.rec.collateralBefore), sendRes, trackOf(a.rec).direction);
+  const tr = trackOf(a.rec);
+  let facts = initialFacts(a.rec.lastValidBlockHeight, BigInt(a.rec.collateralBefore), sendRes, tr.direction, tr.toZero);
   const t0 = Date.now();
   let state = classify(facts);
   if (a.send) a.onState(state); // a resumed record shows nothing until the first chain read
