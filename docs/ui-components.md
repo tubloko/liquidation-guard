@@ -62,6 +62,12 @@ the same Radix dependencies plus a second class vocabulary next to ours.
 | `Surface`, `useSpotlight` | `components/ui/Surface.tsx` | `variant`: card (`.wcard`, default) · panel (`.card`); `as`; `plain` (no surface: the same component used as a card body) | `.wcard`, `.card.spot` |
 | `Dialog`, `Sheet` | `components/ui/Sheet.tsx` | `labelledBy`, `heading`, `onClose`, `locked` (signing: both ways to close disabled) | backdrop + `.card[role=dialog].sheet-in` |
 
+**Themes.** `<html data-theme>` takes `dark` (default), `light`, and the candidate dark themes `ember`, `oxblood`,
+`graphite` (`lib/ui/theme.ts`; token blocks in `app/globals.css`). `ThemeToggle` (header) flips light / dark;
+`ThemePicker` (footer, a `Select`) lists every theme. A new theme needs a complete token block and must pass
+`test/contrast.test.ts` (AA text, 3:1 marks, level / accent / side colours apart for normal and red-green colour-blind
+vision). Compare themes with `scripts/theme-screenshots.mjs`.
+
 `className` on a primitive is for layout only (margin, flex, width, grid placement). Remaining size overrides, left
 as they were (pixel-identical) and listed here so they are not copied: the wallet-add row uses `!min-h-10` on a
 field and two buttons (40 px, matching each other); some fields use `!min-h-8` / `!min-h-9` and padding for an

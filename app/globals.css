@@ -2,7 +2,7 @@
 
 /*
  * Design tokens ("Depth gauge" system). Dark is the default; the light theme is opt-in via <html data-theme="light">
- * (ThemeToggle, persisted in localStorage). Components use the variables only, never raw hex.
+ * (ThemeToggle, persisted in localStorage); three more dark themes follow the light block (ThemePicker in the footer). Components use the variables only, never raw hex.
  *   surfaces: --bg < --surface < --surface-2 < --raised     lines: --border, --border-strong (inputs, table rows, states)
  *   Strokes (docs/UI-RULES.md "Visuals"): cards, tiles, wells and chips have none; they separate by surface tone and
  *   space. Lines stay on form inputs, focus outlines, state outlines (selected / level colour) and table rows.
@@ -92,6 +92,116 @@
   --shadow: var(--elev-1);
   --grid: rgb(0 0 0 / 0.06);
   --deep: #e9ecf1;
+  --shadow-lift: var(--elev-3);
+}
+
+/*
+ * Extra dark themes (candidates, 2026-12-10; picked in the footer, lib/ui/theme.ts). Each block defines every colour,
+ * depth and grid token of the dark theme; radius, easing and durations are shared. Colour carries meaning, so a theme
+ * whose accent sits near a level colour moves the levels, not only the accent (measured in test/contrast.test.ts:
+ * AA text, 3:1 marks, and level / accent / side distance under simulated protanopia and deuteranopia).
+ *   ember:    warm black + ember orange. Watch moves from amber to lemon yellow, Safe from green to mint, Danger and
+ *             Short to a purer red, so the orange accent sits between no two levels.
+ *   oxblood:  dark red surfaces + light terracotta. Same level shifts as ember; Danger is a bright signal red that
+ *             stays AA on the red surfaces.
+ *   graphite: neutral greys + off-white accent. No hue of its own, so the level colours are the dark theme's.
+ */
+:root[data-theme="ember"] {
+  color-scheme: dark;
+  --bg: #0b0806;
+  --surface: #15110d;
+  --surface-2: #1d1813;
+  --raised: #28211a;
+  --surface-top: #1a1611;
+  --surface-lift: #211b15;
+  --border: #241e17;
+  --border-strong: #3a3025;
+  --text: #f4eee6;
+  --muted: #a2988c;
+  --faint: #6b6156;
+  --accent: #ff9d52;
+  --accent-ink: #2b1100;
+  --safe: #41d2bf;
+  --risk: #f0e54c;
+  --liquidated: #ff4d4d;
+  --unknown: #a2988c;
+  --long: #10ad9e;
+  --short: #f2564f;
+  --mark: #f4eee6;
+  --lend-down: #9a8cff;
+  --lend-up: #e46fc4;
+  --deep: #070504;
+  --elev-1: 0 1px 2px rgb(0 0 0 / 0.55), 0 3px 8px -2px rgb(0 0 0 / 0.45), 0 18px 40px -14px rgb(0 0 0 / 0.75);
+  --elev-2: 0 2px 4px rgb(0 0 0 / 0.55), 0 8px 18px -4px rgb(0 0 0 / 0.55), 0 30px 60px -18px rgb(0 0 0 / 0.9);
+  --elev-3: 0 4px 10px rgb(0 0 0 / 0.55), 0 16px 36px -6px rgb(0 0 0 / 0.65), 0 44px 90px -22px rgb(0 0 0 / 0.95);
+  --shadow: var(--elev-1);
+  --grid: rgb(255 255 255 / 0.05);
+  --shadow-lift: var(--elev-3);
+}
+
+:root[data-theme="oxblood"] {
+  color-scheme: dark;
+  --bg: #120607;
+  --surface: #1d0b0d;
+  --surface-2: #281214;
+  --raised: #361a1c;
+  --surface-top: #230f11;
+  --surface-lift: #2d1517;
+  --border: #2f1719;
+  --border-strong: #4a2a2c;
+  --text: #f6ecea;
+  --muted: #a99897;
+  --faint: #766160;
+  --accent: #f2a276;
+  --accent-ink: #2e0f05;
+  --safe: #41d2bf;
+  --risk: #f0e54c;
+  --liquidated: #ff4a3d;
+  --unknown: #a99897;
+  --long: #10ad9e;
+  --short: #f2564f;
+  --mark: #f6ecea;
+  --lend-down: #9a8cff;
+  --lend-up: #e46fc4;
+  --deep: #0b0304;
+  --elev-1: 0 1px 2px rgb(0 0 0 / 0.55), 0 3px 8px -2px rgb(0 0 0 / 0.45), 0 18px 40px -14px rgb(0 0 0 / 0.75);
+  --elev-2: 0 2px 4px rgb(0 0 0 / 0.55), 0 8px 18px -4px rgb(0 0 0 / 0.55), 0 30px 60px -18px rgb(0 0 0 / 0.9);
+  --elev-3: 0 4px 10px rgb(0 0 0 / 0.55), 0 16px 36px -6px rgb(0 0 0 / 0.65), 0 44px 90px -22px rgb(0 0 0 / 0.95);
+  --shadow: var(--elev-1);
+  --grid: rgb(255 255 255 / 0.05);
+  --shadow-lift: var(--elev-3);
+}
+
+:root[data-theme="graphite"] {
+  color-scheme: dark;
+  --bg: #080808;
+  --surface: #121212;
+  --surface-2: #1a1a1a;
+  --raised: #252525;
+  --surface-top: #171717;
+  --surface-lift: #1e1e1e;
+  --border: #212121;
+  --border-strong: #353535;
+  --text: #efefec;
+  --muted: #989894;
+  --faint: #626260;
+  --accent: #f1f0ea;
+  --accent-ink: #0d0d0c;
+  --safe: #3ecf8e;
+  --risk: #f0b23e;
+  --liquidated: #ff5a4f;
+  --unknown: #989894;
+  --long: #10ad9e;
+  --short: #f2634c;
+  --mark: #efefec;
+  --lend-down: #9a8cff;
+  --lend-up: #e46fc4;
+  --deep: #040404;
+  --elev-1: 0 1px 2px rgb(0 0 0 / 0.55), 0 3px 8px -2px rgb(0 0 0 / 0.45), 0 18px 40px -14px rgb(0 0 0 / 0.75);
+  --elev-2: 0 2px 4px rgb(0 0 0 / 0.55), 0 8px 18px -4px rgb(0 0 0 / 0.55), 0 30px 60px -18px rgb(0 0 0 / 0.9);
+  --elev-3: 0 4px 10px rgb(0 0 0 / 0.55), 0 16px 36px -6px rgb(0 0 0 / 0.65), 0 44px 90px -22px rgb(0 0 0 / 0.95);
+  --shadow: var(--elev-1);
+  --grid: rgb(255 255 255 / 0.05);
   --shadow-lift: var(--elev-3);
 }
 
@@ -625,6 +735,8 @@ button.chip[data-level] > svg { color: var(--lvl); flex: none; }
 }
 
 /* multi-line field (TextArea) */
+/* footer theme picker (ThemePicker): a compact Select, as tall as the buttons next to it */
+.field.theme-picker { width: auto; min-height: 30px; padding: 0 8px; border-radius: 8px; font-size: 13px; color: var(--muted); }
 .field.field-area { min-height: 112px; padding: 10px 14px; line-height: 1.45; resize: vertical; }
 
 /* ---- floating action button (Fab: Feedback) ----------------------------------------------------------------------

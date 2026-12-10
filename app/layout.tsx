@@ -3,7 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import WalletProvider from "@/components/wallet/WalletProvider";
 import ConnectButton from "@/components/wallet/ConnectButton";
-import ThemeToggle from "@/components/ui/ThemeToggle";
+import ThemeToggle, { ThemePicker } from "@/components/ui/ThemeToggle";
 import { THEME_SCRIPT } from "@/lib/ui/theme";
 import WalletsLink from "@/components/watchlist/WalletsLink";
 import { RpcSettingsButton } from "@/components/settings/RpcSettings";
@@ -96,7 +96,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 <ButtonLink variant="ghost" size="sm" href="https://github.com/tubloko/liquidation-guard" target="_blank" rel="noreferrer">
                   <Github size={15} /> Open source (MIT)
                 </ButtonLink>
-                <ThemeToggle />
+                <ThemePicker />
               </span>
             </div>
             <p className="mt-3 max-w-3xl">Data: Solana mainnet · Hyperliquid · Powered by Jupiter · Phoenix. Not financial advice.</p>
