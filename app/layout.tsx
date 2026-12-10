@@ -104,7 +104,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               </span>
               <span>
                 No keys, no account, no custody. Optional actions (add collateral, Kamino and marginfi repay, Hyperliquid margin), signed in your wallet.{" "}
-                <TLink className="underline underline-offset-2" href="/privacy">Privacy</TLink> · <TLink className="underline underline-offset-2" href="/method">Method</TLink> · <TLink className="underline underline-offset-2" href="/developers">API</TLink> · <FeedbackLink place="footer" />
+                <TLink className="underline underline-offset-2" href="/privacy">Privacy</TLink> · <TLink className="underline underline-offset-2" href="/method">Method</TLink> · <TLink className="underline underline-offset-2" href="/liquidations/speed">Liquidation speed</TLink> · <TLink className="underline underline-offset-2" href="/developers">API</TLink> · <FeedbackLink place="footer" />
               </span>
               <span className="flex flex-wrap items-center gap-1 sm:ml-auto">
                 <MotionToggle />
