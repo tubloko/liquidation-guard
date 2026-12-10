@@ -157,12 +157,26 @@ Recommendation, evidence and numbers: "Map data: options compared" at the end. F
 - [ ] **agent** — after 30 min: `kroklabs-data` has 3 new `data` commits from QStash runs; `/map/SOL` shows an age
       < 20 min; the browser's network tab reads `kroklabs-data`, not `liquidation-guard`.
 
-## 6. Repo private
+## 6. Open core + private app (owner decision 2026-12-09: «2 репо … опенсорс з МІТ, інший приватний» → «так, в план»)
 
-- [ ] **agent** — if not merged in stage 2: merge the final commit "release: remove open-source mentions" (footer,
-      landing, proof card, Method, feedback fallback, README) and deploy; check the pages say "Non-custodial" and the
-      feedback fallback offers the bot or `hello@kroklabs.com`.
-- [ ] **owner** — app repo → Settings → General → Danger zone → Change visibility → Private.
+The app goes private, but the parts people want to verify stay public as an MIT library ("open core"): trust, portfolio,
+the Solana Foundation "public good" requirement, and B2B adoption. Nobody can run the product from the library alone.
+
+- [ ] **agent** (~3–6 h, on a branch before this stage) — extract `packages/core` inside the (soon private) app repo:
+      `lib/risk-core` (liquidation math, liqCost), venue decoders (Jupiter Perps, Kamino, marginfi, Jupiter Lend, GMTrade,
+      Hyperliquid), transaction builders + structural guards + signed-bytes checks, the `/api/rpc` allow-list rules, with
+      their tests and a README/API doc. The app imports it as a workspace package. Licence check: nothing BUSL-derived
+      (the old GMTrade code lives only in local branch `local/gmtrade-busl`).
+- [ ] **agent** — GitHub Action: mirror `packages/core` with its history (`git subtree split`) to the public repo on
+      every push to `main`; publish to npm on a `core-v*` tag.
+- [ ] **owner** — create the public repo (e.g. `kroklabs/core` in a `kroklabs` org, or under the personal account),
+      an npm account/scope (e.g. `@kroklabs`) and an npm automation token; add the token and a push key/token for the
+      mirror as secrets in the app repo (typed by the owner).
+- [ ] **agent** — replace the droppable commit "release: remove open-source mentions" (branch `feat/release-ready`,
+      17960bc) with copy that links the open core instead: e.g. "Non-custodial · math and transaction checks are open
+      source (MIT)" → public core repo; feedback fallback → bot or `hello@kroklabs.com`; Method links → core docs.
+- [ ] **owner** — app repo → Settings → General → Danger zone → Change visibility → Private (only after the core
+      mirror is live and the site links point to it).
 - [ ] **agent** — checks: the next QStash snapshot run lands in `kroklabs-data` (checkout via the deploy key works on
       the now-private repo); `https://raw.githubusercontent.com/tubloko/liquidation-guard/data/index.json` → 404
       (expected; the app no longer reads it); app repo Actions show no new snapshot runs (skipped, 0 minutes).
