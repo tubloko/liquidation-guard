@@ -208,9 +208,10 @@ the Solana Foundation "public good" requirement, and B2B adoption. Nobody can ru
       Run workflow on `main`); the public repo's `main` holds `src/`, `test/`, `.github/`, `README.md`, `LICENSE`,
       `package.json`, configs only, and its "Test" workflow is green. (Unverified until then: that a write deploy key may
       push `.github/workflows/*` to the public repo.)
-- [ ] **owner** — npm: an account with 2FA and the organisation `kroklabs` (npmjs.com → Add Organization, free for
-      public packages). `@kroklabs/core` answered 404 on the registry on 2026-12-10; whether the org name `kroklabs` is
-      free was not checked.
+- [x] **owner** — npm: DONE 2026-12-10. User account `kroklabs` (GitHub-linked) owns the user scope `@kroklabs`, so
+      `@kroklabs/core` publishes under that account as is (no rename). An organisation `krok-labs` (scope `@krok-labs`)
+      was also created; it is not needed for the core and stays unused unless teams/members are wanted. Check 2FA is on
+      for the account before the first publish.
 - [ ] **owner** — first publish (trusted publishing is configured on an existing package): EITHER public core repo →
       Settings → Secrets and variables → Actions → secret `NPM_TOKEN` = an npm granular access token (packages and
       scopes: read and write, `@kroklabs`; "Bypass 2FA" on, CI cannot answer it; expiry ≤ 90 days), then the release step
