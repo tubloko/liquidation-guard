@@ -753,6 +753,11 @@ body:has([role="dialog"][aria-modal="true"]) .fab { display: none; }
   min-height: 48px;
   padding: 10px 14px 0 16px;
 }
+/* Narrow cards: the title wins over the venue tag (owner 2026-12-10: "Add collater… JUPITER P…" was cut). */
+.wcard-h { container-type: inline-size; }
+@container (max-width: 360px) {
+  .wcard-venue { display: none; }
+}
 .wcard-h h2,
 .wcard-h h3 {
   min-width: 0;

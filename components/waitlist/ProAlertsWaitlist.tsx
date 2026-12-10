@@ -58,14 +58,14 @@ export default function ProAlertsWaitlist({ enabled, page, bare = false }: { ena
         </p>
       ) : (
         <form
-          className="mt-3 flex flex-col gap-3"
+          className="@container mt-3 flex flex-col gap-3"
           onSubmit={(e) => {
             e.preventDefault();
             void send("join");
           }}
           noValidate
         >
-          <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="flex flex-col gap-2 @md:flex-row">
             <label className="sr-only" htmlFor="wl-contact">
               Telegram username or e-mail
             </label>
