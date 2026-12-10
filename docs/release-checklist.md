@@ -187,27 +187,47 @@ the Solana Foundation "public good" requirement, and B2B adoption. Nobody can ru
       `local/gmtrade-busl` is in the core. Toolchain: npm workspaces; the app reads the core's TypeScript source through
       tsconfig `paths` + a vitest alias (no build step for dev / tests / Next); the npm tarball ships `dist/` (`tsc`,
       `.js` + `.d.ts`, relative imports rewritten from `.ts` to `.js`). Checks: see the branch's commit messages
-      (vitest, `next build` First Load unchanged, `npm pack` contents, a throwaway consumer, a local `git subtree split`).
-- [x] **agent** — DONE 2026-12-10: `.github/workflows/core-mirror.yml`. On every push to `main`: `git subtree split
-      --prefix=packages/core` (deterministic; the history of `packages/core` only, starting at the commit that created
-      it; no force push) → the public repo's `main`. A `core-vX.Y.Z` tag (must equal the `packages/core/package.json`
-      version) is forwarded as `vX.Y.Z`. The public repo's own workflows come with the split:
-      `.github/workflows/test.yml` (typecheck, tests, build on push / PR) and `.github/workflows/publish.yml` (npm
-      publish with provenance on `v*` tags). Publishing runs THERE, not in the app repo: npm makes provenance only for a
-      public source repository and checks that `package.json` `repository` matches it (docs.npmjs.com/trusted-publishers
-      and /generating-provenance-statements, read 2026-12-10). Both workflows skip with a notice while their secret or
-      variable is missing.
-- [x] **owner** — create the public repo, EMPTY (no README, licence or .gitignore, so the first mirror push is a fast
-      forward): DONE 2026-12-10, `tubloko/kroklabs-core` (GitHub API, read 2026-12-10: public, empty, created 17:21 UTC).
+      (vitest, `next build` First Load unchanged, `npm pack` contents, a throwaway consumer, a local `git subtree split`,
+      since replaced by the snapshot sync below).
+- [x] **agent** — DONE 2026-12-10, the same day changed from `git subtree split` to a SNAPSHOT SYNC (owner decision
+      2026-12-10, «Так, з чистого»: the public history starts clean, with none of the app's commit messages):
+      `.github/workflows/core-mirror.yml`. Runs on a push to `main` that changes `packages/core/**`, on a `core-v*` tag,
+      and by hand (Run workflow). It checks out the public repo's `main` with the deploy key (no `main` = the first run),
+      replaces its tree with the tracked files of `packages/core` (`git archive` of the tree → `rsync --checksum
+      --delete`, `.git` kept), stops unless the result is exactly the app commit's `packages/core` tree, and commits only
+      when something changed: ONE commit by `Krok Labs <hello@kroklabs.com>`, message `Open core X.Y.Z` on the first run,
+      `Sync YYYY-MM-DD (@kroklabs/core X.Y.Z)` afterwards (version from `packages/core/package.json`, UTC date). No app
+      SHA, commit message or author goes public; pushes never force. A `core-vX.Y.Z` tag (must equal the
+      `packages/core/package.json` version) syncs the same way, then tags `vX.Y.Z` on the public commit that holds
+      exactly that tree (an existing one if the public `main` already has it, so a late tag never rolls `main` back) and
+      pushes the tag, atomically with the commit when there is one. The public repo's own workflows come with the
+      snapshot: `.github/workflows/test.yml` (typecheck, tests, build on push / PR) and `.github/workflows/publish.yml`
+      (npm publish with provenance on `v*` tags). Publishing runs THERE, not in the app repo: npm makes provenance only
+      for a public source repository and checks that `package.json` `repository` matches it
+      (docs.npmjs.com/trusted-publishers and /generating-provenance-statements, read 2026-12-10). Both workflows skip with
+      a notice while their secret or variable is missing. Tested 2026-12-10 by running the workflow's steps as a script
+      against two local bare repos (the app with this branch's 188 commits; an empty mirror that refuses non-fast-forward
+      pushes and deletions): first run → one root commit `Open core 0.1.0` by Krok Labs with the exact core tree; a core
+      change (edit, add, delete, executable bit) → one fast-forward `Sync 2026-12-10 (@kroklabs/core 0.1.0)`; an app-only
+      change → no commit; version bump, then `core-v0.2.0` → tag `v0.2.0` on the synced commit, no extra commit. Also: a
+      wrong tag fails with nothing pushed; a tag run before the main run commits and tags atomically; a late tag after
+      `main` moved on tags the older public commit; a re-run changes nothing; no secret → clean skip. The mirror holds no
+      app commit object, SHA, subject or author. The test caught one bug before commit: rsync's default size + mtime
+      check skipped the same-size `0.1.0` → `0.2.0` edit; fixed with `--checksum`, and the tree check turns any such miss
+      into a failed job instead of a wrong public tree.
+- [x] **owner** — create the public repo, EMPTY (no README, licence or .gitignore, so the first sync is its root commit
+      `Open core 0.1.0`): DONE 2026-12-10, `tubloko/kroklabs-core` (GitHub API, read 2026-12-10: public, empty, created
+      17:21 UTC).
 - [ ] **agent** — make the mirror's deploy key: `ssh-keygen -t ed25519 -N "" -C kroklabs-core-mirror -f <tmp>/core_mirror`.
 - [ ] **owner** — public core repo → Settings → Deploy keys → Add: title `core mirror (app repo)`, the `.pub` content,
       **Allow write access ON** (it can write only to that one repo).
 - [ ] **owner** — app repo → Settings → Secrets and variables → Actions: secret `CORE_MIRROR_DEPLOY_KEY` (the private
       key file's content), variable `CORE_MIRROR_REPO` = `tubloko/kroklabs-core`. Then the agent deletes `<tmp>/core_mirror*`.
-- [ ] **agent** — once `feat/open-core` is in `main` (the release merge): Actions → "Open core mirror" ran green (or
-      Run workflow on `main`); the public repo's `main` holds `src/`, `test/`, `.github/`, `README.md`, `LICENSE`,
-      `package.json`, configs only, and its "Test" workflow is green. (Unverified until then: that a write deploy key may
-      push `.github/workflows/*` to the public repo.)
+- [ ] **agent** — once `feat/open-core` is in `main` (the release merge): Actions → "Open core mirror" ran green (if
+      the secret and variable were set after the merge, that run skipped: Run workflow on `main`); the public repo's
+      `main` has ONE commit, `Open core 0.1.0` by Krok Labs, holding `src/`, `test/`, `docs/`, `.github/`, `README.md`,
+      `LICENSE`, `package.json`, configs only, and its "Test" workflow is green. (Unverified until then: that a write
+      deploy key may push `.github/workflows/*` to the public repo.)
 - [x] **owner** — npm: DONE 2026-12-10. User account `kroklabs` (GitHub-linked) owns the user scope `@kroklabs`, so
       `@kroklabs/core` publishes under that account as is (no rename). An organisation `krok-labs` (scope `@krok-labs`)
       was also created; it is not needed for the core and stays unused unless teams/members are wanted. Check 2FA is on
@@ -221,8 +241,10 @@ the Solana Foundation "public good" requirement, and B2B adoption. Nobody can ru
       `NPM_TOKEN` secret and revoke the token. Why: "The ability to publish new package versions directly with a granular
       access token will be removed in January 2027" (docs.npmjs.com/about-access-tokens, read 2026-12-10).
 - [ ] **agent** — a release of the core (with the owner's go): bump `packages/core/package.json` version on a branch →
-      `main`; tag that commit `core-vX.Y.Z` and push the tag → the mirror pushes `vX.Y.Z` → `publish.yml` in the public
-      repo tests, builds and publishes with provenance. Check `npm view @kroklabs/core version` and the provenance badge.
+      `main` (the mirror commits `Sync <date> (@kroklabs/core X.Y.Z)`); after that run, tag the same app commit
+      `core-vX.Y.Z` and push the tag → the mirror tags that public commit `vX.Y.Z` (no new commit) → `publish.yml` in
+      the public repo tests, builds and publishes with provenance. A tag run that shows "Cancelled" (a newer run replaced
+      it while it was pending) must be re-run. Check `npm view @kroklabs/core version` and the provenance badge.
 - [x] **agent** — DONE 2026-12-10 on branch `feat/open-core-copy` (from `feature/waterline` 6d2cf02; nothing merged or
       deployed). It REPLACES the droppable commit "release: remove open-source mentions" (branch `feat/release-ready`,
       17960bc): never merge 17960bc. One name everywhere, "Open core (MIT)": footer button, landing hero chip and proof
@@ -243,7 +265,8 @@ the Solana Foundation "public good" requirement, and B2B adoption. Nobody can ru
       the now-private repo); `https://raw.githubusercontent.com/tubloko/liquidation-guard/data/index.json` → 404
       (expected; the app no longer reads it); app repo Actions show no new snapshot runs (skipped, 0 minutes).
       `ci.yml` keeps running on pushes to `main` (~4 min each; fine within the private allowance); `core-mirror.yml` adds
-      ~1 min per push to `main`. The public core repo's Actions are free.
+      ~1 min per push to `main` that changes `packages/core`, and per `core-v*` tag. The public core repo's Actions are
+      free.
 - [ ] **owner** — X / directories / hackathon pages: entries that require an open-source repo are flagged before
       submitting (decision 2026-12-09).
 
@@ -299,7 +322,9 @@ writing the public data repo, so the app's URL does not change.
 
 Acceptance case: `npx vitest run` and `npx next build` of the app keep working with no extra build step and no bigger
 First Load JS; `npm pack` in `packages/core` gives a tarball that a plain Node 22+ / TypeScript project can install and
-run; the public repo gets the core with its history and nothing else, without a third party holding a write credential.
+run; the public repo gets the core and nothing else, without a third party holding a write credential. Since the owner's
+decision of 2026-12-10 («Так, з чистого») "nothing else" includes the app's history: no app commit message, SHA,
+author or date goes public.
 
 How the app consumes the core:
 
@@ -312,12 +337,21 @@ How the app consumes the core:
 
 How the public repo gets it:
 
-| | `git subtree split` (git 2.50 here; in the runner's git) | splitsh/lite v2.0.0 (MIT, last release 2023-10-26) | danharrin/monorepo-split-github-action v2.4.5 (MIT, 2026-05-12; symplify/… redirects there) | s0/git-publish-subdir-action v2.6.0 (MIT, 2022-11-17), cpina/github-action-push-to-another-repository v1.7.3 (MIT, 2025-09-25) |
+| | chosen: snapshot sync in our own steps (`git archive` → `rsync --checksum --delete` → one commit) | `git subtree split` (git 2.50 here; in the runner's git), splitsh/lite v2.0.0 (MIT, last release 2023-10-26): DROPPED 2026-12-10 | s0/git-publish-subdir-action v2.6.0 (MIT, 2022-11-17) | danharrin/monorepo-split-github-action v2.4.5 (MIT, 2026-05-12; symplify/… redirects there), cpina/github-action-push-to-another-repository v1.7.3 (MIT, 2025-09-25) |
 |---|---|---|---|---|
-| History | each commit that touched `packages/core`, deterministic SHAs, fast-forward pushes | same result, faster on big histories | no: copies the folder and makes ONE new commit per run | no: one new commit per run |
-| Credential | our deploy key, used only in our step | ours | a token passed to a third-party Docker image (ghcr.io), put in the clone URL | a token or key given to third-party code |
-| Cost | ~seconds at 150 commits; no download | a Go binary to download or build (libgit2) | Docker pull per run | — |
+| Public history | starts clean: one commit per run that changed the core, fixed message, author Krok Labs; fast-forward pushes | every app commit that touched `packages/core`, with its message, author name and e-mail and date (on this branch: 7 commits, 3 messages naming our notes or decisions, 7 `Co-Authored-By` trailers) | one commit per run; message template `MESSAGE` (placeholders `{sha}`, `{msg}` optional), `COMMIT_NAME` / `COMMIT_EMAIL` (README, read 2026-12-10) | one commit per run; danharrin: `user_name` / `user_email`, commit message not documented in its README; cpina: README points to external docs, not checked |
+| Credential | our deploy key, used only in our steps | ours | the deploy key handed to third-party code (`SSH_PRIVATE_KEY`) | danharrin: a token passed to a third-party Docker image (ghcr.io), put in the clone URL; cpina: a token or key given to third-party code |
+| Tags | `vX.Y.Z` on the public commit that holds the tagged tree; never moved or forced | the split commit, forwarded | `TAG`: a lightweight tag on the new commit | danharrin: `tag` input |
+| Result check | stops unless the public tree equals the app commit's `packages/core` tree; no commit when unchanged | split is exact by construction | not checked | not checked |
+| Cost | seconds; ~130 lines of shell in the workflow, tested locally (stage 6) | seconds at 150 commits (splitsh: a Go binary to download or build) | a Node action per run; last release 2022 | Docker pull per run (danharrin) |
 
-Chosen: c) + `git subtree split`. Stop rule used: if `next build` or vitest resolution had failed structurally with two
-different approaches, stop and report; neither failed. The split's history starts at the commit that created
-`packages/core`: earlier `lib/` history (with pre-scrub fixtures) is not published.
+Chosen: c) + the snapshot sync. `git subtree split` was the first choice and was dropped the same day by the owner's
+decision of 2026-12-10 («Так, з чистого»): it republishes every app commit that touched `packages/core` with its
+message, author and date, and those messages name owner decisions, research folders and the keeper bot. Rewriting the
+split's messages and authors would still publish the app's commit dates and granularity. s0/git-publish-subdir-action
+is the closest ready-made snapshot tool (fixed message, author, deploy key, tags), but it hands the write key to
+third-party code last released in 2022 and was not shown to check its result against the source tree; our own steps
+check that tree and never force. Stop rule used: if `next build` or vitest resolution had failed
+structurally with two different approaches, stop and report; neither failed. No app history is published: the public
+history starts with `Open core 0.1.0`, and the earlier `lib/` and `packages/core` history (with pre-scrub fixtures)
+stays private.
