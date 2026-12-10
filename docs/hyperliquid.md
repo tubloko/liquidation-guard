@@ -9,7 +9,7 @@ the Telegram alerts pick them up. Code: `lib/address.ts`, `lib/hyperliquid/*` (a
 `scripts/hyperliquid-check.ts`.
 
 **Actions (2026-12-10):** Add margin and Reduce, signed in the owner's EVM wallet: [docs/hyperliquid-actions.md](hyperliquid-actions.md)
-(most wallets refuse Hyperliquid's order signatures; read that first). Each row also links the market's trade page; the
+(MetaMask / Rabby refuse Hyperliquid's order signatures, so they approve a one-time key; read that first). Each row also links the market's trade page; the
 page header links the Hyperliquid explorer. Solana venues are never queried for an EVM address, and Hyperliquid is
 never asked about a Solana wallet.
 
