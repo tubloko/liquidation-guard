@@ -19,6 +19,7 @@ import SiteAnalytics from "@/components/SiteAnalytics";
 import { ButtonLink } from "@/components/ui/Button";
 import Feedback from "@/components/feedback/Feedback";
 import FeedbackLink from "@/components/feedback/FeedbackLink";
+import PulseChip from "@/components/pulse/PulseChip";
 
 const sans = Geist({ subsets: ["latin"], variable: "--font-sans-loaded", display: "swap" });
 const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-mono-loaded", display: "swap" });
@@ -68,6 +69,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               </ButtonLink>
               <WalletsLink />
               <div className="ml-auto flex items-center gap-1">
+                <PulseChip place="header" className="mr-1" />
                 <FeedbackLink place="header" />
                 <MarkTicker className="mr-1" />
                 <RpcSettingsButton header />

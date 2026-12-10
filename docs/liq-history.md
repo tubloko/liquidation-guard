@@ -90,6 +90,9 @@ side?, sizeUsd, penaltyUsd, move?, kind, source }`. `id` = first 16 hex of sha25
 deduplicate, no signature or account in the file; the workflow's address check refuses any 32+ base58 string. The
 strip and the API say when a venue's 24-h coverage (decoded / listed) is below 98%.
 
+Next to it the collector writes `liquidations/series.json`: 10-min totals (count, USD size) per scope for the market
+pulse, 8 days, every new event counted before the per-venue cap drops it (lib/pulse/series.ts, docs/market-pulse.md).
+
 ## Before / after release
 
 - Now (branch only): the card works on any deployment of this branch (it reads chain and the venues directly); the strip

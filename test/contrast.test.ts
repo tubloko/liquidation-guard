@@ -75,6 +75,15 @@ describe.each([["dark", dark], ["light", light]] as const)("contrast, %s theme",
   it("existing level badges are at least 4:1 (Safe in the light theme is the lowest)", () => {
     for (const lvl of ["--safe", "--liquidated"]) expect(contrast(c(lvl), mix(c(lvl), c("--surface"), 0.13)), `${lvl} badge`).toBeGreaterThanOrEqual(4);
   });
+  it("the market pulse chip (ChipButton level): ink text AA and the level icon 3:1 on its tint over the header", () => {
+    for (const lvl of ["--risk", "--liquidated"]) {
+      for (const p of [0.16, 0.24]) {
+        const bg = mix(c(lvl), c("--bg"), p);
+        expect(contrast(c("--text"), bg), `${lvl} ${p} text`).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(c(lvl), bg), `${lvl} ${p} icon`).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
   it("--faint is decoration only: it is below AA on a card, so card text must not use it", () => {
     expect(contrast(c("--faint"), c("--surface"))).toBeLessThan(4.5);
     const cardCss = css.slice(css.indexOf("/* ---- Waterline: card shell"), css.indexOf("/* ---- reduced motion"));

@@ -85,6 +85,15 @@ export default function MethodPage() {
       <p>The strip on the map lists the latest liquidations across venues, with no wallet, account or transaction. A collector reads Solana about every 10 minutes. Jupiter Perps: the positions closed since the last run, each checked for the liquidation event. Kamino, marginfi and Jupiter Lend: every successful transaction of the program, decoded as above. Jupiter Lend repaid amounts are valued for stablecoin and SOL debt; penalty = repaid × the vault&apos;s liquidation penalty. GMTrade comes from its indexer. Hyperliquid has no market-wide liquidation list in its API and is not included.</p>
       <p>Size is the position closed (perps) or the debt repaid (lending). &ldquo;From entry&rdquo; is the execution price against the position&apos;s entry price. If the collector could not decode every transaction of a venue in the last 24 h, the strip says the counts may be low.</p>
 
+      <h2 id="pulse">Market pulse</h2>
+      <p>The &ldquo;Market&rdquo; chip in the header (on phones: the map and home page) sums up the last hour across SOL, BTC and ETH as Calm, Active or Hot. It uses aggregates only: no wallet or position. It refreshes every few minutes.</p>
+      <ul>
+        <li><b>Liquidations</b>: the size liquidated in the last hour on the venues of the Latest liquidations strip (Hyperliquid is not included), against the usual hour: the median hourly total of the 7 days before. <b>Hot</b> at 3× the usual hour and at least $2M; <b>Active</b> at 2× and at least $1M. Until a day of history exists, the lines are $3M and $1.5M.</li>
+        <li><b>Price</b>: the move of SOL, BTC or ETH over the stored ~10-minute marks. <b>Hot</b> at 5% in 1 h; <b>Active</b> at 2.5% in 1 h or 10% in 24 h.</li>
+        <li>The level is the higher of the two, held for three readings (about 30 minutes) so it does not flicker. A total marked &ldquo;≥&rdquo; is a lower bound: a venue was not read for part of the hour.</li>
+        <li>Nearest wall: the closest of the map&apos;s five biggest walls ahead of the mark. Replay: the map from the start of the previous hour, run along the price since.</li>
+      </ul>
+
       <h2 id="refresh">Refresh</h2>
       <p>Positions refresh every 20 s and Jupiter marks every 5 s, while the tab is visible. New borrow positions appear within about 5 minutes (Retry lists them now). The map is collected about every 10 minutes; its age is shown when it is stale.</p>
 

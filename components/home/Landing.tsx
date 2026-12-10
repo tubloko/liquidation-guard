@@ -6,6 +6,7 @@ import { useTransitionRouter } from "@/components/ui/RouteTransition";
 import { useEffect, useRef } from "react";
 import AddressInput from "@/components/wallet/AddressInput";
 import HeroMap from "@/components/map/HeroMap";
+import PulseChip from "@/components/pulse/PulseChip";
 import SweepStory from "./SweepStory";
 import { DistanceBar } from "@/components/ui/risk";
 import { ArrowRight, Clock, Code, Layers, Lock, Shield } from "@/components/ui/icons";
@@ -81,6 +82,7 @@ export default function Landing({ examples, displayClass }: { examples: ExampleW
       <div className="progress" aria-hidden />
       <section className="hero">
         <div className="flex min-w-0 flex-col gap-5">
+          <PulseChip place="page" className="self-start" />
           <p className="eyebrow rise flex items-center gap-2">
             <span className="live-dot" data-live="true" /> Jupiter Perps + Phoenix · Solana · Hyperliquid
           </p>
