@@ -10,8 +10,9 @@ const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).jo
 export function Chip({ className, ...rest }: ComponentPropsWithRef<"span">) {
   return <span className={cx("chip", className)} {...rest} />;
 }
-export function ChipButton({ className, ...rest }: ComponentPropsWithRef<"button">) {
-  return <button className={cx("chip", className)} {...rest} />;
+/** `level` tints the chip with a risk colour (the market pulse in the header); its text stays ink. */
+export function ChipButton({ className, level, ...rest }: { level?: RiskLevel } & ComponentPropsWithRef<"button">) {
+  return <button className={cx("chip", className)} data-level={level} {...rest} />;
 }
 
 // ---- Badge: a state the user must notice. level sets the colour (data-level); none = neutral (muted) -------------

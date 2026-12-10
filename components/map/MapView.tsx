@@ -25,6 +25,8 @@ import { walls } from "@/lib/data/walls";
 import type { HistoryView } from "@/lib/data/historyUrl";
 import type { HistoryFrame } from "./MapHistory";
 
+import PulseChip from "@/components/pulse/PulseChip";
+
 // The history bar (scrubber, replay, share) is its own chunk, loaded when opened.
 // Latest liquidations strip: its own small chunk, polled every 2 min (components/map/LiqFeedStrip.tsx).
 const LiqFeedStrip = dynamic(() => import("./LiqFeedStrip"), { ssr: false });
@@ -82,7 +84,10 @@ export default function MapView({ symbol, waitlistEnabled = false, initial }: { 
           <p className="eyebrow">Jupiter Perps · {symbol}</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">Liquidation map</h1>
         </div>
-        <Segmented mode="nav" label="Market" value={symbol} options={SYMBOLS.map((s) => ({ value: s, label: s, href: `/map/${s}` }))} />
+        <div className="flex flex-wrap items-center gap-2">
+          <PulseChip place="page" />
+          <Segmented mode="nav" label="Market" value={symbol} options={SYMBOLS.map((s) => ({ value: s, label: s, href: `/map/${s}` }))} />
+        </div>
       </div>
 
       {!m && map.loading && <MapSkeleton />}

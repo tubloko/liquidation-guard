@@ -50,7 +50,7 @@ the same Radix dependencies plus a second class vocabulary next to ours.
 | `Fab` | same | none: the one floating action button (Feedback), primary lg pill, fixed bottom-right above the safe area, `--elev-3`, hidden while any `aria-modal` dialog or sheet is open and in print | `.fab` |
 | `ButtonLink` | same | as Button + `href`; "/…" → `TLink` (view transition), `transition={false}` → plain `next/link`, other hrefs → `<a>` | same |
 | `buttonClass()` | same | the class list, only for an element that is neither a button nor a link (the connected-wallet label) | same |
-| `Chip`, `ChipButton` | `components/ui/primitives.tsx` | static label / small inline action | `.chip` |
+| `Chip`, `ChipButton` | `components/ui/primitives.tsx` | static label / small inline action; ChipButton `level` (watch · danger …): level tint, ink text, icon in the level colour (the market pulse chip) | `.chip`, `button.chip[data-level]` |
 | `Badge` | same | `level`: safe · watch · danger · liquidated · unknown; none = neutral | `.badge` (+ `data-level`) |
 | `Pill` | same | `side`: long · short | `.pill`, `-long`, `-short` |
 | `LevelBox` | same | `level`, `as`: div · li | `.lvl-box`: level-coloured state outline + tint (was five copies of an inline style) |

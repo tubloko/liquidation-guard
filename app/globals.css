@@ -613,6 +613,10 @@ body {
 }
 button.chip { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); cursor: pointer; }
 button.chip:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 13%, transparent); }
+/* a chip carrying a level (ChipButton level: the market pulse): level tint, ink text, the icon in the level colour */
+button.chip[data-level] { background: color-mix(in srgb, var(--lvl) 16%, transparent); }
+button.chip[data-level]:hover:not(:disabled) { background: color-mix(in srgb, var(--lvl) 24%, transparent); }
+button.chip[data-level] > svg { color: var(--lvl); flex: none; }
 /* toggle chip (ToggleChip): a multi-select option, 30 px for touch; pressed = selected-state outline + accent tint */
 .chip.chip-toggle { height: 30px; padding: 0 12px; font-size: 13px; }
 .chip.chip-toggle[aria-pressed="true"] {

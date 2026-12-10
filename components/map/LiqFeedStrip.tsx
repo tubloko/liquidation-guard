@@ -2,7 +2,7 @@
 // "Latest liquidations" strip on /map/<symbol>: the newest liquidations across venues from the collector's feed
 // (lib/liqHistory/feed.ts), this market's first, plus the 24 h count, size and penalties. Who-agnostic: the feed holds
 // no wallet, account or transaction. Hidden while the feed file does not exist yet (before the collector writes it).
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { usePolling } from "@/lib/hooks/usePolling";
 import { DATA_BASE_URL } from "@/lib/data/fetchMap";
 import { coverage, FEED_FILE, FEED_VENUES, parseFeed, totals, touches, type FeedEvent, type LiqFeed } from "@/lib/liqHistory/feed";
@@ -12,6 +12,7 @@ import { Surface } from "@/components/ui/Surface";
 import InfoPopover from "@/components/ui/InfoPopover";
 import { Alert, Flame } from "@/components/ui/icons";
 import { Badge, Pill, Segmented } from "@/components/ui/primitives";
+import { FEED_ANCHOR } from "@/lib/pulse/links";
 
 const SHOWN = 8;
 const STALE_MS = 60 * 60_000;
@@ -63,6 +64,12 @@ export default function LiqFeedStrip({ symbol }: { symbol: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [feed, scope, symbol, Math.floor(now / 60_000)]);
 
+  // The pulse panel links here (/map/<M>#latest-liquidations); the strip arrives after the page, so scroll once it does.
+  const ready = !!feed;
+  useEffect(() => {
+    if (ready && window.location.hash === `#${FEED_ANCHOR}`) document.getElementById(FEED_ANCHOR)?.scrollIntoView({ block: "start" });
+  }, [ready]);
+
   if ((!feed && p.error === MISSING) || (!feed && !p.error)) return null;
   if (!feed)
     return (
@@ -72,7 +79,7 @@ export default function LiqFeedStrip({ symbol }: { symbol: string }) {
     );
   const age = now - Date.parse(feed.generatedAt);
   return (
-    <Surface as="section" aria-labelledby="liqfeed-title" data-testid="liqfeed">
+    <Surface as="section" id={FEED_ANCHOR} aria-labelledby="liqfeed-title" data-testid="liqfeed" className="scroll-mt-20">
       <div className="wcard-b gap-2 pt-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1.5">
