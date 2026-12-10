@@ -53,6 +53,28 @@ export function distanceToLiq(side: "long" | "short", mark: number, liq: number)
   return side === "long" ? (mark - liq) / mark : (liq - mark) / mark;
 }
 
+/** What crediting `amount` (token base units) of collateral at `tokenPriceUsd` does (≈: the keeper prices it at fill).
+ *  The add-collateral sheet's live preview. */
+export interface AddPreview {
+  addedUsd: number;
+  liqBefore: number;
+  liqAfter: number;
+  distBefore: number;
+  distAfter: number;
+  collateralAfterUsd: number;
+  leverageAfter: number;
+}
+
+export function previewAdd(s: { core: PositionCore; custody: PriceCustody; collateralCustody: RateCustody }, amount: bigint, decimals: number, tokenPriceUsd: number, mark: number, nowSec: number): AddPreview {
+  const addedUsd = (Number(amount) / 10 ** decimals) * tokenPriceUsd;
+  const delta = BigInt(Math.floor(addedUsd * 1e6));
+  const before = liquidationPrice(s.core, s.custody, s.collateralCustody, { nowSec: BigInt(nowSec) });
+  const after = liquidationPrice(s.core, s.custody, s.collateralCustody, { nowSec: BigInt(nowSec), collateralDeltaUsd: delta });
+  const lb = Number(before.liquidationPrice) / 1e6, la = Number(after.liquidationPrice) / 1e6;
+  const collAfter = Number(s.core.collateralUsd + delta) / 1e6;
+  return { addedUsd, liqBefore: lb, liqAfter: la, distBefore: distanceToLiq(s.core.side, mark, lb), distAfter: distanceToLiq(s.core.side, mark, la), collateralAfterUsd: collAfter, leverageAfter: Number(s.core.sizeUsd) / 1e6 / collAfter };
+}
+
 /** Collateral (USD x1e6) to add so the liquidation price moves to `targetLiq`. Inverse algebra; unverified on chain. */
 export function collateralForTargetLiq(p: PositionCore, custody: PriceCustody, collateralCustody: RateCustody, targetLiq: bigint, o: LiqOpts = {}): bigint {
   const base = liquidationPrice(p, custody, collateralCustody, { ...o, collateralDeltaUsd: 0n });

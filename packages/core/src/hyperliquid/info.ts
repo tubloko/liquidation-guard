@@ -127,6 +127,8 @@ export interface AssetCtx {
   funding: number | null;
   oraclePx: number | null;
   markPx: number | null;
+  /** Size decimals of the market (its lot), when listed. */
+  szDecimals?: number;
 }
 export interface HlMeta { dex: string; assets: Record<string, AssetCtx> }
 
@@ -165,6 +167,7 @@ export function parseMeta(raw: unknown, dex: string): HlMeta {
       funding: safe(c.funding),
       oraclePx: safe(c.oraclePx),
       markPx: safe(c.markPx),
+      ...(typeof a.szDecimals === "number" && Number.isInteger(a.szDecimals) && a.szDecimals >= 0 && a.szDecimals <= 10 ? { szDecimals: a.szDecimals } : null),
     };
   });
   return { dex, assets };

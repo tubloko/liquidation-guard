@@ -22,6 +22,7 @@ import { WarnLine } from "@/components/ui/InfoPopover";
 import { Bell, Expand, External, Eye, Plus, Reset, Spinner, Wallet } from "@/components/ui/icons";
 import { WalletDot, walletName } from "@/components/watchlist/WalletChip";
 import LiqCostLine from "@/components/ui/LiqCostLine";
+import DeRiskLine, { type DeRiskProps } from "@/components/cockpit/DeRiskLine";
 
 /** What the alert link resolved to (Cockpit: resolveAlertFocus). `id` is the row id when the position is open. */
 export interface PhoneAlert {
@@ -46,6 +47,10 @@ export interface PhoneViewProps {
   marksError?: string;
   onRetry: () => void;
   onFullView: () => void;
+  /** Jupiter / Hyperliquid reduce (the de-risk line's reduce option). */
+  onReduce?: (id: string) => void;
+  /** The top position's de-risk line (lib/derisk/lines.ts), when it is closer than the target. */
+  derisk?: DeRiskProps;
 }
 
 const NO_SOL_TRIGGER: Partial<Record<NonNullable<PhoneItem["trigger"]>, string>> = { jlp: "JLP leg", "no-sol-leg": "no SOL leg", hedged: "SOL on both sides" };
@@ -112,7 +117,7 @@ export default function PhoneView(p: PhoneViewProps) {
         </div>
       )}
 
-      {state === "ready" && top && <Top item={top} fromAlert={fromAlert} head={head} noWallet={noWallet} links={env.links} onAdd={p.onAdd} onLend={p.onLend} />}
+      {state === "ready" && top && <Top item={top} fromAlert={fromAlert} head={head} noWallet={noWallet} links={env.links} onAdd={p.onAdd} onLend={p.onLend} onReduce={p.onReduce} derisk={p.derisk} />}
 
       {state === "ready" && p.marksError && <WarnLine>Jupiter mark prices unavailable: distances are not shown.</WarnLine>}
       {state === "ready" && p.incomplete && (
@@ -159,7 +164,7 @@ export default function PhoneView(p: PhoneViewProps) {
   );
 }
 
-function Top({ item, fromAlert, head, noWallet, links, onAdd, onLend }: { item: PhoneItem; fromAlert: boolean; head: React.RefObject<HTMLHeadingElement | null>; noWallet: boolean; links: WalletBrowseLink[]; onAdd: (id: string) => void; onLend: (id: string) => void }) {
+function Top({ item, fromAlert, head, noWallet, links, onAdd, onLend, onReduce, derisk }: { item: PhoneItem; fromAlert: boolean; head: React.RefObject<HTMLHeadingElement | null>; noWallet: boolean; links: WalletBrowseLink[]; onAdd: (id: string) => void; onLend: (id: string) => void; onReduce?: (id: string) => void; derisk?: DeRiskProps }) {
   const level = levelOf(item);
   const act = primaryAction(item, noWallet);
   const [browse, setBrowse] = useState(false);
@@ -202,6 +207,9 @@ function Top({ item, fromAlert, head, noWallet, links, onAdd, onLend }: { item: 
           </div>
         )}
         <LiqCostLine cost={item.liqCost} />
+        {derisk && derisk.lines.get(item.id) && (
+          <DeRiskLine id={item.id} line={derisk.lines.get(item.id)!} derisk={derisk} open={item.kind === "lending" ? { lend: item.action ? onLend : undefined } : { add: item.action ? onAdd : undefined, reduce: item.action ? onReduce : undefined }} />
+        )}
         {act?.kind === "sheet" && (
           <Button variant="primary" size="lg" className="w-full" onClick={open} data-testid="phone-action">
             {act.preview ? <Eye size={15} /> : <Plus size={15} />} {act.label}

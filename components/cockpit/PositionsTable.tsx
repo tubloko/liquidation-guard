@@ -9,7 +9,7 @@
 //   mine     -> "Add collateral" (the sheet asks to switch the extension to that account, then continues)
 //   watch    -> "Preview" (simulation only; signing needs the owner to connect)
 // Hyperliquid rows: "Add margin" + "Reduce" for the owner (EVM wallet), "Preview" for anyone else, and the market link.
-import { memo } from "react";
+import { Fragment, memo } from "react";
 import type { UnifiedPosition } from "@kroklabs/core/risk-core/types";
 import type { SideSum } from "@kroklabs/core/map/queries";
 import type { WalletAccess, WalletTag } from "@/lib/watchlist/types";
@@ -20,6 +20,10 @@ import { Bell, External, Eye, Flame, Plus } from "@/components/ui/icons";
 import { WalletChip } from "@/components/watchlist/WalletChip";
 import { Badge } from "@/components/ui/primitives";
 import { Button, ButtonLink } from "@/components/ui/Button";
+import dynamic from "next/dynamic";
+import type { DeRiskProps } from "./DeRiskLine";
+// Shown only once the de-risk math (loaded after the page) has a line for a row: fetched with it.
+const DeRiskLine = dynamic(() => import("./DeRiskLine"), { ssr: false });
 
 export type Row = UnifiedPosition & { ahead: SideSum | null; aheadAt?: string; wallet?: WalletTag };
 
@@ -53,6 +57,8 @@ interface Props {
   showWallet?: boolean;
   /** Position to mark (the one an alert link pointed at). */
   highlightId?: string | null;
+  /** De-risk lines under the rows closer than the target (lib/derisk/lines.ts). */
+  derisk?: DeRiskProps;
 }
 
 const pnlClass = (v: number | null) => (v === null || v === 0 ? "" : v > 0 ? "text-long" : "text-short");
@@ -210,7 +216,7 @@ const PositionRow = memo(
   (a, b) => a.focused === b.focused && a.addable === b.addable && a.access === b.access && a.showWallet === b.showWallet && a.onAddCollateral === b.onAddCollateral && a.onReduce === b.onReduce && a.onAlert === b.onAlert && rowSig(a.r) === rowSig(b.r),
 );
 
-export default function PositionsTable({ rows, onAddCollateral, onReduce, canAdd, access = "watch", onAlert, showWallet = false, highlightId = null }: Props) {
+export default function PositionsTable({ rows, onAddCollateral, onReduce, canAdd, access = "watch", onAlert, showWallet = false, highlightId = null, derisk }: Props) {
   return (
     <section aria-label="Positions" className="pos-wrap">
       <table className="pos" role="table">
@@ -232,7 +238,19 @@ export default function PositionsTable({ rows, onAddCollateral, onReduce, canAdd
         <tbody role="rowgroup">
           {rows.map((r) => {
             // Explicit ARIA roles: the stacked layout changes `display`, which would otherwise drop table semantics.
-            return <PositionRow key={r.id} r={r} focused={r.id === highlightId} addable={canAdd ? canAdd(r) : true} access={access} showWallet={showWallet} onAddCollateral={onAddCollateral} onReduce={onReduce} onAlert={onAlert} />;
+            const line = derisk?.lines.get(r.id);
+            return (
+              <Fragment key={r.id}>
+                <PositionRow r={r} focused={r.id === highlightId} addable={canAdd ? canAdd(r) : true} access={access} showWallet={showWallet} onAddCollateral={onAddCollateral} onReduce={onReduce} onAlert={onAlert} />
+                {line && derisk && (
+                  <tr role="row" className="derisk" data-level={riskLevel(r.state, r.distance)}>
+                    <td role="cell" colSpan={9}>
+                      <DeRiskLine id={r.id} line={line} derisk={derisk} open={{ add: onAddCollateral, reduce: onReduce }} />
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            );
           })}
         </tbody>
       </table>

@@ -22,8 +22,9 @@ import { hyperliquidLiqCost } from "@kroklabs/core/risk-core/liqCost";
 import type { WalletTag, WalletSummary, WalletLoad } from "../watchlist/types";
 import type { Watched } from "../alerts/crossing";
 import { fmtPrice } from "../format";
-import type { MarginTier } from "./api";
+import type { HlPosition, MarginTier } from "./api";
 import type { HlReadPosition, HlWallet } from "@kroklabs/core/hyperliquid/wallet";
+import type { HlPos } from "@kroklabs/core/hyperliquid/act/math";
 
 export const HL_APP = "https://app.hyperliquid.xyz";
 /** Where the position is managed: the market's trade page (HIP-3 names keep their dex prefix). */
@@ -52,6 +53,16 @@ export function maintenanceMargin(ntl: number, tiers: MarginTier[]): { mm: numbe
     prevRate = r;
   });
   return { mm: ntl * rate - d, rate };
+}
+
+/** Hyperliquid's numbers for one position, as the action preview math takes them (the sheet's fresh read and the
+ *  de-risk line use this one function). */
+export function hlPos(p: HlPosition, tiers: MarginTier[]): HlPos {
+  const size = Math.abs(p.szi);
+  const mark = p.positionValue / size;
+  const liq = p.liquidationPx !== null && p.liquidationPx > 0 ? p.liquidationPx : null;
+  const l = maintenanceMargin((liq ?? mark) * size, tiers).rate;
+  return { side: p.szi > 0 ? "long" : "short", size, mark, liq, l: Number.isFinite(l) ? l : 1 / (2 * p.maxLeverage), margin: p.marginMode };
 }
 
 export const PM_WHY = "Portfolio margin: Hyperliquid liquidates on the account's margin ratio, so this price is an estimate";

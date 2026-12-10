@@ -8,7 +8,7 @@
 // The same instruction and accounts as Jupiter's own perps-api builder and 21 observed mainnet requests; Jupiter's
 // keeper executes it (decreasePosition4) and closes the request (closePositionRequest3). Nothing else. Never signs.
 import { ComputeBudgetProgram, PublicKey, SystemProgram, TransactionInstruction, TransactionMessage, VersionedTransaction } from "@solana/web3.js";
-import { ASSOCIATED_TOKEN_PROGRAM_ID, DEFAULT_CU_LIMIT, DEFAULT_CU_PRICE_MICROLAMPORTS, EVENT_AUTHORITY, PERPS_PROGRAM_ID, REDUCE_MAX_FRACTION, TOKEN_PROGRAM_ID, WSOL_MINT } from "./constants.ts";
+import { ASSOCIATED_TOKEN_PROGRAM_ID, DEFAULT_CU_LIMIT, DEFAULT_CU_PRICE_MICROLAMPORTS, EVENT_AUTHORITY, MIN_REDUCE_USD, PERPS_PROGRAM_ID, REDUCE_MAX_FRACTION, TOKEN_PROGRAM_ID, WSOL_MINT } from "./constants.ts";
 import { PROGRAM, ataAddress, perpetualsPda, type PositionRef } from "./build.ts";
 import { encodeCreateDecreasePositionMarketRequest, type Side } from "./encode.ts";
 
@@ -106,8 +106,7 @@ export function reduceSlippageBound(side: Side, mark: number, fraction: number):
   return BigInt(Math.round(p * 1e6));
 }
 
-/** Smallest size a reduce may close, USD x1e6 (below this the fee rounding dominates). */
-export const MIN_REDUCE_USD = 1_000_000n;
+export { MIN_REDUCE_USD };
 
 /** Size to close for a share of the position (0 < fraction <= REDUCE_MAX_FRACTION), USD x1e6, floored. */
 export function sizeForFraction(sizeUsd: bigint, fraction: number): bigint {
