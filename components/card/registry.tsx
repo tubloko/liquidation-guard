@@ -14,7 +14,10 @@ import AlertsCard from "@/components/cards/AlertsCard";
 import WalletsCard from "@/components/cards/WalletsCard";
 import { BorrowPositionsCard, LendingLevelsCard } from "@/components/cards/LendingCards";
 import { CollateralCard, ProAlertsCard, TrustCard } from "@/components/cards/MiscCards";
-import { LiqHistoryCard } from "@/components/cards/LiqHistoryCard";
+import dynamic from "next/dynamic";
+
+// Opt-in card: its own chunk, loaded only when it is on the board.
+const LiqHistoryCard = dynamic(() => import("@/components/cards/LiqHistoryCard").then((m) => m.LiqHistoryCard), { ssr: false });
 
 const COMPONENTS: Record<CardId, ComponentType<CardSlot>> = {
   closest: ClosestCard,
