@@ -9,6 +9,7 @@ import { useAskContext, type AskOpen } from "@/lib/ask/bus";
 import { ASK_NAME } from "@/lib/ask/shared";
 import AskPanel from "./AskPanel";
 import AskDust from "./AskDust";
+import type { AskOpenNow } from "./copy";
 import { Sparkle } from "@/components/ui/icons";
 import type { LoginProviders } from "./AskLogin";
 
@@ -44,7 +45,7 @@ export default function AskShell({ request, login, onClose }: { request: AskOpen
       <AskDust n={3} />
     </h2>
   );
-  const body = <AskPanel key={request.n} context={ctx} initialQuestion={request.question} focusRowId={request.rowId} login={login} onClose={onClose} />;
+  const body = <AskPanel key={request.n} context={ctx} initialQuestion={request.question} focusRowId={request.rowId} autoSend={(request as Partial<AskOpenNow>).send === true} login={login} onClose={onClose} />;
   const shell = wide ? (
     <Drawer labelledBy="ask-title" heading={heading} onClose={onClose} data-testid="ask-drawer">
       {body}

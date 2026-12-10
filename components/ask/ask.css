@@ -130,8 +130,7 @@
 }
 [data-ask="chip"]:hover svg { transform: rotate(90deg) scale(1.15); }
 [data-ask="chip-text"],
-[data-ask="title-text"],
-[data-ask="prompt-name"] {
+[data-ask="title-text"] {
   background: linear-gradient(120deg, var(--ai-from), var(--ai-to));
   -webkit-background-clip: text;
   background-clip: text;
@@ -289,7 +288,7 @@
 [data-ask="login-open"]::before { content: "✦"; }
 [data-ask="login-open"]:hover:not(:disabled) { color: var(--ai-to); background: color-mix(in srgb, var(--ai-to) 12%, transparent); }
 
-/* ---- the Ask line on the home page (AskPrompt): looks like a field, opens the panel ------------------------------- */
+/* ---- the Ask line on the home page (AskPrompt): a real field; Enter or the button opens the panel and sends ------- */
 [data-ask="prompt"] {
   position: relative;
   display: flex;
@@ -302,26 +301,42 @@
   border-radius: 11px;
   background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(120deg, var(--ai-from), var(--ai-to)) border-box;
   box-shadow: 0 10px 30px -14px var(--ai-glow);
-  color: var(--muted);
-  font-size: 15px;
-  text-align: left;
-  cursor: pointer;
-  transition: box-shadow var(--t-base) var(--ease-out), transform var(--t-fast) var(--ease-out);
+  transition: box-shadow var(--t-base) var(--ease-out);
 }
-[data-ask="prompt"]:hover { box-shadow: 0 12px 36px -10px var(--ai-glow); transform: translateY(-1px); }
+[data-ask="prompt"]:hover { box-shadow: 0 12px 36px -10px var(--ai-glow); }
+[data-ask="prompt"]:focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ai-to) 22%, transparent), 0 12px 36px -10px var(--ai-glow); }
 [data-ask="prompt"] > svg { flex: none; color: var(--ai-to); }
-[data-ask="prompt-text"] { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-[data-ask="prompt-name"] { font-weight: 600; }
+[data-ask="prompt-input"] {
+  min-width: 0;
+  flex: 1;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-size: 15px;
+}
+[data-ask="prompt-input"]::placeholder { color: var(--muted); opacity: 1; }
+/* the ring is on the whole line (focus-within above) */
+[data-ask="prompt-input"]:focus,
+[data-ask="prompt-input"]:focus-visible { outline: none; }
+/* phones: 16 px, so the browser does not zoom into the field */
+@media (max-width: 639px) {
+  [data-ask="prompt-input"] { font-size: 16px; }
+}
 [data-ask="prompt-go"] {
   display: inline-flex;
   flex: none;
   align-items: center;
   height: 34px;
   padding: 0 12px;
+  border: 0;
   border-radius: 8px;
   font-size: 13px;
   font-weight: 600;
+  cursor: pointer;
+  transition: opacity var(--t-fast), filter var(--t-fast);
 }
+[data-ask="prompt-go"]:hover:not(:disabled) { filter: brightness(1.07); }
 
 @keyframes ask-twinkle {
   0%, 100% { opacity: 0; transform: scale(0.2) rotate(0deg); }

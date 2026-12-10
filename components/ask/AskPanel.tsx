@@ -46,10 +46,12 @@ function highlightRow(rowId: string) {
   setTimeout(() => el.removeAttribute("data-ask-hit"), isReducedMotion() ? 1200 : 1800);
 }
 
-export default function AskPanel({ context, initialQuestion, focusRowId, login = null, onClose }: {
+export default function AskPanel({ context, initialQuestion, focusRowId, autoSend = false, login = null, onClose }: {
   context: AskContext;
   initialQuestion?: string;
   focusRowId?: string;
+  /** The question was typed elsewhere (the home page line): send it once on mount, as if Ask was pressed here. */
+  autoSend?: boolean;
   /** The sign-in providers this deployment has (null: no sign-in). */
   login?: LoginProviders | null;
   onClose?: () => void;
@@ -117,6 +119,15 @@ export default function AskPanel({ context, initialQuestion, focusRowId, login =
     );
     setConsent(false); // consent is per question: the next one starts unticked again
   };
+
+  // A question typed on the home page: sent once, through send() above (no second request path). The timer makes it
+  // one send under React's development double-mount, and it runs after the mount effect that focuses the field.
+  useEffect(() => {
+    if (!autoSend || !(initialQuestion ?? "").trim()) return;
+    const id = setTimeout(() => void send(), 0);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per mount: the panel is re-keyed per request
+  }, []);
 
   const busy = phase.k === "asking";
   const chips = phase.k === "idle" && !question ? chipsFor(context, positions[0]) : [];

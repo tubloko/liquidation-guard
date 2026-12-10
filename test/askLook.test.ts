@@ -192,3 +192,37 @@ describe("Ask copy: wider than liquidations", () => {
     expect(sets.flat().some((q) => /funding|stablecoin|cascade/.test(q))).toBe(true);
   });
 });
+
+describe("Ask line on the home page: a real field that sends through the panel", () => {
+  const prompt = read("components/ask/AskPrompt.tsx");
+  const panel = read("components/ask/AskPanel.tsx");
+  it("one request path: only the panel calls the stream reader; the home line only raises the open event", () => {
+    const callers = files(path.join("components"), /\.tsx?$/).filter((f) => /askStream\(|fetch\(["'`]\/api\/ask["'`]/.test(read(f)));
+    expect(callers).toEqual([path.join("components", "ask", "AskPanel.tsx")]);
+    expect(panel.match(/askStream\(/g)).toHaveLength(1);
+    expect(prompt).not.toMatch(/fetch\(|askStream/);
+    expect(prompt).toContain("askNow(q)");
+    expect(read("components/ask/copy.ts")).toMatch(/CustomEvent<AskOpenNow>\(ASK_OPEN_EVENT, \{ detail: \{ question, send: true \} \}\)/);
+  });
+  it("the panel sends an arriving question once, with its own send(), and never an empty one", () => {
+    expect(read("components/ask/AskShell.tsx")).toContain("autoSend={(request as Partial<AskOpenNow>).send === true}");
+    expect(panel).toMatch(/if \(!autoSend \|\| !\(initialQuestion \?\? ""\)\.trim\(\)\) return;\s*const id = setTimeout\(\(\) => void send\(\), 0\);\s*return \(\) => clearTimeout\(id\);/);
+  });
+  it("same limit and counter as the panel; an empty line is not sent; no wallet is attached there", () => {
+    expect(prompt).toContain("maxLength={QUESTION_MAX}");
+    expect(prompt).toContain("{value.length} / {QUESTION_MAX}");
+    expect(read("components/ask/AskField.tsx")).toContain("{value.length} / {QUESTION_MAX}");
+    expect(prompt).toMatch(/if \(!q\) return void input\.current\?\.focus\(\);/);
+    expect(prompt).toContain('enterKeyHint="send"');
+    expect(prompt.replace(/^\s*\/\/.*$/gm, "")).not.toMatch(/wallet|kamino|consent/i);
+    expect(panel).toContain("const [consent, setConsent] = useState(false);");
+  });
+  it("header: with Ask on, the pill is the first item of the right-side group, before the market chip", () => {
+    const layout = read("app/layout.tsx");
+    const group = layout.slice(layout.indexOf('<div className="ml-auto flex items-center gap-1">'), layout.indexOf("</nav>"));
+    expect(group.indexOf("<AskEntry")).toBeGreaterThan(-1);
+    expect(group.indexOf("<AskEntry")).toBeLessThan(group.indexOf("<PulseChip"));
+    expect(group.slice(0, group.indexOf("<AskEntry")).replace(/\{\/\*[\s\S]*?\*\/\}/g, "")).not.toMatch(/<[A-Z]/);
+    expect(group).toContain('{!ask && <FeedbackLink place="header" />}');
+  });
+});

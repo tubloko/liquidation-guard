@@ -75,8 +75,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               </ButtonLink>
               <WalletsLink />
               <div className="ml-auto flex items-center gap-1">
-                <PulseChip place="header" className="mr-1" />
-                {ask ? <AskEntry login={loginProviders(process.env)} /> : <FeedbackLink place="header" />}
+                {/* Ask first in the group (owner 2026-12-10), before the market chip; off, Feedback keeps its place. */}
+                {ask && <AskEntry login={loginProviders(process.env)} />}
+                <PulseChip place="header" className={ask ? "mx-1" : "mr-1"} />
+                {!ask && <FeedbackLink place="header" />}
                 <MarkTicker className="mr-1" />
                 <RpcSettingsButton header />
                 {/* With Ask on, phones below 420 px keep the header switcher's room for Ask; the footer picker stays. */}
