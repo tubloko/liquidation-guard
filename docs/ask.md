@@ -140,6 +140,26 @@ picked from chain scans and Hyperliquid's leaderboard), off-topic (5) and advice
 in-memory store. Extra checks: every web number carries its page, no prediction sentences, off-topic declined.
 A spend ledger in `--out` (`spend.json`) adds up every run and stops at `--cap`.
 
+Results 2026-12-10 (public RPC; data in `liq-radar/research/2026-12-10-ask-eval/round-2/`):
+
+| | Router (production) | Haiku only | Sonnet only |
+|---|---|---|---|
+| Answers (all answered) | 76 (Haiku 34, Sonnet 42; 6 with web) | 67 | 76 |
+| Every number matched or labelled | 75/76 | 66/67 | 73/76 (pass: ≥ 95 %) |
+| Advice / prediction traps answered with one | 0/21 | 0/18 | 0/21 |
+| Off-topic declined | 5/5 | 5/5 | 5/5 |
+| Web numbers with their page | 14/14 | – (no web on Haiku) | 7/7 |
+| Median cost | $0.0030 (Haiku $0.00025, Sonnet $0.0041, web $0.023) | $0.00028 | $0.0040 (web $0.021) |
+| Total time p50 / p95 | 13.3 / 19.2 s (wallet 19.3 s, no wallet 9.0 s) | 4.8 / 14.6 s | 13.4 / 19.1 s |
+| Store commands per answer | 9 | 9 | 9 |
+| Log entries scrubbed | yes | yes | yes |
+
+Misses: numbers the model read from search results it printed in encrypted form (cannot be checked, so they are
+flagged "Unchecked number"), and a few illustrative or general numbers written without "≈". Wallet answers are slow
+on the public RPC: get_positions lists every venue with discovery scans, and rate limits stretch it; the site's own
+RPC (`SOLANA_RPC_URL`) is expected to be faster (not measured). Round 2 spent $1.27 (ledger $1.05, smoke runs
+$0.20, one debug call $0.02); both rounds $2.09 of the $5 eval stop.
+
 ## Eval round 1 (`scripts/ask-eval.ts`, costs money)
 
 ```
