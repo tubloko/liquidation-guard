@@ -9,6 +9,10 @@ import { rpcGmtradeIo } from "@/lib/gmtrade/io";
 import { rpcBusyCheck } from "@/lib/alerts/congestion";
 import { hyperliquidBatch } from "@/lib/alerts/hyperliquidBatch";
 import { httpHlIo } from "@/lib/hyperliquid/api";
+import { feedbackEnv, feedbackSender } from "@/lib/feedback/feedback";
+import { pingEnv, runPulsePing } from "@/lib/pulse/ping";
+import { loadPulse } from "@/lib/pulse/load";
+import { SITE_URL } from "@/lib/site.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -32,6 +36,16 @@ export async function GET(req: Request): Promise<Response> {
   const deps = readDeps(lending.lending, gmt.gmtrade, hl.hyperliquid);
   // Network-fee hint (lib/alerts/congestion.ts): at most one call per protocol, only in runs that send a Kamino / marginfi alert.
   const busy = rpcBusyCheck();
+  // Owner ping (lib/pulse/ping.ts): one message to FEEDBACK_CHAT_ID when the market pulse turns Hot. Off unless
+  // PULSE_PING=on; never sent to subscribers; runs beside the alerts and never fails them.
+  const owner = feedbackEnv(process.env).telegram;
+  const ping = runPulsePing({
+    env: pingEnv(process.env),
+    store,
+    send: owner ? feedbackSender(owner.botToken, owner.chatId) : null,
+    pulse: () => loadPulse(),
+    site: process.env.NEXT_PUBLIC_SITE_URL || SITE_URL,
+  });
   const r = await runAlerts({
     store,
     send: telegramSender(env.botToken),
@@ -46,5 +60,5 @@ export async function GET(req: Request): Promise<Response> {
     budgetMs: 40_000, // maxDuration is 60 s: what is left after 40 s is the next run's
     concurrency: 4,
   });
-  return Response.json({ ...r, lending: { ...lending.stats, calls: io.count }, gmtrade: { ...gmt.stats, calls: gio.count }, hyperliquid: { ...hl.stats, calls: hio.count }, fees: busy.calls });
+  return Response.json({ ...r, pulse: await ping, lending: { ...lending.stats, calls: io.count }, gmtrade: { ...gmt.stats, calls: gio.count }, hyperliquid: { ...hl.stats, calls: hio.count }, fees: busy.calls });
 }

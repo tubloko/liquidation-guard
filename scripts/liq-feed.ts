@@ -1,7 +1,8 @@
 // Live liquidations feed collector. Run by the snapshot workflow after the map (ops/kroklabs-data/.github/workflows/
 // snapshot.yml; every ~10 min) and locally with `npx tsx scripts/liq-feed.ts --out <dir>`. Writes
 // `<out>/liquidations/recent.json` (lib/liqHistory/feed.ts): the latest liquidations per venue with no address, no
-// signature and no account, plus what each run covered. Read-only RPC; nothing is signed or sent.
+// signature and no account, plus what each run covered; and `<out>/liquidations/series.json` (lib/pulse/series.ts):
+// 10-min totals for the market pulse. Read-only RPC; nothing is signed or sent.
 //
 // Per venue, from the last block time read (first run: the last 10 min):
 //   Jupiter Perps  positions closed or re-opened since then: getProgramAccounts on Position accounts per 256-s window
@@ -39,6 +40,7 @@ import { GMTRADE_INDEXER, gmtradeEvent, gmtradeQuery, type GmTradeEvent } from "
 import type { TxJson } from "../lib/liqHistory/txjson";
 import type { LiqEvent, LiqVenue } from "../lib/liqHistory/types";
 import { FEED_FILE, addRun, emptyFeed, mergeEvents, parseFeed, toFeedEvent, type FeedEvent, type LiqFeed } from "../lib/liqHistory/feed";
+import { SERIES_FILE, addToSeries, parseSeries, seedSeries, type SeriesRun } from "../lib/pulse/series";
 
 const args = process.argv.slice(2);
 const arg = (k: string, d: string) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
@@ -275,6 +277,7 @@ async function main() {
 
   const feed: LiqFeed = { ...prev, venues: { ...prev.venues } };
   const add: FeedEvent[] = [];
+  const runsNow: SeriesRun[] = [];
   for (const [venue, job] of jobs) {
     if (left() < 15000) {
       log(`${venue}: skipped, time budget used`);
@@ -285,6 +288,7 @@ async function main() {
     try {
       const r = await job();
       for (const { e, id } of r.events) add.push(toFeedEvent(e, id));
+      runsNow.push({ venue, from: r.from, to: r.to });
       feed.venues[venue] = addRun(prev.venues[venue], { at: nowSec, from: r.from, to: r.to, listed: r.listed, checked: r.checked }, r.to);
       log(`${venue}: ${r.events.length} liquidations; listed ${r.listed}, decoded ${r.checked} (${((Date.now() - t) / 1000).toFixed(1)} s)`);
     } catch (e) {
@@ -297,7 +301,13 @@ async function main() {
   feed.generatedAt = new Date().toISOString();
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify(feed) + "\n");
-  log(`feed: ${feed.events.length} events kept, ${add.length} new; calls ${JSON.stringify(calls)}; ${((Date.now() - T0) / 1000).toFixed(1)} s`);
+  // 10-min totals for the market pulse (lib/pulse/series.ts): every new event counted before the feed's per-venue
+  // cap drops it; the first run starts from what the feed already holds.
+  const seriesPath = path.join(OUT, SERIES_FILE);
+  const prevSeries = parseSeries(readJson(seriesPath));
+  const series = prevSeries ? addToSeries(prevSeries, add, runsNow, nowSec, feed.generatedAt) : addToSeries(seedSeries(prev, nowSec, feed.generatedAt), add, runsNow, nowSec, feed.generatedAt);
+  fs.writeFileSync(seriesPath, JSON.stringify(series) + "\n");
+  log(`feed: ${feed.events.length} events kept, ${add.length} new; series ${series.cov.length} buckets; calls ${JSON.stringify(calls)}; ${((Date.now() - T0) / 1000).toFixed(1)} s`);
 }
 
 main().catch((e) => {
