@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { ChipButton, TextArea } from "@/components/ui/primitives";
 import { Sparkle, Spinner } from "@/components/ui/icons";
 import { QUESTION_MAX } from "@/lib/ask/shared";
+import { ASK_PLACEHOLDER } from "./copy";
 
 interface Props {
   value: string;
@@ -50,7 +51,7 @@ const AskField = forwardRef<HTMLTextAreaElement, Props>(function AskField({ valu
         rows={3}
         maxLength={QUESTION_MAX}
         value={value}
-        placeholder="Ask about liquidation risk"
+        placeholder={ASK_PLACEHOLDER}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {

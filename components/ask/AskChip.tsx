@@ -13,7 +13,7 @@ export default function AskChip({ question, rowId, owner, label = "Ask" }: { que
   return (
     <Button variant="ghost" size="xs" data-ask="chip" data-drawer-keep onClick={() => openAsk({ question, rowId })} aria-label={`Ask Krok: ${question}`} title={question}>
       <Sparkle size={13} />
-      {label}
+      <span data-ask="chip-text">{label}</span>
     </Button>
   );
 }

@@ -8,6 +8,8 @@ import { Drawer, Sheet } from "@/components/ui/Sheet";
 import { useAskContext, type AskOpen } from "@/lib/ask/bus";
 import { ASK_NAME } from "@/lib/ask/shared";
 import AskPanel from "./AskPanel";
+import AskDust from "./AskDust";
+import { Sparkle } from "@/components/ui/icons";
 import type { LoginProviders } from "./AskLogin";
 
 const WIDE = "(min-width: 768px)";
@@ -37,7 +39,9 @@ export default function AskShell({ request, login, onClose }: { request: AskOpen
 
   const heading = (
     <h2 id="ask-title" className="flex items-center gap-2 text-[20px] font-semibold tracking-tight" data-ask="title">
-      {ASK_NAME}
+      <Sparkle size={18} />
+      <span data-ask="title-text">{ASK_NAME}</span>
+      <AskDust n={3} />
     </h2>
   );
   const body = <AskPanel key={request.n} context={ctx} initialQuestion={request.question} focusRowId={request.rowId} login={login} onClose={onClose} />;

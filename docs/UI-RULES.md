@@ -105,6 +105,25 @@ visible paragraph ≤ 2 sentences. Longer explanations belong on the Method or P
    Hover changes shadow and tone only; a transform lift is skipped under Reduce motion. No glow,
    no coloured shadows, no inset highlight line.
 
+## Ask Krok: the one exception
+
+Owner 2026-12-10: everything AI gets its own look, "accented, gradiented, animated, magic dust", so it is noticed.
+This is the only place where Visuals 8 (decorative motion) and 9 (glow, coloured shadows) do not apply.
+
+1. **Scope: `[data-ask]` only.** Gradients, glow and sparkles live on elements that carry `data-ask` or sit inside
+   one (header entry, ✦ card entry points, the panel, the home page Ask line). Nothing else on the site borrows them.
+2. **One stylesheet, one palette.** All of it is in `components/ask/ask.css` and goes through the `--ai-*` tokens,
+   defined for every theme. No `--ai-*` and no `ask-*` animation in `app/globals.css` or in a component outside
+   `components/ask/`; no hard-coded colour in Ask components either.
+3. **Text stays AA** in every theme: ink on the gradient (`--ai-ink`), gradient text on the surfaces.
+4. **Motion is decoration, so it must cost nothing and stop on request.** CSS animations only (no canvas, no script
+   loop); every loop pauses in a hidden tab (`--kl-play`); under Reduce motion (site switch or system setting) every
+   Ask animation is off and the sparkles are static.
+5. **Meaning keeps its colours.** Risk levels, Long / Short and PnL inside an answer use the normal tokens, never the
+   AI gradient. The text rules above apply to Ask copy unchanged.
+
+`test/askLook.test.ts` enforces 1, 2, 3 and the stop rules of 4.
+
 ## Use the primitives
 
 Buttons, links that look like buttons, chips, badges, pills, tiles, wells, inputs, segmented controls, level boxes,

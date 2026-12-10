@@ -2,6 +2,7 @@
 // Landing (SPEC §7): promise -> the Sweep (the scroll is the price) -> cards and roles -> proof.
 // One SOL snapshot poll feeds the hero map and the story. Display headlines use the serif the page passes in
 // (Instrument Serif via next/font, landing only); everything else is the app's own type.
+import AskPrompt from "@/components/ask/AskPrompt";
 import { useTransitionRouter } from "@/components/ui/RouteTransition";
 import { useEffect, useRef } from "react";
 import AddressInput from "@/components/wallet/AddressInput";
@@ -94,6 +95,7 @@ export default function Landing({ examples, displayClass }: { examples: ExampleW
           </p>
           <div className="rise rise-3 flex max-w-xl flex-col gap-3">
             <AddressInput size="lg" />
+            <AskPrompt />
             <div className="flex flex-wrap items-center gap-2 text-[13px]">
               <span className="text-muted">Try:</span>
               {examples.map((e) => (

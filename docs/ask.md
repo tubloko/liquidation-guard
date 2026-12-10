@@ -57,6 +57,16 @@ login code is printed in the dev server's console instead of being sent. This pa
 (`test/ask.test.ts`). Add the Upstash variables to use the real store; add Google / Resend variables to test those.
 Each answer costs money (Sonnet ≈ $0.01, Haiku ≈ $0.0005, eval below).
 
+## Look
+
+The AI look (owner 2026-12-10) lives in `components/ask/ask.css` on `[data-ask]` elements only: the `--ai-*` gradient
+per theme, glow, the sparkles (`AskDust`), the sheen of the header pill, the shimmer and running bar while thinking.
+It is a scoped exception to the visual rules (`docs/UI-RULES.md` "Ask Krok: the one exception"), guarded by
+`test/askLook.test.ts` (scope, AA contrast in every theme, off under Reduce motion, paused in a hidden tab).
+Entries: the header pill (`AskEntry`; a "New" cue until Ask was opened once, `lg:ask:seen` in localStorage), the home
+page line (`AskPrompt`), ✦ on a position (`AskChip`). Placeholder and cue key: `components/ask/copy.ts`.
+Screenshots: `scripts/ask-look-screenshots.mjs` (it answers `/api/ask` itself; the model is not called).
+
 ## Request path (`app/api/ask/route.ts`, `lib/ask/engine.ts`)
 
 1. In memory, no store command: same-site Origin/Referer; a token bucket per network (6, then 6/hour) and per instance;

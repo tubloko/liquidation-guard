@@ -24,9 +24,10 @@ type Phase =
 
 /** Suggested questions for an empty panel, from the page context. */
 export function chipsFor(ctx: AskContext, first: AskPosition | undefined): string[] {
-  if (ctx.wallet && first) return [`How far is my ${first.pair || "Kamino"} loan from liquidation?`, "What does repaying $200 change?", "How does Kamino liquidate a loan?"];
-  if (ctx.page === "map") return ["What is a liquidation wall?", "How does a liquidation cascade start?"];
-  return ["How does Kamino liquidate a loan?", "What does distance to liquidation mean?"];
+  // One about a position, one about a protocol, one about the market (owner 2026-12-10: Ask is wider than liquidations).
+  if (ctx.wallet && first) return [`How far is my ${first.pair || "Kamino"} loan from liquidation?`, "How does Kamino liquidate a loan?", "Why do funding rates turn negative?"];
+  if (ctx.page === "map") return ["What is a liquidation wall?", "How does Hyperliquid liquidate a position?", "How does a liquidation cascade start?"];
+  return ["How do I lower my liquidation price?", "How does Jupiter Perps set funding?", "What makes a stablecoin lose its peg?"];
 }
 
 /** The positions in the order the request labels them (K1, K2 …): the one the question is about first. */
