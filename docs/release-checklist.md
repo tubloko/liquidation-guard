@@ -46,8 +46,8 @@ State found on 2026-12-09 (read-only checks):
       add both). They show "Invalid configuration" until DNS changes; the live site is not affected.
 - [ ] **owner** — Vercel → Analytics → Enable Web Analytics for the project (production answered "Web Analytics not
       found" on 2026-12-09; the component ships with the merge).
-- [ ] **owner** — Google Admin → Directory → Users → (your user) → User information → Alternate email addresses →
-      add `hello@kroklabs.com`. Send a test mail to it.
+- [x] **owner** — Google Admin → Directory → Users → (your user) → User information → Alternate email addresses →
+      add `hello@kroklabs.com` (done 2026-12-10). Send a test mail to it.
 - [ ] **owner** — (if decided in 0) create the waitlist/feedback Upstash database and add its two env vars to
       Production.
 - [ ] **owner** — create the EMPTY public repo for map data (name e.g. `kroklabs-data`, no README, no licence, no
