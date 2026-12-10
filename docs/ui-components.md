@@ -61,6 +61,7 @@ the same Radix dependencies plus a second class vocabulary next to ours.
 | `Segmented` | same | `mode`: pressed (group, `aria-pressed`) · tabs (tablist, `aria-selected`) · nav (links, `aria-current`); `options`, `value`, `onChange`, `disabled`, `itemClassName` | `.seg` |
 | `Surface`, `useSpotlight` | `components/ui/Surface.tsx` | `variant`: card (`.wcard`, default) · panel (`.card`); `as`; `plain` (no surface: the same component used as a card body) | `.wcard`, `.card.spot` |
 | `Dialog`, `Sheet` | `components/ui/Sheet.tsx` | `labelledBy`, `heading`, `onClose`, `locked` (signing: both ways to close disabled) | backdrop + `.card[role=dialog].sheet-in` |
+| `Drawer` | same | as Sheet; a panel on the right edge (Ask Krok from 768 px): no dimmed backdrop, the page stays visible and clickable, a press outside (except `[data-drawer-keep]`) or Escape closes it, focus contained and returned | `.card[role=dialog].drawer-in` |
 
 **Themes.** `<html data-theme>` takes `dark` (default, also with nothing stored), `light`, `ember` and `graphite`
 (`lib/ui/theme.ts`; token blocks in `app/globals.css`). `ThemeSwitcher` (header, `components/ui/ThemeSwitcher.tsx`): a

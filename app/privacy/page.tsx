@@ -2,6 +2,8 @@
 // (copy review 2026-12-08). Linked from the footer.
 import type { Metadata } from "next";
 import Link from "next/link";
+import { askEnv } from "@/lib/ask/config";
+import { loginProviders } from "@/lib/auth/config";
 
 export const metadata: Metadata = {
   title: "Privacy",
@@ -9,6 +11,9 @@ export const metadata: Metadata = {
 };
 
 export default function PrivacyPage() {
+  // The Ask Krok sections appear only where Ask (and its sign-in) is on (docs/ask.md).
+  const ask = !!askEnv(process.env);
+  const login = loginProviders(process.env);
   return (
     <article className="prose-page">
       <h1>Privacy</h1>
@@ -45,6 +50,25 @@ export default function PrivacyPage() {
 
       <h2 id="feedback">Feedback</h2>
       <p>What you write in the Feedback form is sent to the developer&apos;s Telegram chat, together with the tags you pick, the contact you leave (optional), the page, the theme, a screen-size group (phone, tablet or desktop), the browser family and the app version. On a wallet page the address is sent only if you tick &ldquo;Attach the wallet on this page&rdquo;; otherwise the page is sent as <span className="num">/w/[address]</span>. A copy is kept in this site&apos;s Upstash Redis database: at most the 500 newest messages, all deleted 180 days after the latest one. No IP address, user agent or cookie is stored; a salted hash of your IP address is counted for one hour as abuse protection, then expires. Messages you write to the bot directly are forwarded to the same chat. To have yours deleted, ask in the same chat or form.</p>
+
+      {ask && (
+        <>
+          <h2 id="ask">Ask Krok</h2>
+          <ul>
+            <li>What you type in Ask Krok goes to our server and to Anthropic (Claude API, USA), which writes the answer. Anthropic deletes API inputs and outputs within 30 days; if its safety systems flag a request, it may keep it for up to 2 years. API data is not used to train its models without permission.</li>
+            <li>Your wallet goes with a question only when you tick &ldquo;Use this wallet&rdquo; for that question. Our server then reads that wallet&apos;s Kamino positions from the chain and sends their numbers to Anthropic, labelled K1, K2 and so on: not the wallet or position address. Otherwise nothing about your wallet is sent. The box is unticked again for the next question.</li>
+            <li>What we keep, in this site&apos;s Upstash Redis database, for 90 days: the question with addresses, e-mails, links and long numbers removed, the time, the page section, the model, the tools used, token counts and cost, how long it took, whether a wallet was shared and how the number check went. We do not keep the answer, your IP address, your e-mail or a wallet address.</li>
+            <li>To enforce the free questions, a salted hash of your network (when signed in: of your e-mail) is counted for one day. The salt changes every day, so days cannot be linked.</li>
+            <li>Answers explain and calculate; they are not financial advice. Ask Krok cannot sign or send anything: changes to a position are made only by you, in the action sheet, in your own wallet.</li>
+          </ul>
+        </>
+      )}
+      {login && (
+        <>
+          <h2 id="login">Sign-in for Ask Krok</h2>
+          <p>Signing in gives you more questions a day. We keep no account: your e-mail address (from the code you type, or from Google) lives only in an encrypted session cookie in your browser, HttpOnly, for up to 30 days, set only when you sign in. Signing out deletes it.{login.google ? " With Google, Google sees that you signed in to Krok Labs and shares your e-mail address only." : ""}{login.email ? " A login code is e-mailed through Resend, which processes your address to deliver it; the code is kept for 5 minutes." : ""} Visitors who do not sign in get no cookie.</p>
+        </>
+      )}
 
       <p><Link href="/method">How this is computed</Link></p>
     </article>
