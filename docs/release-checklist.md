@@ -171,25 +171,67 @@ Recommendation, evidence and numbers: "Map data: options compared" at the end. F
 The app goes private, but the parts people want to verify stay public as an MIT library ("open core"): trust, portfolio,
 the Solana Foundation "public good" requirement, and B2B adoption. Nobody can run the product from the library alone.
 
-- [ ] **agent** (~3–6 h, on a branch before this stage) — extract `packages/core` inside the (soon private) app repo:
-      `lib/risk-core` (liquidation math, liqCost), venue decoders (Jupiter Perps, Kamino, marginfi, Jupiter Lend, GMTrade,
-      Hyperliquid), transaction builders + structural guards + signed-bytes checks, the `/api/rpc` allow-list rules, with
-      their tests and a README/API doc. The app imports it as a workspace package. Licence check: nothing BUSL-derived
-      (the old GMTrade code lives only in local branch `local/gmtrade-busl`).
-- [ ] **agent** — GitHub Action: mirror `packages/core` with its history (`git subtree split`) to the public repo on
-      every push to `main`; publish to npm on a `core-v*` tag.
-- [ ] **owner** — create the public repo (e.g. `kroklabs/core` in a `kroklabs` org, or under the personal account),
-      an npm account/scope (e.g. `@kroklabs`) and an npm automation token; add the token and a push key/token for the
-      mirror as secrets in the app repo (typed by the owner).
-- [ ] **agent** — replace the droppable commit "release: remove open-source mentions" (branch `feat/release-ready`,
-      17960bc) with copy that links the open core instead: e.g. "Non-custodial · math and transaction checks are open
+- [x] **agent** — DONE 2026-12-10 on branch `feat/open-core` (from `feature/waterline` b1ee818; nothing merged or
+      deployed): `packages/core` = `@kroklabs/core` 0.1.0, MIT, own `LICENSE` (same copyright line) and `README.md`
+      (install, API overview, what is NOT included, provenance). Moved in: `risk-core/*` (liquidation math, liqCost,
+      what-if), `map/schema` + `map/queries` (the public map format; what-if needs them), Jupiter Perps layouts/PDAs and
+      the pure wallet builder, the Phoenix trader-state parser, GMTrade (clean room) decoders/math/price parser/wallet
+      reader, Kamino / marginfi / Jupiter Lend decoders and the per-wallet reader, Hyperliquid Info parsers + account
+      reader + actions (msgpack, EIP-712 signing, guard, one-time key, answer parser), the Jupiter add-collateral and
+      reduce / Kamino / marginfi builders, structural allow-lists, guards and signed-bytes checks, and the `/api/rpc`
+      allow-list rules (`rpc/proxy`, `lendingScans`, `historyCalls`), with their tests and recorded fixtures
+      (`packages/core/test`). Stays in the app: every network call (RPC client, perps-api / Phoenix / GMTrade keeper /
+      Hyperliquid HTTP clients), the `/api/rpc` edge gate, flows / pending records / post-sign status, rows and labels,
+      alerts, metrics, collectors and lending aggregation, liquidation history, UI, brand. The core makes no network
+      call, reads no env and never imports the app (`test/openCore.test.ts`). Nothing BUSL-derived: no file of
+      `local/gmtrade-busl` is in the core. Toolchain: npm workspaces; the app reads the core's TypeScript source through
+      tsconfig `paths` + a vitest alias (no build step for dev / tests / Next); the npm tarball ships `dist/` (`tsc`,
+      `.js` + `.d.ts`, relative imports rewritten from `.ts` to `.js`). Checks: see the branch's commit messages
+      (vitest, `next build` First Load unchanged, `npm pack` contents, a throwaway consumer, a local `git subtree split`).
+- [x] **agent** — DONE 2026-12-10: `.github/workflows/core-mirror.yml`. On every push to `main`: `git subtree split
+      --prefix=packages/core` (deterministic; the history of `packages/core` only, starting at the commit that created
+      it; no force push) → the public repo's `main`. A `core-vX.Y.Z` tag (must equal the `packages/core/package.json`
+      version) is forwarded as `vX.Y.Z`. The public repo's own workflows come with the split:
+      `.github/workflows/test.yml` (typecheck, tests, build on push / PR) and `.github/workflows/publish.yml` (npm
+      publish with provenance on `v*` tags). Publishing runs THERE, not in the app repo: npm makes provenance only for a
+      public source repository and checks that `package.json` `repository` matches it (docs.npmjs.com/trusted-publishers
+      and /generating-provenance-statements, read 2026-12-10). Both workflows skip with a notice while their secret or
+      variable is missing.
+- [ ] **owner** — create the public repo, EMPTY (no README, licence or .gitignore, so the first mirror push is a fast
+      forward), e.g. `kroklabs/core` in a `kroklabs` org or under the personal account.
+- [ ] **agent** — make the mirror's deploy key: `ssh-keygen -t ed25519 -N "" -C kroklabs-core-mirror -f <tmp>/core_mirror`.
+- [ ] **owner** — public core repo → Settings → Deploy keys → Add: title `core mirror (app repo)`, the `.pub` content,
+      **Allow write access ON** (it can write only to that one repo).
+- [ ] **owner** — app repo → Settings → Secrets and variables → Actions: secret `CORE_MIRROR_DEPLOY_KEY` (the private
+      key file's content), variable `CORE_MIRROR_REPO` = `<owner>/<name>`. Then the agent deletes `<tmp>/core_mirror*`.
+- [ ] **agent** — once `feat/open-core` is in `main` (the release merge): Actions → "Open core mirror" ran green (or
+      Run workflow on `main`); the public repo's `main` holds `src/`, `test/`, `.github/`, `README.md`, `LICENSE`,
+      `package.json`, configs only, and its "Test" workflow is green. (Unverified until then: that a write deploy key may
+      push `.github/workflows/*` to the public repo.)
+- [ ] **owner** — npm: an account with 2FA and the organisation `kroklabs` (npmjs.com → Add Organization, free for
+      public packages). `@kroklabs/core` answered 404 on the registry on 2026-12-10; whether the org name `kroklabs` is
+      free was not checked.
+- [ ] **owner** — first publish (trusted publishing is configured on an existing package): EITHER public core repo →
+      Settings → Secrets and variables → Actions → secret `NPM_TOKEN` = an npm granular access token (packages and
+      scopes: read and write, `@kroklabs`; "Bypass 2FA" on, CI cannot answer it; expiry ≤ 90 days), then the release step
+      below; OR publish 0.1.0 once by hand from a clone of the public repo (`npm install && npm publish --access public`;
+      that version has no provenance). Then npmjs.com → `@kroklabs/core` → Settings → Trusted Publisher → GitHub Actions:
+      owner, repo, workflow `publish.yml`; public core repo → Variables → `NPM_TRUSTED_PUBLISHING` = `on`; delete the
+      `NPM_TOKEN` secret and revoke the token. Why: "The ability to publish new package versions directly with a granular
+      access token will be removed in January 2027" (docs.npmjs.com/about-access-tokens, read 2026-12-10).
+- [ ] **agent** — a release of the core (with the owner's go): bump `packages/core/package.json` version on a branch →
+      `main`; tag that commit `core-vX.Y.Z` and push the tag → the mirror pushes `vX.Y.Z` → `publish.yml` in the public
+      repo tests, builds and publishes with provenance. Check `npm view @kroklabs/core version` and the provenance badge.
+- [ ] **agent** — (waits for the public repo URL) replace the droppable commit "release: remove open-source mentions"
+      (branch `feat/release-ready`, 17960bc) with copy that links the open core instead: e.g. "Non-custodial · math and transaction checks are open
       source (MIT)" → public core repo; feedback fallback → bot or `hello@kroklabs.com`; Method links → core docs.
 - [ ] **owner** — app repo → Settings → General → Danger zone → Change visibility → Private (only after the core
       mirror is live and the site links point to it).
 - [ ] **agent** — checks: the next QStash snapshot run lands in `kroklabs-data` (checkout via the deploy key works on
       the now-private repo); `https://raw.githubusercontent.com/tubloko/liquidation-guard/data/index.json` → 404
       (expected; the app no longer reads it); app repo Actions show no new snapshot runs (skipped, 0 minutes).
-      `ci.yml` keeps running on pushes to `main` (~4 min each; fine within the private allowance).
+      `ci.yml` keeps running on pushes to `main` (~4 min each; fine within the private allowance); `core-mirror.yml` adds
+      ~1 min per push to `main`. The public core repo's Actions are free.
 - [ ] **owner** — X / directories / hackathon pages: entries that require an open-source repo are flagged before
       submitting (decision 2026-12-09).
 
@@ -240,3 +282,30 @@ For reference, staying on the app repo after it goes private: GitHub Free's priv
 (the data repo checks it out with a read-only deploy key; nothing from the app repo is committed there). Fallback if
 GitHub objects to the data repo: the same workflow on the always-on laptop or krok-vps (cron + `git push`), still
 writing the public data repo, so the app's URL does not change.
+
+## Open core: options compared (2026-12-10)
+
+Acceptance case: `npx vitest run` and `npx next build` of the app keep working with no extra build step and no bigger
+First Load JS; `npm pack` in `packages/core` gives a tarball that a plain Node 22+ / TypeScript project can install and
+run; the public repo gets the core with its history and nothing else, without a third party holding a write credential.
+
+How the app consumes the core:
+
+| | a) source-only TS package (`exports` → `src/*.ts`) + Next `transpilePackages` | b) prebuilt `dist/` consumed by the app (tsc, or tsup / tsdown) | c) chosen: `dist/` in the tarball, the app reads `src/` via tsconfig `paths` + vitest alias |
+|---|---|---|---|
+| App dev / test / build | works (Next 15.5 compiles it; vitest resolves `.ts`) | needs `build -w @kroklabs/core` before `dev`, `test`, `typecheck` and on Vercel; app tests run against compiled output | works with no build step (proven: tests, `next build`, `tsx` scripts) |
+| npm tarball | TypeScript only: Node refuses it (`ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`, checked on Node 24.16.0); needs a second, rewritten package.json to publish | fine | fine: `tsc` + `rewriteRelativeImportExtensions` (TypeScript 5.9.3, already a dependency) emits `.js` + `.d.ts`; type-checked by a consumer with NodeNext and Bundler resolution, `skipLibCheck` off |
+| New dependency | none | tsup 9.0.0 (MIT, 2026-10-14; README: "not actively maintained anymore", points to tsdown) or tsdown 0.23.9 (MIT, 2026-12-08, pre-1.0) | none |
+| Risk | two package.json shapes | stale `dist/` in dev; Vercel build order | `paths` and `exports` could drift: covered by `test/openCore.test.ts` (every `@kroklabs/core/<path>` has a `src` file) and the consumer check |
+
+How the public repo gets it:
+
+| | `git subtree split` (git 2.50 here; in the runner's git) | splitsh/lite v2.0.0 (MIT, last release 2023-10-26) | danharrin/monorepo-split-github-action v2.4.5 (MIT, 2026-05-12; symplify/… redirects there) | s0/git-publish-subdir-action v2.6.0 (MIT, 2022-11-17), cpina/github-action-push-to-another-repository v1.7.3 (MIT, 2025-09-25) |
+|---|---|---|---|---|
+| History | each commit that touched `packages/core`, deterministic SHAs, fast-forward pushes | same result, faster on big histories | no: copies the folder and makes ONE new commit per run | no: one new commit per run |
+| Credential | our deploy key, used only in our step | ours | a token passed to a third-party Docker image (ghcr.io), put in the clone URL | a token or key given to third-party code |
+| Cost | ~seconds at 150 commits; no download | a Go binary to download or build (libgit2) | Docker pull per run | — |
+
+Chosen: c) + `git subtree split`. Stop rule used: if `next build` or vitest resolution had failed structurally with two
+different approaches, stop and report; neither failed. The split's history starts at the commit that created
+`packages/core`: earlier `lib/` history (with pre-scrub fixtures) is not published.
