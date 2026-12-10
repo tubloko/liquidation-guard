@@ -1,0 +1,30 @@
+{
+  "_note": "Error responses of POST /v1/messages that close Ask for the day. Shapes from the API errors reference (429 monthly spend cap: no retry-after, error.details.error_code enforced_spend_limit_reached; 402 billing_error) and the error map of @anthropic-ai/sdk 1.19.0 (core/error-classes.js); not captured from a live account (no spend limit was hit to record one). request_id values are synthetic.",
+  "spendLimit": {
+    "status": 429,
+    "headers": { "content-type": "application/json", "request-id": "req_ask_test_spend_limit", "x-should-retry": "false" },
+    "body": {
+      "type": "error",
+      "error": {
+        "type": "rate_limit_error",
+        "message": "You have reached your specified workspace API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.",
+        "details": { "error_code": "enforced_spend_limit_reached" }
+      },
+      "request_id": "req_ask_test_spend_limit"
+    }
+  },
+  "billing": {
+    "status": 402,
+    "headers": { "content-type": "application/json", "request-id": "req_ask_test_billing" },
+    "body": {
+      "type": "error",
+      "error": { "type": "billing_error", "message": "Your credit balance is too low to access the Anthropic API." },
+      "request_id": "req_ask_test_billing"
+    }
+  },
+  "overloaded": {
+    "status": 529,
+    "headers": { "content-type": "application/json", "request-id": "req_ask_test_overloaded" },
+    "body": { "type": "error", "error": { "type": "overloaded_error", "message": "Overloaded" }, "request_id": "req_ask_test_overloaded" }
+  }
+}
