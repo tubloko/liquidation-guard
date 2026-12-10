@@ -17,6 +17,8 @@ export function candidatesOf(source: string, result: unknown): Candidate[] {
   const out: Candidate[] = [];
   const walk = (x: unknown, key: string, forced: Candidate["kind"] | null) => {
     if (typeof x === "number" && Number.isFinite(x)) out.push({ value: x, kind: forced ?? (FETCHED_KEYS.has(key) ? "fetched" : "calc"), source });
+    // numbers inside a tool's own text (a venue's rule: "up to 10% of the debt per liquidation") are the calculator's
+    else if (typeof x === "string" && /\d/.test(x) && x.length <= 600) for (const t of tokens(x)) out.push({ value: t.value, kind: forced === "fetched" ? "fetched" : "calc", source });
     else if (Array.isArray(x)) for (const v of x) walk(v, key, forced);
     else if (x && typeof x === "object")
       for (const [k, v] of Object.entries(x)) walk(v, k, k === "fetched" ? "fetched" : CALC_KEYS.has(k) ? "calc" : forced);

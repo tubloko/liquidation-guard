@@ -178,6 +178,10 @@ describe("the request path with tools and the web", () => {
     expect(adviceSentences("Repay $200 now.")).toHaveLength(1);
     expect(adviceSentences("Repay and add collateral are both there.")).toHaveLength(0);
   });
+  it("numbers in a tool's own rule text count as the calculator's", () => {
+    const c = candidatesOf("s1", { if_liquidated: { rule: "Kamino repays up to 10% of the debt per liquidation." } });
+    expect(guardNumbers("Kamino repays up to 10% of the debt at a time.", c, "").ok).toBe(true);
+  });
   it("web numbers match only their own page's numbers", () => {
     const g = guardNumbers("The rate is 7.84%, the cap is 9.1%.", [{ value: 7.84, kind: "web", source: "w1", url: "https://a.example" }], "");
     expect(g.marks.map((m) => m.status)).toEqual(["tool", "unmatched"]);
