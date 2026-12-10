@@ -56,11 +56,20 @@ the same Radix dependencies plus a second class vocabulary next to ours.
 | `LevelBox` | same | `level`, `as`: div · li | `.lvl-box`: level-coloured state outline + tint (was five copies of an inline style) |
 | `Tile` | same | `as`: div · section · p · span; optional `label` / `value` / `valueClassName` / `sub` slots (the `.k` / `.v` / `.s` stat layout) | `.tile` |
 | `Well` | same | — | `.well` |
-| `Field`, `Select`, `TextArea` | same | `invalid` (→ `aria-invalid`); TextArea: multi-line, resizes vertically | `.field`, `.field-area` |
+| `Field`, `Select`, `TextArea` | same | `invalid` (→ `aria-invalid`); TextArea: multi-line, resizes vertically; Select draws its own chevron 12 px from the edge and keeps 34 px of right padding for it | `.field`, `.field-area`, `select.field` |
 | `ToggleChip` | same | `pressed` (→ `aria-pressed`): one of several on/off options, 30 px tall; pressed = selected-state outline + accent tint | `.chip.chip-toggle` |
 | `Segmented` | same | `mode`: pressed (group, `aria-pressed`) · tabs (tablist, `aria-selected`) · nav (links, `aria-current`); `options`, `value`, `onChange`, `disabled`, `itemClassName` | `.seg` |
 | `Surface`, `useSpotlight` | `components/ui/Surface.tsx` | `variant`: card (`.wcard`, default) · panel (`.card`); `as`; `plain` (no surface: the same component used as a card body) | `.wcard`, `.card.spot` |
 | `Dialog`, `Sheet` | `components/ui/Sheet.tsx` | `labelledBy`, `heading`, `onClose`, `locked` (signing: both ways to close disabled) | backdrop + `.card[role=dialog].sheet-in` |
+
+**Themes.** `<html data-theme>` takes `dark` (default, also with nothing stored), `light`, `ember` and `graphite`
+(`lib/ui/theme.ts`; token blocks in `app/globals.css`). `ThemeSwitcher` (header, `components/ui/ThemeSwitcher.tsx`): a
+two-tone disc that opens a radio group of theme tiles; pointing at or focusing a tile previews the theme on the page,
+Enter / Space / click keeps it, Escape or leaving puts the previous one back. `ThemePicker` (footer) is the same choice as
+a `Select`. A tile draws another theme's colours through `.theme-scope[data-theme]`, never with literals. A new theme
+needs a complete token block and must pass `test/contrast.test.ts` (AA text, 3:1 marks, level / accent / side colours
+apart for normal and red-green colour-blind vision; a floor is never lowered to let a theme in). Compare themes with
+`scripts/theme-screenshots.mjs`.
 
 `className` on a primitive is for layout only (margin, flex, width, grid placement). Remaining size overrides, left
 as they were (pixel-identical) and listed here so they are not copied: the wallet-add row uses `!min-h-10` on a
