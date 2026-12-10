@@ -63,7 +63,7 @@ const FACTS = [
   { Icon: Lock, text: "Read-only, no keys" },
   { Icon: Layers, text: "Decoded from chain accounts" },
   { Icon: Check, text: "189 liquidation prices checked against Jupiter: all within $0.005" },
-  { Icon: Code, text: "Open source" },
+  { Icon: Code, text: "Open core (MIT)" },
 ];
 
 export function TrustCard(slot: CardSlot) {

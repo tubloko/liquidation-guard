@@ -23,14 +23,15 @@ import { isReducedMotion } from "@/lib/ui/motion";
 import { fmtPrice, fmtUsd, shortAddr } from "@/lib/format";
 import { ButtonLink } from "@/components/ui/Button";
 import { Surface } from "@/components/ui/Surface";
+import { CORE_REPO_URL } from "@/lib/brand/name";
 
 export interface ExampleWallet { label: string; venue: string; address: string }
 const SOL_ONLY: MarketSymbol[] = ["SOL"];
-const PROOF = [
+const PROOF: { Icon: typeof Lock; title: string; body: string; href?: string }[] = [
   { Icon: Lock, title: "No keys, no account", body: "Add collateral and Kamino or marginfi repay are simulated and shown before your wallet opens." },
   { Icon: Layers, title: "Computed from chain", body: "189 liquidation prices checked against Jupiter's API: all within $0.005." },
   { Icon: Clock, title: "Age is always shown", body: "Map snapshots older than 6 h are not used." },
-  { Icon: Code, title: "Open source, MIT", body: "Only aggregates are published, never wallet addresses." },
+  { Icon: Code, title: "Open core (MIT)", href: CORE_REPO_URL, body: "The liquidation math, decoders and transaction checks are public. The map publishes aggregates only, never wallet addresses." },
 ];
 
 /** M6: adds .in once when the element enters the viewport (static under reduced motion / without the observer). */
@@ -111,7 +112,7 @@ export default function Landing({ examples, displayClass }: { examples: ExampleW
           <ul className="rise rise-4 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-muted">
             <li className="flex items-center gap-1.5"><Lock size={14} className="text-safe" /> Read-only</li>
             <li className="flex items-center gap-1.5"><Shield size={14} className="text-safe" /> No keys</li>
-            <li className="flex items-center gap-1.5"><Code size={14} className="text-safe" /> Open source</li>
+            <li className="flex items-center gap-1.5"><Code size={14} className="text-safe" /> Open core (MIT)</li>
           </ul>
         </div>
         <div ref={stage} className="stage3d rise rise-2 min-w-0" onPointerMove={tilt} onPointerLeave={untilt}>
@@ -187,10 +188,18 @@ export default function Landing({ examples, displayClass }: { examples: ExampleW
           Read-only. <em>Checkable.</em>
         </h2>
         <div className="proof">
-          {PROOF.map(({ Icon, title, body }, i) => (
+          {PROOF.map(({ Icon, title, body, href }, i) => (
             <Surface key={title} as="article" className="rv" style={{ ["--d" as string]: i }}>
               <span className="wcard-ic"><Icon size={14} /></span>
-              <h3>{title}</h3>
+              <h3>
+                {href ? (
+                  <a className="underline underline-offset-2" href={href} target="_blank" rel="noreferrer">
+                    {title}
+                  </a>
+                ) : (
+                  title
+                )}
+              </h3>
               <p>{body}</p>
             </Surface>
           ))}

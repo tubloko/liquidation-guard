@@ -1,6 +1,6 @@
 // Under the page title: nothing while the map snapshot is fresh (its age is in the map card's header). Once it is
 // stale or expired, ONE warning line that says the consequence in words (copy review 2026-12-08; the static
-// read-only / no keys / open source chips moved to the "How this is computed" card and the footer).
+// read-only / no keys / open core chips moved to the "How this is computed" card and the footer).
 import { WarnLine } from "@/components/ui/InfoPopover";
 import { mapFreshness } from "@/lib/data/freshness";
 import { fmtAge } from "@/lib/format";

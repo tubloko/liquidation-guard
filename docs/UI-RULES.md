@@ -34,7 +34,7 @@ a preset, or a step inside an existing flow — never as one more block on every
 4. **Method lives in one place.** "How this is computed" goes in the card's info popover and
    the Method page, never in a card footer or a paragraph under a card.
 5. **A trust claim once per page.** "Read-only", "no keys", "computed from chain",
-   "open source" appear in the footer and the proof section only.
+   "open core" appear in the footer and the proof section only.
 6. **Two text tiers only.** Warning (amber icon, ink colour, 13 px, always visible) and data.
    No third tier of small grey prose.
 7. **Warnings state the consequence, not the mechanism.** "Map 7 h old: open-interest numbers
@@ -77,6 +77,7 @@ visible paragraph ≤ 2 sentences. Longer explanations belong on the Method or P
 | Auto (default alert line per protocol) | default threshold · smart |
 | Retrying. | It retries on its own |
 | If liquidated · penalty | Liquidation cost · bonus · premium · liquidation fee (GMTrade's own name, "fee", is kept) |
+| Open core (MIT): the public library, linked through `CORE_REPO_URL` (`lib/brand/name.ts`) | Open source · open-source code (the app itself is not public) |
 
 ## Visuals
 

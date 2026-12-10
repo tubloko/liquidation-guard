@@ -64,9 +64,9 @@ State found on 2026-12-09 (read-only checks):
 
 ## 2. Merge and deploy (the domain is not live yet)
 
-- [ ] **agent** — on `feature/waterline` (or the release branch the owner names): merge `feat/release-ready`; drop or
-      keep its LAST commit "release: remove open-source mentions" according to stage 6 (keep it only if the repo goes
-      private on the same day). `npx vitest run` and `npx next build` green; push the branch; wait for the preview.
+- [ ] **agent** — on `feature/waterline` (or the release branch the owner names): merge `feat/release-ready` WITHOUT its
+      LAST commit "release: remove open-source mentions" (17960bc, replaced by `feat/open-core-copy`, stage 6), and merge
+      `feat/open-core-copy`. `npx vitest run` and `npx next build` green; push the branch; wait for the preview.
 - [ ] **owner** — check the preview: home, `/w/<a wallet>`, `/map/SOL`, Feedback, Telegram subscribe link.
 - [ ] **owner** — merge to `main` (GitHub PR merge). Vercel deploys production on `solana-liquidation-guard.vercel.app`
       with `NEXT_PUBLIC_SITE_URL` still = the legacy host: same URLs as today.
@@ -197,13 +197,13 @@ the Solana Foundation "public good" requirement, and B2B adoption. Nobody can ru
       public source repository and checks that `package.json` `repository` matches it (docs.npmjs.com/trusted-publishers
       and /generating-provenance-statements, read 2026-12-10). Both workflows skip with a notice while their secret or
       variable is missing.
-- [ ] **owner** — create the public repo, EMPTY (no README, licence or .gitignore, so the first mirror push is a fast
-      forward), e.g. `kroklabs/core` in a `kroklabs` org or under the personal account.
+- [x] **owner** — create the public repo, EMPTY (no README, licence or .gitignore, so the first mirror push is a fast
+      forward): DONE 2026-12-10, `tubloko/kroklabs-core` (GitHub API, read 2026-12-10: public, empty, created 17:21 UTC).
 - [ ] **agent** — make the mirror's deploy key: `ssh-keygen -t ed25519 -N "" -C kroklabs-core-mirror -f <tmp>/core_mirror`.
 - [ ] **owner** — public core repo → Settings → Deploy keys → Add: title `core mirror (app repo)`, the `.pub` content,
       **Allow write access ON** (it can write only to that one repo).
 - [ ] **owner** — app repo → Settings → Secrets and variables → Actions: secret `CORE_MIRROR_DEPLOY_KEY` (the private
-      key file's content), variable `CORE_MIRROR_REPO` = `<owner>/<name>`. Then the agent deletes `<tmp>/core_mirror*`.
+      key file's content), variable `CORE_MIRROR_REPO` = `tubloko/kroklabs-core`. Then the agent deletes `<tmp>/core_mirror*`.
 - [ ] **agent** — once `feat/open-core` is in `main` (the release merge): Actions → "Open core mirror" ran green (or
       Run workflow on `main`); the public repo's `main` holds `src/`, `test/`, `.github/`, `README.md`, `LICENSE`,
       `package.json`, configs only, and its "Test" workflow is green. (Unverified until then: that a write deploy key may
@@ -223,9 +223,20 @@ the Solana Foundation "public good" requirement, and B2B adoption. Nobody can ru
 - [ ] **agent** — a release of the core (with the owner's go): bump `packages/core/package.json` version on a branch →
       `main`; tag that commit `core-vX.Y.Z` and push the tag → the mirror pushes `vX.Y.Z` → `publish.yml` in the public
       repo tests, builds and publishes with provenance. Check `npm view @kroklabs/core version` and the provenance badge.
-- [ ] **agent** — (waits for the public repo URL) replace the droppable commit "release: remove open-source mentions"
-      (branch `feat/release-ready`, 17960bc) with copy that links the open core instead: e.g. "Non-custodial · math and transaction checks are open
-      source (MIT)" → public core repo; feedback fallback → bot or `hello@kroklabs.com`; Method links → core docs.
+- [x] **agent** — DONE 2026-12-10 on branch `feat/open-core-copy` (from `feature/waterline` 6d2cf02; nothing merged or
+      deployed). It REPLACES the droppable commit "release: remove open-source mentions" (branch `feat/release-ready`,
+      17960bc): never merge 17960bc. One name everywhere, "Open core (MIT)": footer button, landing hero chip and proof
+      card (title links the repo), cockpit trust line, Method intro ("The liquidation math, venue decoders and transaction
+      checks are public as the open core (MIT); the rest of the app is not."). The URL is one constant, `CORE_REPO_URL`
+      in `lib/brand/name.ts` (= https://github.com/tubloko/kroklabs-core; a move to an org is a one-line change), docs via
+      `coreDocUrl(file)`. Feedback fallback without a bot → "Email us" (mailto `CONTACT_EMAIL` = hello@kroklabs.com).
+      Method links → 8 reviewed public docs in `packages/core/docs/` (gmtrade, hyperliquid, hyperliquid-actions,
+      lending-levels, lending-positions, jupiter-partial-close, kamino-actions, marginfi-actions), mirrored with the core;
+      the README-section link is dropped (the intro links the core repo); `docs/liq-cost.md` stays private (keeper-derived
+      provenance) and the core's pointers to it were removed. `test/openCore.test.ts` now fails if the core names the app
+      repository or our private notes, if a `docs/*.md` pointer in the core or a `coreDocUrl()` on the site has no
+      public doc, or if the site links the app repository. Before → after list, review notes and screenshots:
+      `liq-radar/research/2026-12-10-open-core-copy/` (outside the repo).
 - [ ] **owner** — app repo → Settings → General → Danger zone → Change visibility → Private (only after the core
       mirror is live and the site links point to it).
 - [ ] **agent** — checks: the next QStash snapshot run lands in `kroklabs-data` (checkout via the deploy key works on

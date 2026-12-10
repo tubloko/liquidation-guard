@@ -2,7 +2,7 @@
 // The Feedback dialog (loaded on first open; components/feedback/Feedback.tsx). Sends POST /api/feedback
 // (lib/feedback/): the message, quick tags, an optional contact, the page (wallet address only when the box is ticked)
 // and theme · screen size · browser family. On failure the text stays in the form, with Copy and a link to write
-// to the bot instead (NEXT_PUBLIC_TELEGRAM_BOT; without it, a new issue in the repository).
+// to the bot instead (NEXT_PUBLIC_TELEGRAM_BOT; without it, an e-mail to CONTACT_EMAIL).
 import { useEffect, useRef, useState } from "react";
 import { Dialog } from "@/components/ui/Sheet";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -11,6 +11,7 @@ import { Check, CheckCircle, Copy, External, Spinner } from "@/components/ui/ico
 import { TLink } from "@/components/ui/RouteTransition";
 import { useModal } from "@/components/ui/hooks";
 import { parseContact } from "@/lib/waitlist/contact";
+import { CONTACT_EMAIL } from "@/lib/brand/name";
 import { resolveTheme } from "@/lib/ui/theme";
 import {
   browserFamily, FEEDBACK_HONEYPOT, isWalletPage, MAX_CONTACT, MAX_MESSAGE, MIN_MESSAGE, redactPath, TAGS, viewportBucket,
@@ -19,8 +20,8 @@ import {
 
 const BOT = process.env.NEXT_PUBLIC_TELEGRAM_BOT?.replace(/^@/, "");
 const FALLBACK = BOT
-  ? { href: `https://t.me/${BOT}?start=feedback`, label: "Write in Telegram" }
-  : { href: "https://github.com/tubloko/liquidation-guard/issues/new", label: "Open an issue" };
+  ? { href: `https://t.me/${BOT}?start=feedback`, label: "Write in Telegram", external: true }
+  : { href: `mailto:${CONTACT_EMAIL}`, label: "Email us", external: false };
 
 type State = { kind: "idle" } | { kind: "busy" } | { kind: "done" } | { kind: "error"; code: FeedbackCode | "network"; message: string; field?: "message" | "contact" };
 
@@ -189,7 +190,7 @@ export default function FeedbackDialog({ onClose }: { onClose: () => void }) {
               </p>
               {sinkDown && (
                 <div className="flex flex-wrap gap-2">
-                  <ButtonLink href={FALLBACK.href} target="_blank" rel="noreferrer" variant="secondary" size="sm" data-testid="feedback-fallback">
+                  <ButtonLink href={FALLBACK.href} target={FALLBACK.external ? "_blank" : undefined} rel={FALLBACK.external ? "noreferrer" : undefined} variant="secondary" size="sm" data-testid="feedback-fallback">
                     <External size={14} /> {FALLBACK.label}
                   </ButtonLink>
                   <Button type="button" variant="ghost" size="sm" onClick={() => void copy()} disabled={!message}>

@@ -13,7 +13,7 @@ import MarkTicker from "@/components/ui/MarkTicker";
 import { LOGO_PLAY_SCRIPT, MOTION_SCRIPT } from "@/lib/ui/motion";
 import { Github, Layers } from "@/components/ui/icons";
 import { BrandIcon, BrandLockup, BrandMark } from "@/components/ui/Brand";
-import { BRAND, TAGLINE } from "@/lib/brand/name";
+import { BRAND, CORE_REPO_URL, TAGLINE } from "@/lib/brand/name";
 import { SITE_URL } from "@/lib/site.mjs";
 import SiteAnalytics from "@/components/SiteAnalytics";
 import { ButtonLink } from "@/components/ui/Button";
@@ -108,8 +108,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               </span>
               <span className="flex flex-wrap items-center gap-1 sm:ml-auto">
                 <MotionToggle />
-                <ButtonLink variant="ghost" size="sm" href="https://github.com/tubloko/liquidation-guard" target="_blank" rel="noreferrer">
-                  <Github size={15} /> Open source (MIT)
+                <ButtonLink variant="ghost" size="sm" href={CORE_REPO_URL} target="_blank" rel="noreferrer">
+                  <Github size={15} /> Open core (MIT)
                 </ButtonLink>
                 <ThemePicker />
               </span>

@@ -3,6 +3,11 @@
 Liquidation risk cockpit for perps and lending, live on Solana and Hyperliquid. **Liquidation Guard** is its protect feature: alerts (in-tab and Telegram) and
 the add-collateral / Kamino and marginfi repay sheets you sign in your own wallet.
 
+> **Repository:** this app repository becomes private at the release (after the hackathon result, December 2026).
+> The open core, the liquidation math, venue decoders and transaction checks (`packages/core`, `@kroklabs/core`, MIT),
+> is public at https://github.com/tubloko/kroklabs-core (mirrored from `packages/core` by
+> `.github/workflows/core-mirror.yml`).
+
 A risk cockpit for Solana perps traders. Paste a wallet (or connect Solflare / Phantom, public key only) and see
 every **Jupiter Perps** and **Phoenix** position in one table: exact liquidation price, distance from the mark, PnL, and
 what holding the position costs per hour. A market **liquidation map** shows where every open Jupiter Perps position on
@@ -262,7 +267,7 @@ No environment variables are required. Optional (see `.env.example`):
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `CRON_SECRET`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | server env | Telegram alerts. All five or the feature stays off (routes answer 404). |
 | `NEXT_PUBLIC_TELEGRAM_BOT` | build env | Bot username for the subscribe link (hidden when empty). |
 | `WAITLIST_REDIS_REST_URL`, `WAITLIST_REDIS_REST_TOKEN` | server env (recommended for the waitlist) | Enable the Pro alerts waitlist (`/api/waitlist`) on **an Upstash database of its own**, so sign-up spam can never use up the Telegram alerts' quota. Without them the waitlist falls back to `UPSTASH_REDIS_REST_URL` / `_TOKEN` (shared with alerts); with neither pair the block shows no form and the route answers 404. Limits: 5 requests per IP (IPv6: per /64) per hour, 300 per hour in total, 20,000 entries; each entry expires after 12 months. |
-| `FEEDBACK_CHAT_ID` | server env (optional) | Feedback (`/api/feedback`, the floating Feedback button on every page): the Telegram chat that receives messages, sent by the bot in `TELEGRAM_BOT_TOKEN` (press Start in your bot once; get the id from @userinfobot). A copy is pushed to `feedback:v1` in the waitlist's Redis when configured (newest 500, list expires 180 days after the latest). With neither Telegram nor Redis the route answers 503 `unconfigured` and the dialog offers the bot link (`NEXT_PUBLIC_TELEGRAM_BOT`) or a new issue. Limits: 5 per IP (IPv6: per /64) per hour, 100 per hour in total. Plain text written to the bot is forwarded to the same chat (5 per chat per hour). |
+| `FEEDBACK_CHAT_ID` | server env (optional) | Feedback (`/api/feedback`, the floating Feedback button on every page): the Telegram chat that receives messages, sent by the bot in `TELEGRAM_BOT_TOKEN` (press Start in your bot once; get the id from @userinfobot). A copy is pushed to `feedback:v1` in the waitlist's Redis when configured (newest 500, list expires 180 days after the latest). With neither Telegram nor Redis the route answers 503 `unconfigured` and the dialog offers the bot link (`NEXT_PUBLIC_TELEGRAM_BOT`) or an e-mail to hello@kroklabs.com (`CONTACT_EMAIL`). Limits: 5 per IP (IPv6: per /64) per hour, 100 per hour in total. Plain text written to the bot is forwarded to the same chat (5 per chat per hour). |
 | `PULSE_PING` | server env (optional) | `on` sends the owner one Telegram message (to `FEEDBACK_CHAT_ID`, through `TELEGRAM_BOT_TOKEN`) when the market pulse turns Hot, from the 5-min alerts run (`/api/alerts/run`; needs the alert env and its Redis for the ping state). Never sent to alert subscribers. Default off. Rules: docs/market-pulse.md. |
 | `PULSE_PING_COOLDOWN_H` | server env (optional) | Hours between two owner pings (1–48, default 4); a wave at least twice as strong may ping once more after an hour. |
 | `WAITLIST_SALT` | server env (optional) | Salt for the hourly per-IP rate-limit key (default: derived from the waitlist's Redis token). |
@@ -319,7 +324,7 @@ that branch too, so snapshot commits never trigger a build.
 ```
 app/            pages (home, /wallets + /w/[address] combined cockpit, /map/[symbol]); api/rpc, api/telegram, api/alerts/run
 components/     wallet/, cockpit/, map/, whatif/, collateral/, alerts/, watchlist/, settings/; ui/ = design system (tokens in app/globals.css)
-packages/core/  @kroklabs/core, the MIT open core (mirrored to a public repo, published to npm; its own README):
+packages/core/  @kroklabs/core, the MIT open core (mirrored to github.com/tubloko/kroklabs-core, published to npm; its own README and docs/):
                 risk-core/ (liquidation math, liqCost, what-if), map/ (map schema + queries), jupiter/, phoenix/,
                 gmtrade/, lending/, kamino/, marginfi/, hyperliquid/ decoders; tx/ + kamino/ + marginfi/ +
                 hyperliquid/act/ builders, structural allow-lists, guards, signed-bytes checks; rpc/ allow-list rules
@@ -374,4 +379,6 @@ only).
 
 ## License
 
-MIT, see [LICENSE](LICENSE). `packages/core` (`@kroklabs/core`) carries its own MIT [LICENSE](packages/core/LICENSE).
+The open core (`packages/core`, `@kroklabs/core`) is MIT, with its own [LICENSE](packages/core/LICENSE), and public at
+https://github.com/tubloko/kroklabs-core. This app repository is private; its [LICENSE](LICENSE) file is unchanged (MIT):
+code published while the repository was public stays under it, and the licence of later app code is the owner's decision.
