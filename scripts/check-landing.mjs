@@ -1,14 +1,16 @@
 // End-to-end checks of the landing in the locally installed Chrome (playwright-core). Reads only public pages; the
 // example wallets are the links on the landing itself (no address is kept in this file).
 //   npm run build && npm run start -- --port 3201
-//   node scripts/check-landing.mjs [--base http://localhost:3201]
+//   node scripts/check-landing.mjs [--base http://localhost:3201] [--only overflow]
 // 1. Example links: from the top of the landing, and after scrolling through the story and back, at 1440 and 375,
 //    motion on and reduced: the click opens /w/<address>, the new page starts at the TOP with its title visible
 //    under the header, positions load, the watchlist is NOT changed, and Back returns to the landing.
 // 2. The story's link to the map lands at the top of the map page.
 // 3. Story counters: the row never reflows. Across the story's scroll positions at 1440, 1280, 1024 and 375 the
 //    row's height and every column's position and width stay constant, and no value is clipped.
-// 4. No uncaught page error or unhandled rejection; failed requests are listed (the Vercel analytics script answers
+// 4. No horizontal overflow at 320–1440 px (phones with a mobile viewport, so a too-wide page shows as a wider layout
+//    viewport), at the top and while scrolling through the story and the card deck.
+// 5. No uncaught page error or unhandled rejection; failed requests are listed (the Vercel analytics script answers
 //    404 on a local server: expected there, and reported separately).
 import { chromium } from "playwright-core";
 
@@ -17,6 +19,7 @@ const arg = (n, d) => {
   return i > -1 ? process.argv[i + 1] : d;
 };
 const BASE = arg("base", "http://localhost:3201");
+const ALL = arg("only") !== "overflow";
 const problems = [];
 const note = (m) => (problems.push(m), console.error(`  ✗ ${m}`));
 const failed = new Map();
@@ -46,7 +49,7 @@ const landed = async (page, tag, what) => {
 };
 
 // ---- 1 + 2: example links ------------------------------------------------------------------------------------------
-for (const width of [1440, 375])
+if (ALL) for (const width of [1440, 375])
   for (const motion of ["motion", "reduced"]) {
     const { ctx, page, tag } = await open(width, motion);
     await page.goto(BASE, { waitUntil: "networkidle" });
@@ -118,7 +121,7 @@ for (const width of [1440, 375])
   }
 
 // ---- 3: counters never reflow ----------------------------------------------------------------------------------------
-for (const width of [1440, 1280, 1024, 375]) {
+if (ALL) for (const width of [1440, 1280, 1024, 375]) {
   const { ctx, page, tag } = await open(width, "motion");
   await page.goto(BASE, { waitUntil: "networkidle" });
   await page.waitForFunction(() => /\$/.test(document.querySelector('[data-testid="story-price"]')?.textContent ?? ""), null, { timeout: 20_000 }).catch(() => note(`${tag}: the story has no numbers`));
@@ -141,6 +144,24 @@ for (const width of [1440, 1280, 1024, 375]) {
   if (seen.size !== 1) note(`${tag}: the counter row changed layout while scrolling (${seen.size} different layouts: ${[...seen].slice(0, 3).join(" | ")})`);
   if (clipped) note(`${tag}: ${clipped} counter value(s) were clipped`);
   console.log(`  ✓ ${tag} counters: ${seen.size} layout over 41 scroll positions ${[...seen][0]}; widest "${widest}"`);
+  await ctx.close();
+}
+// ---- 4: no horizontal overflow ----------------------------------------------------------------------------------------
+// Compared with the width we asked for, not innerWidth: on a phone a too-wide page widens the layout viewport itself.
+for (const width of [320, 360, 375, 390, 414, 768, 1024, 1440]) {
+  const { ctx, page, tag } = await open(width, "motion");
+  await page.goto(BASE, { waitUntil: "networkidle" });
+  await page.waitForTimeout(800);
+  const H = await page.evaluate(() => document.documentElement.scrollHeight);
+  let worst = 0, at = 0;
+  for (let y = 0; y < H; y += 400) {
+    await page.evaluate((v) => window.scrollTo(0, v), y);
+    await page.waitForTimeout(60);
+    const o = await page.evaluate((w) => Math.max(document.documentElement.scrollWidth, window.innerWidth) - w, width);
+    if (o > worst) [worst, at] = [o, y];
+  }
+  if (worst > 1) note(`${tag}: the page is ${worst}px wider than the window (first seen at scroll ${at})`);
+  else console.log(`  ✓ ${tag} no horizontal overflow over ${Math.ceil(H / 400)} scroll positions`);
   await ctx.close();
 }
 await browser.close();

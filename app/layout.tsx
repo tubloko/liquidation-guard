@@ -91,7 +91,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 No keys, no account, no custody. Optional actions (add collateral, Kamino and marginfi repay, Hyperliquid margin), signed in your wallet.{" "}
                 <TLink className="underline underline-offset-2" href="/privacy">Privacy</TLink> · <TLink className="underline underline-offset-2" href="/method">Method</TLink> · <TLink className="underline underline-offset-2" href="/developers">API</TLink> · <FeedbackLink place="footer" />
               </span>
-              <span className="flex items-center gap-1 sm:ml-auto">
+              <span className="flex flex-wrap items-center gap-1 sm:ml-auto">
                 <MotionToggle />
                 <ButtonLink variant="ghost" size="sm" href="https://github.com/tubloko/liquidation-guard" target="_blank" rel="noreferrer">
                   <Github size={15} /> Open source (MIT)

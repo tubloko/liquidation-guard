@@ -1285,6 +1285,10 @@ table.pos {
   transform: translateZ(60px);
   box-shadow: var(--elev-3);
 }
+/* below ~1200 px the page gutter is too narrow for the card to hang past the map's edge: it would widen the page */
+@media (max-width: 1199px) {
+  .herocard .float { right: 0; }
+}
 /* M4 reading progress: 2 px under the header, pure scroll-driven CSS where supported, hidden otherwise */
 .progress {
   position: fixed;
@@ -1559,6 +1563,9 @@ html:not([data-motion="full"]) .rv {
     gap: 10px;
     align-content: center;
   }
+  /* one column: a tilted full-width map (and the card hanging off it) would reach past the page edge */
+  .herocard,
+  .herocard .float { transform: none; }
   .caps { min-height: 215px; }
   .story-chart { height: 34vh; }
   .roles { grid-template-columns: minmax(0, 1fr); }
@@ -1568,7 +1575,6 @@ html:not([data-motion="full"]) .rv {
   .lsection { padding: 64px 0; }
 }
 @media (max-width: 640px) {
-  .herocard { transform: none; }
   /* phones: the example card sits under the map instead of floating over its footer */
   .herocard .float {
     position: relative;
@@ -1583,6 +1589,8 @@ html:not([data-motion="full"]) .rv {
     grid-column: span 12;
     min-height: 0;
   }
+  /* one column: the pile starts straight above each card (a sideways start would widen the page by a card width) */
+  .deck > .mini:nth-child(n) { --fx: 0%; }
   .proof { grid-template-columns: minmax(0, 1fr); }
   .caps { min-height: 250px; }
   .cap h2 { font-size: 1.8rem; }
