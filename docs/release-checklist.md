@@ -25,9 +25,11 @@ State found on 2026-12-09 (read-only checks):
       entries, 12-month expiry). Owner OK'd these on 2026-12-04. **Recommendation: keep.** Nothing changed since: the
       goal is audience, and 300 sign-ups an hour is far above any realistic launch spike. Change only if the waitlist
       shows "busy" in the first week.
-- [x] **Separate Upstash database for waitlist + feedback (+ metrics)** — DECIDED 2026-12-10: yes, on a SECOND FREE
-      Upstash account (owner: no paid database). Owner creates it and sets `WAITLIST_REDIS_REST_*` and
-      `METRICS_REDIS_REST_*` (same database is fine). On 2026-12-04 the owner chose the shared database
+- [x] **Separate Upstash database for waitlist + feedback (+ metrics)** — DECIDED 2026-12-10 (final): NO, keep ONE shared
+      database (owner: «нам ненада друга база … у нас ні одного ше»; revisit only if limits ever bite). Waitlist and
+      feedback fall back to `UPSTASH_REDIS_REST_*` by themselves. Metrics do NOT fall back to the alerts database on
+      purpose, so set `METRICS_REDIS_REST_URL` / `METRICS_REDIS_REST_TOKEN` on Production to the SAME values as
+      `UPSTASH_REDIS_REST_*` (owner, hidden-input script) — otherwise usage counts stay off. On 2026-12-04 the owner chose the shared database
       (`UPSTASH_*`, also used by Telegram alerts). Since then feedback writes there too (`feedback:v1` + its rate
       windows). **Recommendation: separate it before the public launch.** Reason: every waitlist/feedback request,
       including refused ones, spends 2–6 Redis commands *before* the global limit refuses it (the counters are in
