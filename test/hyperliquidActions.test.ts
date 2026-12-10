@@ -5,8 +5,8 @@ import { addIsolatedMargin, assetId, decimalString, nextNonce, priceWire, reduce
 import { addForDistance, afterAdd, afterReduce, boundPrice, distanceOf, liqFor, marginAvailable, reduceForDistance, type HlPos } from "../lib/hyperliquid/act/math";
 import { checkAction, HlRejected, prepare, SignatureMismatch, verifySigned, type Intent } from "../lib/hyperliquid/act/guard";
 import { addressOfKey, randomKey, signTyped, type TypedData } from "../lib/hyperliquid/act/sign";
-import { assetOf, dexIndexOf, hlPos, modeOf, parseExchange } from "../lib/hyperliquid/act/exchange";
-import { approveAgent, bodyViaOneTimeKey, checkApprove, ONE_TIME_KEY_ENABLED } from "../lib/hyperliquid/act/agent";
+import { assetOf, dexIndexOf, hlPos, modeOf, parseExchange, type SendOutcome } from "../lib/hyperliquid/act/exchange";
+import { approveAgent, checkApprove, OneTimeKey, ONE_TIME_KEY_ENABLED, signL1 } from "../lib/hyperliquid/act/agent";
 import { primaryAction, perpsItem } from "../lib/layout/phone";
 import type { CockpitRow } from "../lib/multi/merge";
 import { isChainMismatch, walletError } from "../lib/wallet/evm";
@@ -190,9 +190,9 @@ describe("exchange answers and reads", () => {
   });
 });
 
-describe("one-time key (off) and wallet errors", () => {
-  it("is off until the owner decides", () => {
-    expect(ONE_TIME_KEY_ENABLED).toBe(false);
+describe("one-time key (on, owner 2026-12-10) and wallet errors", () => {
+  it("is on (owner decision 2026-12-10)", () => {
+    expect(ONE_TIME_KEY_ENABLED).toBe(true);
   });
   it("approval names our key and a short expiry", () => {
     const k = wallet();
@@ -202,22 +202,92 @@ describe("one-time key (off) and wallet errors", () => {
     expect(() => checkApprove({ ...a, agentName: "krok valid_until 1781000000000" }, k.address, "0xa4b1", true)).toThrow();
     expect(() => checkApprove({ ...a, agentName: "" }, k.address, "0xa4b1", true)).toThrow();
   });
-  it("one-time key flow: the owner approves the fresh key, then that key signs exactly the shown action", async () => {
+
+  // A MetaMask-like wallet: refuses the chain-1337 domain, signs anything else with the owner's key.
+  const MISMATCH = 'Provided chainId "1337" must match the active chainId "42161"';
+  const setup = (opts: { direct?: boolean; signer?: Uint8Array; approval?: SendOutcome; chain?: string } = {}) => {
     const w = wallet();
     const intent: Intent = { kind: "addIsolated", owner: w.address, asset: 4, margin: "isolated", usd: 5 };
-    const p = prepare(intent, addIsolatedMargin(4, 5), { nonce: 1765360000000, expiresAfter: 1765360090000, mainnet: true });
+    const now = Date.now();
+    const p = prepare(intent, addIsolatedMargin(4, 5), { nonce: now, expiresAfter: now + 90_000, mainnet: true });
+    const k = new OneTimeKey("0xa4b1", true, now + 1);
+    const asked: string[] = [];
     const sent: string[] = [];
-    const walletSign = async (json: string) => sigHex(signTyped(JSON.parse(json) as TypedData, w.key));
-    const body = await bodyViaOneTimeKey(p, w.address, { chainId: async () => "0xa4b1", walletSign, send: async (b) => (sent.push(b), { k: "accepted" }) });
-    const approval = JSON.parse(sent[0]);
-    expect(approval.action.type).toBe("approveAgent");
-    expect(approval.action.agentName).toMatch(/^krok valid_until \d{13}$/);
-    // The body is the shown action, signed by the approved key (verifySigned checked it recovers to that key).
-    expect(JSON.parse(body).action).toEqual(JSON.parse(p.actionJson));
-    // Another account approving, or Hyperliquid refusing the approval, stops the flow before anything else is sent.
+    const deps = {
+      walletSign: async (json: string) => {
+        asked.push(json);
+        const t = JSON.parse(json) as TypedData;
+        if (t.domain.chainId === 1337 && !opts.direct) throw Object.assign(new Error(MISMATCH), { code: -32603 });
+        return sigHex(signTyped(t, opts.signer ?? w.key));
+      },
+      chainId: async () => opts.chain ?? "0xa4b1",
+      send: async (b: string): Promise<SendOutcome> => (sent.push(b), opts.approval ?? { k: "accepted" }),
+      isChainMismatch: (e: unknown) => isChainMismatch(walletError(e)),
+    };
+    return { w, p, k, asked, sent, deps };
+  };
+
+  it("prefers direct signing: a wallet that signs chain 1337 never approves a key, and the key is wiped unused", async () => {
+    const { w, p, k, asked, sent, deps } = setup({ direct: true });
+    const r = await signL1(p, w.address, w.address, k, deps);
+    expect(r.via).toBe("wallet");
+    expect(asked).toEqual([p.typedJson]);
+    expect(sent).toEqual([]);
+    expect(k.used).toBe(false);
+    expect(k.wiped).toBe(true);
+    expect(JSON.parse(r.body).action).toEqual(JSON.parse(p.actionJson));
+  });
+  it("chain-1337 refusal → the wallet signs exactly the shown approval, then the key signs the shown action once and is wiped", async () => {
+    const { w, p, k, asked, sent, deps } = setup();
+    const r = await signL1(p, w.address, w.address, k, deps);
+    expect(r.via).toBe("one-time key");
+    expect(asked).toEqual([p.typedJson, k.json]); // direct attempt first, then the approval shown in the panel
+    expect(JSON.parse(sent[0]).action).toEqual(k.approve);
+    expect(sent).toHaveLength(1); // only the approval: the order body is returned for the caller to send
+    expect(JSON.parse(r.body).action).toEqual(JSON.parse(p.actionJson));
+    expect(k.used).toBe(true);
+    expect(k.wiped).toBe(true);
+    // Used once: a second action cannot reuse it.
+    await expect(signL1(p, w.address, w.address, k, deps)).rejects.toThrow(/already used/);
+    expect(() => k.signOnce(p.typed)).toThrow(/already used/);
+  });
+  it("skipDirect (wallet known to refuse) asks for the approval only", async () => {
+    const { w, p, k, asked, deps } = setup();
+    await signL1(p, w.address, w.address, k, { ...deps, skipDirect: true });
+    expect(asked).toEqual([k.json]);
+  });
+  it("refusals: another account approves, Hyperliquid refuses the approval, network changed, user declines, key already wiped", async () => {
     const other = wallet();
-    await expect(bodyViaOneTimeKey(p, w.address, { chainId: async () => "0xa4b1", walletSign: async (j) => sigHex(signTyped(JSON.parse(j) as TypedData, other.key)), send: async () => ({ k: "accepted" }) })).rejects.toThrow(/owner/);
-    await expect(bodyViaOneTimeKey(p, w.address, { chainId: async () => "0xa4b1", walletSign, send: async () => ({ k: "refused", reason: "x" }) })).rejects.toThrow(/did not accept/);
+    let s = setup({ signer: other.key });
+    await expect(signL1(s.p, s.w.address, s.w.address, s.k, s.deps)).rejects.toThrow(/not signed by the position's owner/);
+    expect(s.sent).toEqual([]);
+    expect(s.k.wiped && !s.k.used).toBe(true);
+
+    s = setup({ approval: { k: "refused", reason: "x" } });
+    await expect(signL1(s.p, s.w.address, s.w.address, s.k, s.deps)).rejects.toThrow(/did not accept/);
+    expect(s.k.wiped && !s.k.used).toBe(true);
+
+    s = setup({ chain: "0x1" });
+    await expect(signL1(s.p, s.w.address, s.w.address, s.k, s.deps)).rejects.toThrow(/network changed/);
+    expect(s.sent).toEqual([]);
+
+    s = setup();
+    const declined = { ...s.deps, walletSign: async () => Promise.reject(Object.assign(new Error("User rejected the request."), { code: 4001 })) };
+    await expect(signL1(s.p, s.w.address, s.w.address, s.k, declined)).rejects.toThrow(/rejected/);
+    expect(s.k.wiped).toBe(true);
+
+    s = setup();
+    s.k.wipe(); // sheet closed / tab hidden before signing
+    await expect(signL1(s.p, s.w.address, s.w.address, s.k, s.deps)).rejects.toThrow(/Review again/);
+    expect(s.sent).toEqual([]);
+
+    s = setup();
+    await expect(signL1(s.p, s.w.address, other.address, s.k, s.deps)).rejects.toThrow();
+    expect(s.sent).toEqual([]);
+  });
+  it("without a key, a chain-1337 refusal surfaces as the wallet's error", async () => {
+    const s = setup();
+    await expect(signL1(s.p, s.w.address, s.w.address, null, s.deps)).rejects.toThrow(/must match the active chainId/);
   });
   it("recognises the wallets' chain-mismatch refusal", () => {
     expect(isChainMismatch('Provided chainId "1337" must match the active chainId "42161"')).toBe(true);

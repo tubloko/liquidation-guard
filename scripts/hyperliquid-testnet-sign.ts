@@ -9,7 +9,7 @@ import fs from "node:fs";
 import { addressOfKey, randomKey, signTyped, typedDataDigest, l1TypedData, actionHash, toHex } from "../lib/hyperliquid/act/sign";
 import { addIsolatedMargin, asPackable, nextNonce, priceWire, reduceOrder, sizeWire, toPerpTransfer } from "../lib/hyperliquid/act/build";
 import { prepare, verifySigned, type Intent } from "../lib/hyperliquid/act/guard";
-import { approveAgent, approveTyped, checkApprove, oneTimeKey } from "../lib/hyperliquid/act/agent";
+import { OneTimeKey, signL1 } from "../lib/hyperliquid/act/agent";
 import { assetOf, parseExchange } from "../lib/hyperliquid/act/exchange";
 
 const API = "https://api.hyperliquid-testnet.xyz";
@@ -62,14 +62,40 @@ async function main() {
   await run("usdClassTransfer spot→perp (user-signed, chain 0xa4b1)", { kind: "toPerp", owner: me, usd: 1, chainIdHex: "0xa4b1", mainnet: false }, toPerpTransfer(1, "0xa4b1", false, nextNonce()), false);
   await run("control: signature over a different amount", { kind: "addIsolated", owner: me, asset: btc, margin: "isolated", usd: 1 }, addIsolatedMargin(btc, 1), true, true);
 
-  // One-time key (off in the app): the wallet approves a fresh key; the account does not exist, so it must fail on that.
-  const agent = oneTimeKey();
-  const n = nextNonce();
-  const a = approveAgent(agent.address, "0xa4b1", false, n);
-  checkApprove(a, agent.address, "0xa4b1", false);
-  const as = signTyped(approveTyped(a), key);
-  const ar = await post("/exchange", JSON.stringify({ action: a, nonce: n, signature: as }));
-  results.push({ name: "approveAgent (one-time key, user-signed)", status: ar.status, answer: ar.raw, recoveredIsOurs: /0x[0-9a-f]{40}/.exec(JSON.stringify(ar.raw))?.[0] === me });
+  // One-time key, through the app's own signL1. The "wallet" behaves like MetaMask: it refuses chain 1337 and signs the
+  // approval (chain 0xa4b1) with the throwaway user key.
+  const recovered = (raw: unknown) => /0x[0-9a-f]{40}/.exec(JSON.stringify(raw))?.[0] ?? null;
+  const wallet = async (json: string) => {
+    const t = JSON.parse(json);
+    if (t.domain.chainId === 1337) throw new Error('Provided chainId "1337" must match the active chainId "42161"');
+    return sigHex(signTyped(t, key));
+  };
+  const deps = (send: (b: string) => Promise<ReturnType<typeof parseExchange>>) => ({ walletSign: wallet, chainId: async () => "0xa4b1", send, isChainMismatch: (e: unknown) => /must match the active chainId/.test(String((e as Error).message)) });
+  const isoIntent: Intent = { kind: "addIsolated", owner: me, asset: btc, margin: "isolated", usd: 1 };
+  {
+    // (a) the real pair: approval POSTed to testnet. The account does not exist, so Hyperliquid refuses the approval
+    // (naming the user it recovered) and signL1 stops before the key signs anything.
+    const nonce = nextNonce();
+    const p = prepare(isoIntent, addIsolatedMargin(btc, 1), { nonce, expiresAfter: nonce + 90_000, mainnet: false });
+    const k = new OneTimeKey("0xa4b1", false, nextNonce());
+    let approval: unknown = null;
+    const err = await signL1(p, me, me, k, deps(async (b) => {
+      const r = await post("/exchange", b);
+      approval = r.raw;
+      return parseExchange(r.status, r.raw);
+    })).then(() => null, (e: Error) => e.message);
+    results.push({ name: "one-time key (a): approveAgent sent by signL1", answer: approval, recoveredIsOurs: recovered(approval) === me, signL1: err, keyWiped: k.wiped, keyUsed: k.used });
+  }
+  {
+    // (b) the action half: approval treated as accepted (nothing sent for it), the key signs the order once, and that
+    // exact body goes to testnet. Hyperliquid must name the ONE-TIME KEY as the signer.
+    const nonce = nextNonce();
+    const p = prepare(isoIntent, addIsolatedMargin(btc, 1), { nonce, expiresAfter: nonce + 90_000, mainnet: false });
+    const k = new OneTimeKey("0xa4b1", false, nextNonce());
+    const r = await signL1(p, me, me, k, deps(async () => ({ k: "accepted" })));
+    const sent = await post("/exchange", r.body);
+    results.push({ name: "one-time key (b): action signed by the key, sent", via: r.via, answer: sent.raw, recoveredIsKey: recovered(sent.raw) === k.address.toLowerCase(), keyWiped: k.wiped, keyUsed: k.used });
+  }
 
   const report = { at: new Date().toISOString(), api: API, throwaway: me, market: { coin: "BTC", asset: btc, szDecimals, mark }, results };
   console.log(JSON.stringify(report, null, 2));

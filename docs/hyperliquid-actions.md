@@ -25,18 +25,29 @@ current chainId`. Phantom (EVM) and Coinbase Wallet are closed source: **not ver
 this with an "API wallet" ("Enable trading"): the wallet signs `approveAgent` once (user-signed), and a key the web app
 keeps in the browser signs every L1 action.
 
-What the sheet does today (owner decision pending, see below):
-- **Direct signing.** The wallet is asked to sign the L1 typed data itself. A wallet that refuses (chain-mismatch error)
-  gets a plain message, "Do it on Hyperliquid", and nothing is sent. A wallet that signs passes the guard and the action
-  is sent.
-- **Spot → perps transfer** (cross positions of standard accounts) works in any wallet.
-- **One-time key, built and tested, OFF** (`ONE_TIME_KEY_ENABLED = false` in `lib/hyperliquid/act/agent.ts`): per action,
-  a fresh key in memory; the wallet signs `approveAgent` for it, named `krok valid_until <now + 10 min>` (a named agent,
-  so Hyperliquid's own unnamed agent is untouched); the approval must recover to the owner and Hyperliquid must accept
-  it; the key then signs exactly the guarded action and is zeroed. API wallets only sign: they cannot withdraw or send
-  funds to another address (user-signed actions need the account's own key; `agentSendAsset` requires
-  destination = source, exchange docs). Off because it means the app signs the order with a key it generated, which the
-  brief ("never auto-sign") rules out without the owner's go.
+What the sheet does (owner decision 2026-12-10, «Так, вмикай»: one-time key ON):
+- **Direct signing first.** The wallet is asked to sign the L1 typed data itself. A wallet that signs passes the guard
+  and the action is sent; no key is ever involved.
+- **One-time key when the wallet refuses chain 1337** (`ONE_TIME_KEY_ENABLED = true`, `lib/hyperliquid/act/agent.ts`,
+  `signL1`). Each review makes a fresh key in memory (`OneTimeKey`) and shows its approval in "What you sign" before the
+  wallet opens: key address, name "krok", valid until <time> (10 min), "it cannot withdraw or send funds to another
+  address", the exact approval typed data, and the line "Your wallet approves a temporary key for 10 minutes; it signs
+  only this order and is deleted. Hyperliquid's own app works the same way." On refusal (chain-mismatch error) the
+  wallet signs exactly that approval (`approveAgent`, named `krok valid_until <nonce + 10 min>`: a named agent, so
+  Hyperliquid's own unnamed agent is untouched); it must recover to the owner and Hyperliquid must accept it; the key
+  then signs the guarded action once (`signOnce`; `verifySigned` checks it recovers to that key) and is zeroed. The key
+  is also zeroed on any error, on edit / tab switch / Review again, on close, and when the tab is hidden; a wallet that
+  refused once in this tab goes straight to the approval. A key is never reused across actions.
+- **Spot → perps transfer** (cross positions of standard accounts) is user-signed: any wallet, no key.
+
+What an approved key can do (checked 2026-12-10 before enabling): Hyperliquid's official SDK, `examples/basic_agent.py`
+(hyperliquid-dex/hyperliquid-python-sdk, last changed dfa299b, 2025-02-08): "The agent does not have permission to
+transfer or withdraw funds." Official docs, nonces-and-api-wallets: "Note that API wallets are only used to sign." The
+exchange-endpoint page lists agent-signable variants only for actions that keep funds in the account: "Agent Send
+Asset" ("Similar to send asset, but can be signed by an agent. Destination must match the source address."), "Deposit
+into staking (agent)", "Set User Abstraction (agent)". The gitbook pages themselves do not state "cannot withdraw" in
+those words; the SDK example does. While approved (≤ 10 min) the key can trade the account, so it lives only in this
+tab's memory and signs one action.
 
 ## Sources (official, read 2026-12-10)
 
@@ -135,6 +146,13 @@ every action fails on business logic, and the error names the signer Hyperliquid
 | control: signature over a different amount | refused locally by `verifySigned`; sent anyway: "User or API Wallet 0xee45… does not exist." | no (as it must) |
 | `approveAgent` (one-time key path) | "Must deposit before performing actions. User: 0x3828…" | yes |
 
+Second run after the key was switched on (`testnet-signing-one-time-key.json`, throwaway 0x773a…): the same four
+results, plus the app's own `signL1` with a MetaMask-like stand-in wallet (refuses chain 1337, signs the approval on
+0xa4b1): (a) the approval POSTed by `signL1` → "Must deposit before performing actions. User: 0x773a…" (recovered = the
+user), `signL1` stopped there ("The order was not sent"), key wiped and unused; (b) approval treated as accepted, the key
+signed the order once and that exact body went to testnet → "User or API Wallet 0x41b2… does not exist." (recovered =
+the one-time key), key wiped. A funded run (approval accepted, order filled) still needs a funded testnet account.
+
 Full JSON next to the screenshots (`liq-radar/research/2026-12-10-hl-actions/testnet-signing.json`, outside the repo).
 **Not done:** a filled testnet order or a real margin change. Hyperliquid's testnet faucet requires the same address to
 have deposited on mainnet, so a funded throwaway testnet account was not obtainable without the owner.
@@ -157,8 +175,7 @@ sent."; phone view: the top position's action opens the same sheet. Zero request
 
 ## Owner decisions
 
-1. **One-time key** (enables Add margin on isolated positions and Reduce in MetaMask / Rabby): the app would sign the
-   one action with a key it generated after the wallet approves that key for 10 minutes. On: flip
-   `ONE_TIME_KEY_ENABLED` (tested path). Off: those wallets get "Do it on Hyperliquid".
+1. **One-time key: ON** (2026-12-10, «Так, вмикай»), with the restricted-regions line in the sheet: "Hyperliquid is not
+   available in restricted regions; you're responsible for using it lawfully."
 2. **The first real action** on mainnet, by the owner, from his own account (suggested: a 25% Reduce of a small
    position, or $10 Add margin on an isolated one), before the "Not yet proven on mainnet" line is removed.

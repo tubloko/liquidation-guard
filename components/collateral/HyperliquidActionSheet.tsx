@@ -2,8 +2,10 @@
 // Add margin or reduce a Hyperliquid position from the owner's own EVM wallet (docs/hyperliquid-actions.md). Fresh read
 // -> amount or size -> build + guard -> "What you sign" -> the wallet signs typed data -> the signature must recover to
 // the owner over the exact shown action -> POST to Hyperliquid -> the position re-read. Loaded only when opened
-// (next/dynamic in the cockpit). The sign button exists only for the owner's connected account. Nothing is held: the
-// app never has a key (the one-time key path, lib/hyperliquid/act/agent.ts, is off).
+// (next/dynamic in the cockpit). The sign button exists only for the owner's connected account. Orders and margin
+// changes: the wallet signs them itself when it can; MetaMask / Rabby cannot (chain 1337), so their wallet approves a
+// one-time key made for this review, shown in "What you sign" first (lib/hyperliquid/act/agent.ts). The key is in
+// memory only, signs once and is wiped after use, on error, on edit, on close and when the tab is hidden.
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CockpitRow } from "@/lib/multi/merge";
 import type { WalletTag } from "@/lib/watchlist/types";
@@ -14,7 +16,7 @@ import { readFresh, sendAction, track, type HlFresh, type SendOutcome } from "@/
 import { addIsolatedMargin, nextNonce, priceWire, reduceOrder, sizeWire, toPerpTransfer, type HlAction } from "@/lib/hyperliquid/act/build";
 import { addForDistance, afterAdd, afterReduce, boundPrice, BOUNDS, DEFAULT_BOUND, distanceOf, reduceForDistance, type HlAfter } from "@/lib/hyperliquid/act/math";
 import { prepare, verifySigned, type Intent, type Prepared } from "@/lib/hyperliquid/act/guard";
-import { bodyViaOneTimeKey, ONE_TIME_KEY_ENABLED } from "@/lib/hyperliquid/act/agent";
+import { AGENT_NAME, OneTimeKey, ONE_TIME_KEY_ENABLED, signL1 } from "@/lib/hyperliquid/act/agent";
 import { toHex, typedDataDigest } from "@/lib/hyperliquid/act/sign";
 import { evmChainId, isChainMismatch, signTypedDataEvm, walletError } from "@/lib/wallet/evm";
 import { useEvmWallet } from "@/lib/hooks/useEvmWallet";
@@ -48,10 +50,13 @@ export interface Props {
 type Phase =
   | { k: "edit" }
   | { k: "preparing" }
-  | { k: "ready"; p: Prepared; note?: string }
+  | { k: "ready"; p: Prepared; note?: string; key: OneTimeKey | null }
   | { k: "error"; msg: string; mismatch?: boolean }
-  | { k: "signing"; p: Prepared }
-  | { k: "sent"; p: Prepared; out: SendOutcome | null; after: HlPosition | null | "unchanged" | "reading" };
+  | { k: "signing"; p: Prepared; key: OneTimeKey | null }
+  | { k: "sent"; p: Prepared; key: OneTimeKey | null; out: SendOutcome | null; after: HlPosition | null | "unchanged" | "reading"; via?: "wallet" | "one-time key" };
+
+/** Wallets (EIP-6963 id) that refused Hyperliquid's chain-1337 signature in this tab: go straight to the one-time key. */
+const refuses1337 = new Set<string>();
 
 const coinOf = (row: CockpitRow) => row.venueId.slice(3);
 const tokens = (n: number) => n.toLocaleString("en-US", { maximumSignificantDigits: 6 });
@@ -74,6 +79,12 @@ export default function HyperliquidActionSheet({ row, action, onAction, onClose,
   const [phase, setPhase] = useState<Phase>({ k: "edit" });
   const [now, setNow] = useState(Date.now());
   const ctrl = useRef<AbortController | null>(null);
+  // The one-time key of the current review (if any). Wiped whenever the review it belongs to ends.
+  const keyRef = useRef<OneTimeKey | null>(null);
+  const dropKey = () => {
+    keyRef.current?.wipe();
+    keyRef.current = null;
+  };
 
   const load = () => {
     setLoadErr(null);
@@ -83,9 +94,18 @@ export default function HyperliquidActionSheet({ row, action, onAction, onClose,
     load();
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    // A hidden tab drops an unsigned review's key (a review in the wallet keeps it: signL1 wipes it when it returns).
+    const onVis = () => {
+      if (document.visibilityState !== "hidden" || !keyRef.current) return;
+      dropKey();
+      setPhase((ph) => (ph.k === "ready" ? { k: "edit" } : ph));
+    };
+    document.addEventListener("visibilitychange", onVis);
     return () => {
       document.body.style.overflow = prev;
+      document.removeEventListener("visibilitychange", onVis);
       ctrl.current?.abort();
+      dropKey();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [owner, coin]);
@@ -100,7 +120,7 @@ export default function HyperliquidActionSheet({ row, action, onAction, onClose,
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, [phase.k]);
-  const edit = () => (phase.k === "ready" || phase.k === "error" || (phase.k === "sent" && !busy)) && setPhase({ k: "edit" });
+  const edit = () => (phase.k === "ready" || phase.k === "error" || (phase.k === "sent" && !busy)) && (dropKey(), setPhase({ k: "edit" }));
 
   const pos = fresh?.pos ?? null;
   const fee = fresh?.takerFee ?? BASE_TAKER;
@@ -147,6 +167,7 @@ export default function HyperliquidActionSheet({ row, action, onAction, onClose,
   const review = async (chainOverride?: string, note?: string) => {
     ctrl.current?.abort();
     ctrl.current = new AbortController();
+    dropKey();
     setPhase({ k: "preparing" });
     try {
       const f = await readFresh(owner, coin, ctrl.current.signal);
@@ -157,15 +178,18 @@ export default function HyperliquidActionSheet({ row, action, onAction, onClose,
       const nonce = nextNonce();
       const act = b.act.type === "usdClassTransfer" ? { ...b.act, nonce } : b.act;
       const p = prepare(b.intent, act, { nonce, expiresAfter: b.l1 ? nonce + EXPIRES_MS : null, mainnet: true });
+      // Orders and margin changes: a fresh one-time key and its approval, shown before the wallet opens. Never reused.
+      const key = b.l1 && ONE_TIME_KEY_ENABLED ? new OneTimeKey(chain, true, nextNonce()) : null;
+      keyRef.current = key;
       setNow(Date.now());
-      setPhase({ k: "ready", p, note });
+      setPhase({ k: "ready", p, note, key });
       trackAction("hyperliquid.simulate");
     } catch (e) {
-      if (!ctrl.current.signal.aborted) setPhase({ k: "error", msg: e instanceof Error ? e.message : String(e) });
+      if (!ctrl.current.signal.aborted) (dropKey(), setPhase({ k: "error", msg: e instanceof Error ? e.message : String(e) }));
     }
   };
 
-  const sign = async (p: Prepared) => {
+  const sign = async (p: Prepared, key: OneTimeKey | null) => {
     if (!isOwner || !connected || Date.now() - p.preparedAt > MAX_AGE_MS) return;
     if (p.action.type === "usdClassTransfer") {
       // Wallets sign typed data only for their active network: the transfer must name that network.
@@ -177,27 +201,43 @@ export default function HyperliquidActionSheet({ row, action, onAction, onClose,
       }
       if (p.intent.kind === "toPerp" && chain !== p.intent.chainIdHex) return review(chain, "Your wallet's network changed. Review again.");
     }
-    setPhase({ k: "signing", p });
+    setPhase({ k: "signing", p, key });
     let body: string;
+    let via: "wallet" | "one-time key" = "wallet";
+    const walletId = evm.active?.id ?? "";
     try {
-      if (ONE_TIME_KEY_ENABLED && p.action.type !== "usdClassTransfer") {
-        body = await bodyViaOneTimeKey(p, owner, { chainId: evmChainId, walletSign: (json) => signTypedDataEvm(owner, json), send: (b) => sendAction(b) });
+      if (p.action.type !== "usdClassTransfer") {
+        const r = await signL1(p, owner, connected, key, {
+          walletSign: (json) => signTypedDataEvm(owner, json),
+          chainId: evmChainId,
+          send: (b) => sendAction(b),
+          isChainMismatch: (e) => isChainMismatch(walletError(e)),
+          skipDirect: refuses1337.has(walletId),
+        });
+        body = r.body;
+        via = r.via;
+        if (via === "one-time key") refuses1337.add(walletId);
       } else {
         const sig = await signTypedDataEvm(owner, p.typedJson);
         body = verifySigned(p, sig, connected).body;
       }
     } catch (e) {
+      dropKey();
       const msg = walletError(e);
-      return setPhase({ k: "error", msg: isChainMismatch(msg) ? msg : `${msg}${/Nothing was sent/.test(msg) ? "" : " Nothing was sent."}`, mismatch: isChainMismatch(msg) });
+      return setPhase({ k: "error", msg: isChainMismatch(msg) ? msg : `${msg}${/(not|Nothing was) sent/.test(msg) ? "" : " Nothing was sent."}`, mismatch: isChainMismatch(msg) });
+    } finally {
+      // signL1 wiped it already; this also covers the transfer path and any early return.
+      key?.wipe();
     }
+    keyRef.current = null;
     trackAction("hyperliquid.sign");
-    setPhase({ k: "sent", p, out: null, after: "reading" });
+    setPhase({ k: "sent", p, key, out: null, after: "reading", via });
     const out = await sendAction(body);
     const ok = out.k === "filled" || out.k === "accepted";
-    setPhase({ k: "sent", p, out, after: ok ? "reading" : null });
+    setPhase({ k: "sent", p, key, out, after: ok ? "reading" : null, via });
     if (!ok || !fresh) return;
     const a = await track(owner, coin, fresh.position);
-    setPhase({ k: "sent", p, out, after: a });
+    setPhase({ k: "sent", p, key, out, after: a, via });
     onDone();
   };
 
@@ -229,7 +269,7 @@ export default function HyperliquidActionSheet({ row, action, onAction, onClose,
           label="Action"
           value={action}
           disabled={busy}
-          onChange={(v) => v !== action && (onAction(v), setPhase({ k: "edit" }))}
+          onChange={(v) => v !== action && (onAction(v), dropKey(), setPhase({ k: "edit" }))}
           options={[
             { value: "add", label: "Add margin" },
             { value: "reduce", label: "Reduce" },
@@ -243,6 +283,7 @@ export default function HyperliquidActionSheet({ row, action, onAction, onClose,
             <b>Not yet proven on mainnet</b>: signatures accepted on Hyperliquid testnet; no action from this app has run on mainnet yet.
           </span>
         </p>
+        <p className="mt-2 text-[13px] text-muted">Hyperliquid is not available in restricted regions; you&apos;re responsible for using it lawfully.</p>
         <LiqCostLine cost={row.liqCost} className="mt-3" />
 
         {!fresh && !loadErr && (
@@ -389,7 +430,7 @@ export default function HyperliquidActionSheet({ row, action, onAction, onClose,
             )}
           </LevelBox>
         )}
-        {(phase.k === "ready" || phase.k === "signing" || phase.k === "sent") && <Review p={phase.p} row={row} note={phase.k === "ready" ? phase.note : undefined} unified={unified} />}
+        {(phase.k === "ready" || phase.k === "signing" || phase.k === "sent") && <Review p={phase.p} row={row} note={phase.k === "ready" ? phase.note : undefined} unified={unified} k={phase.key} direct={!refuses1337.has(evm.active?.id ?? "")} />}
         {phase.k === "sent" && <Result out={phase.out} after={phase.after} coin={coin} />}
       </div>
 
@@ -404,7 +445,7 @@ export default function HyperliquidActionSheet({ row, action, onAction, onClose,
               Prepared {Math.round((now - phase.p.preparedAt) / 1000)} s ago: re-check
             </Button>
           ) : isOwner ? (
-            <Button variant="primary" size="lg" className="w-full" onClick={() => void sign(phase.p)}>
+            <Button variant="primary" size="lg" className="w-full" onClick={() => void sign(phase.p, phase.key)}>
               <Lock size={16} /> Sign in wallet
             </Button>
           ) : mustSwitch && ownerTag ? (
@@ -439,7 +480,7 @@ function plainWords(p: Prepared, row: CockpitRow, unified: boolean): string {
   return `You move ${fmtUsd(Number(a.amount))} USDC from your spot balance to your perps balance.`;
 }
 
-function Review({ p, row, note, unified }: { p: Prepared; row: CockpitRow; note?: string; unified: boolean }) {
+function Review({ p, row, note, unified, k, direct }: { p: Prepared; row: CockpitRow; note?: string; unified: boolean; k: OneTimeKey | null; direct: boolean }) {
   const l1 = p.action.type !== "usdClassTransfer";
   return (
     <section aria-label="What you sign" className="mt-4 overflow-hidden rounded-xl bg-surface-2">
@@ -481,12 +522,36 @@ function Review({ p, row, note, unified }: { p: Prepared; row: CockpitRow; note?
           <dt className="text-muted">Sent to</dt>
           <dd>Hyperliquid, from this browser</dd>
         </dl>
+        {k && (
+          <div className="mt-3 flex flex-col gap-1.5" data-testid="hl-one-time-key">
+            <p className="flex items-start gap-2 font-medium">
+              <Lock size={13} className="mt-0.5 shrink-0 text-accent" />
+              <span>
+                {direct ? "MetaMask and Rabby cannot sign this directly. " : ""}Your wallet approves a temporary key for 10 minutes; it signs only this {p.action.type === "order" ? "order" : "margin change"} and is deleted. Hyperliquid&apos;s own app works the same way.
+              </span>
+            </p>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[13px]">
+              <dt className="text-muted">Approve</dt>
+              <dd className="min-w-0 break-words">
+                key <span className="num">{k.address.slice(0, 6)}…{k.address.slice(-4)}</span>, named &ldquo;{AGENT_NAME}&rdquo;, valid until <span className="num">{new Date(k.until).toLocaleTimeString("en-GB")}</span> (10 min)
+              </dd>
+              <dt className="text-muted">It cannot</dt>
+              <dd>withdraw or send funds to another address</dd>
+            </dl>
+          </div>
+        )}
         <details className="mt-3 rounded-lg bg-surface-2 px-3 py-2">
           <summary className="cursor-pointer text-[13px] font-medium text-muted">Exact data</summary>
           <p className="mt-2 text-[11px] text-faint">Action · nonce {p.nonce}</p>
           <pre className="num mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-all text-[11px]">{JSON.stringify(p.action, null, 1)}</pre>
           <p className="mt-2 text-[11px] text-faint">Typed data (eth_signTypedData_v4) · digest {toHex(typedDataDigest(p.typed))}</p>
           <pre className="num mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-all text-[11px]">{JSON.stringify(JSON.parse(p.typedJson), null, 1)}</pre>
+          {k && (
+            <>
+              <p className="mt-2 text-[11px] text-faint">Temporary key approval (eth_signTypedData_v4) · digest {toHex(typedDataDigest(k.typed))}</p>
+              <pre className="num mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-all text-[11px]">{JSON.stringify(JSON.parse(k.json), null, 1)}</pre>
+            </>
+          )}
         </details>
       </div>
     </section>

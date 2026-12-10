@@ -12,7 +12,7 @@ export default function PrivacyPage() {
   return (
     <article className="prose-page">
       <h1>Privacy</h1>
-      <p>No keys, no account, no custody. The app reads; the exceptions are the actions you sign in your own wallet: Jupiter Perps, Kamino and marginfi transactions, and Hyperliquid add margin and reduce. A signed Hyperliquid action goes from your browser straight to Hyperliquid, never through our server.</p>
+      <p>No keys, no account, no custody. The app reads; the exceptions are the actions you sign in your own wallet: Jupiter Perps, Kamino and marginfi transactions, and Hyperliquid add margin and reduce. A signed Hyperliquid action goes from your browser straight to Hyperliquid, never through our server. A temporary Hyperliquid key, when your wallet needs one, exists only in this tab&apos;s memory and is deleted after its one action.</p>
 
       <h2 id="browser">Stored only in this browser</h2>
       <p>Your wallet list, labels, alert settings, board layout and RPC setting are kept in this browser&apos;s local storage. They are not sent to our server.</p>

@@ -3,9 +3,9 @@
 // position, one standard account with a cross position and spot USDC. Nothing is ever sent to Hyperliquid's
 // /exchange: the run fails if the page POSTs there.
 //   1. watch-only: the row's Preview, the add-margin sheet, "What you sign", the reduce tab (1440 px, dark);
-//   2. a FAKE EIP-6963 wallet that claims the account (it holds no key): "Sign in wallet" appears; for an order or
-//      margin change it refuses like MetaMask does (domain chain 1337), for a transfer it returns a signature that is
-//      not the owner's, and the guard refuses it;
+//   2. a FAKE EIP-6963 wallet that claims the account (it holds no key): "Sign in wallet" and the one-time key panel
+//      appear; for an order or margin change it refuses chain 1337 like MetaMask, then "signs" the key approval with a
+//      signature that is not the owner's, and the guard stops there; for a transfer the same; nothing is sent;
 //   3. the phone view at 390 px.
 //
 //   npm run build && npm run start -- --port 3418
@@ -113,9 +113,11 @@ const openRow = async (page, label) => {
   await sheet(page).getByRole("button", { name: /Connect Test wallet/ }).click();
   await sheet(page).getByRole("button", { name: /Sign in wallet/ }).waitFor({ timeout: 10_000 });
   await shot(page, "05-owner-connected-sign-button");
+  await sheet(page).locator('[data-testid="hl-one-time-key"]').scrollIntoViewIfNeeded();
+  await shot(page, "05b-one-time-key-panel", sheet(page).locator('[data-testid="hl-one-time-key"]'));
   await sheet(page).getByRole("button", { name: /Sign in wallet/ }).click();
-  await sheet(page).getByText(/network 1337/).first().waitFor({ timeout: 10_000 });
-  await shot(page, "06-wallet-refuses-chain-1337");
+  await sheet(page).getByText(/not signed by the position's owner/).first().waitFor({ timeout: 10_000 });
+  await shot(page, "06-approval-not-owner-refused");
   await ctx.close();
 }
 {
