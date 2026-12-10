@@ -7,6 +7,7 @@ import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { COULD_NOT_VERIFY, HEADLINES, MEASUREMENTS, NOT_MEASURED, SPEED_AS_OF, VENUES } from "@/lib/speed/data";
+import { LIQ_VENUES } from "@/lib/liqHistory/types";
 import LiquidationSpeedPage, { metadata } from "@/app/liquidations/speed/page";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -35,6 +36,12 @@ describe("liquidation speed data", () => {
     for (const m of used) expect(ids.has(m as never), m).toBe(true);
     for (const m of ids) expect(used, m).toContain(m);
     for (const v of VENUES) if (v.lead) expect(v.leadM, `${v.id} lead`).toBeDefined();
+  });
+
+  it("shows only venues the site covers", () => {
+    const covered = new Set<string>(LIQ_VENUES.map((v) => (v === "jupiter" ? "jupiter-perps" : v)));
+    for (const v of VENUES) expect(covered.has(v.id), v.id).toBe(true);
+    for (const x of HEADLINES) expect(covered.has(x.venue), x.venue).toBe(true);
   });
 
   it("measurement dates are real days on or before the page date", () => {

@@ -49,9 +49,9 @@ export default function LiquidationSpeedPage() {
             <h2 id="same-slot-h" className="text-[20px] font-semibold tracking-tight">Same slot as a fresh price</h2>
             <p className="text-[13px] text-muted">Share of each venue&apos;s liquidations that landed in the slot of the price write that preceded them.</p>
           </div>
-          <div className="grid grid-cols-2 gap-2 @2xl:grid-cols-4">
-            {HEADLINES.map((h) => (
-              <Tile key={h.venue} className="min-w-0" data-testid="speed-headline">
+          <div className="grid grid-cols-2 gap-2 @2xl:grid-cols-3">
+            {HEADLINES.map((h, i) => (
+              <Tile key={h.venue} className={`min-w-0 ${i === HEADLINES.length - 1 && HEADLINES.length % 2 === 1 ? "col-span-2 @2xl:col-span-1" : ""}`} data-testid="speed-headline">
                 <a href={`#${h.venue}`} className="flex h-full flex-col gap-1 rounded-[10px] px-3 py-3">
                   <span className="font-mono text-[11px] text-muted">{h.name}</span>
                   <span className="num text-[28px] font-semibold leading-none">{h.value}</span>

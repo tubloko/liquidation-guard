@@ -16,7 +16,6 @@ export type MeasurementId =
   | "jlend-delay"
   | "jlend-stream"
   | "slot"
-  | "save"
   | "jupiter-perps"
   | "gmtrade";
 
@@ -59,7 +58,7 @@ export interface Stat {
 }
 
 export interface VenueSpeed {
-  id: "kamino" | "marginfi" | "jlend" | "jupiter-perps" | "save" | "gmtrade";
+  id: "kamino" | "marginfi" | "jlend" | "jupiter-perps" | "gmtrade";
   name: string;
   /** Scope, window and sample size in one line. */
   meta: string;
@@ -86,7 +85,6 @@ export const HEADLINES: Headline[] = [
   { venue: "kamino", name: "Kamino", value: "70.9%", sub: "of winners' profit", m: "kamino-delay" },
   { venue: "marginfi", name: "marginfi", value: "66.8%", sub: "of liquidation bonus", m: "marginfi-push" },
   { venue: "jlend", name: "Jupiter Lend", value: "53.1%", sub: "of liquidator reward", m: "jlend-delay" },
-  { venue: "save", name: "Save", value: "90.9%", sub: "of winners' profit", m: "save" },
 ];
 
 export const VENUES: VenueSpeed[] = [
@@ -162,30 +160,7 @@ export const VENUES: VenueSpeed[] = [
     name: "Jupiter Perps",
     meta: "24 latest liquidations",
     stats: [
-      { label: "Past liq. price", value: "0.5 bps", sub: "median; max 5.1 bps", m: "jupiter-perps" },
-      { label: "Margin kept", value: "97.3%", sub: "median share of the margin left at the liq. price", m: "jupiter-perps" },
-    ],
-  },
-  {
-    id: "save",
-    name: "Save",
-    meta: "Sep – Nov 2026 · 207 liquidations of $5 or more",
-    lead: "In 33.2% of winners' profit, the winner's Pyth price push sat inside the liquidation transaction.",
-    leadM: "save",
-    split: {
-      of: "winners' profit",
-      after: "the last price write",
-      parts: [
-        { cls: "same", share: 0.9088 },
-        { cls: "one", share: 0.007 },
-        { cls: "more", share: 0.0244 },
-        { cls: "na", share: 0.0599 },
-      ],
-      m: "save",
-    },
-    stats: [
-      { label: "Price age", value: "0 s", sub: "median at landing; p90 1 s", m: "save" },
-      { label: "Winners", value: "12", sub: "wallets; the top 3 took 76.8% of profit", m: "save" },
+      { label: "Margin kept", value: "97.3%", sub: "median share of the margin left at the liq. price; range 75–100%", m: "jupiter-perps" },
     ],
   },
   {
@@ -290,28 +265,14 @@ export const MEASUREMENTS: Measurement[] = [
     method: ["Time between the first data of consecutive slots, on one receiving clock; median."],
   },
   {
-    id: "save",
-    title: "Save: same slot, same transaction, price age, winners",
-    measured: "2026-11-30",
-    window: "Sep – Nov 2026",
-    sample: "207 liquidations with $5 or more gross.",
-    method: [
-      "Own push: a Pyth price update by the winner, in the liquidation or earlier in its slot.",
-      "Otherwise the delay runs from the last price write by any wallet.",
-      "Price age as for marginfi, on the 132 pushes inside a liquidation.",
-      "Profit is the bonus minus the winner's fees and tips.",
-    ],
-  },
-  {
     id: "jupiter-perps",
-    title: "Jupiter Perps: past liq. price, margin kept",
+    title: "Jupiter Perps: margin kept",
     measured: "2026-12-09",
     window: "9 Dec 2026",
     sample: "The 24 latest liquidations.",
     method: [
       "Read from the program's LiquidateFullPositionEvent.",
-      "Margin kept: the liquidation fee the program kept, divided by size ÷ 500.",
-      "Past liq. price is derived as (1 − margin kept) ÷ 500; it assumes 500× max leverage.",
+      "Margin kept: the liquidation fee the program kept, divided by size ÷ 500 (the margin left at the liq. price).",
     ],
   },
   {
