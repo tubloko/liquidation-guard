@@ -327,6 +327,9 @@ describe("reduce settlement math (matches the program's DecreasePositionEvent ru
     expect(() => reduceAfter(longCore(), SOLC, SOLC, 10_000_000_000n, 60_000_000n, NOW)).toThrow(/smaller/);
     expect(() => reduceAfter(longCore(), SOLC, SOLC, 0n, 60_000_000n, NOW)).toThrow();
     expect(() => reduceAfter(longCore(), SOLC, SOLC, 9_000_000_000n, 50_000_000n, NOW)).toThrow(/exceed the collateral/);
+    // 10x position: closing 95 % would leave $500 collateral on $500 size (ok), more leaves leverage below 1x
+    const low: PositionCore = { ...longCore(), collateralUsd: 9_000_000_000n };
+    expect(() => reduceAfter(low, SOLC, SOLC, 2_500_000_000n, 60_000_000n, NOW)).toThrow(/below 1x/);
   });
   it("fractionForDistance returns the smallest whole-percent share that reaches the target, null when 90 % does not", () => {
     const st = { core: longCore(), custody: SOLC, collateralCustody: SOLC };

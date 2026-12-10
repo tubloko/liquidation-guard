@@ -104,6 +104,8 @@ export function reduceAfter(p: PositionCore, custody: PriceCustody, collateralCu
   const net = pnl - fee;
   const collateralAfter = net >= 0n ? p.collateralUsd : p.collateralUsd + net;
   if (collateralAfter <= 0n) throw new Error("the loss and fees on the closed part exceed the collateral");
+  // The program refuses a position left with more collateral than size (simulated: InvalidPositionState at 0.8x).
+  if (collateralAfter > p.sizeUsd - sizeUsdDelta) throw new Error("the collateral would exceed the remaining size (leverage below 1x)");
   const core: PositionCore = {
     side: p.side, price: p.price, sizeUsd: p.sizeUsd - sizeUsdDelta, collateralUsd: collateralAfter,
     cumulativeInterestSnapshot: projectedCumulativeInterest(collateralCustody, nowSec),

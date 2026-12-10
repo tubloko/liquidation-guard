@@ -259,6 +259,7 @@ async function main() {
         ], o);
         if (is.value.err !== null) {
           line += /6052/.test(JSON.stringify(is.value.err)) ? " | settlement skipped: position updated moments ago (6052)" : ` | settlement FAIL ${JSON.stringify(is.value.err)}`;
+          line += ` | preview@mark liq ${pv.liqBefore.toFixed(2)}→${pv.liqAfter.toFixed(2)} dist ${(pv.distBefore * 100).toFixed(1)}%→${(pv.distAfter * 100).toFixed(1)}% lev ${pv.leverageBefore.toFixed(1)}→${pv.leverageAfter.toFixed(1)}`;
           console.log((is.value.logs ?? []).filter((l) => /Error|error|failed/.test(l)).slice(-4).join("\n"));
         } else {
           let ev: ReturnType<typeof decodeInstantDecreaseEvent> | null = null;
