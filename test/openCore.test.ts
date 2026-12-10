@@ -1,8 +1,8 @@
 // The open core boundary (packages/core = @kroklabs/core, MIT, mirrored to a public repo): it never imports the app,
 // makes no network call, reads no environment variable and names none of our infrastructure; every package it imports
 // is one of its declared dependencies; the app reaches it only as `@kroklabs/core/<path>`. Nothing in it points at the
-// private app repository or our private notes, its `docs/` pointers resolve to its own public docs, and the site links
-// the core repository (CORE_REPO_URL), never the app repository.
+// private app repository, our private notes or our decisions, it has no Cyrillic, its `docs/` pointers resolve to its
+// own public docs, and the site links the core repository (CORE_REPO_URL), never the app repository.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -115,6 +115,20 @@ describe("open core boundary", () => {
         if (re.test(t)) bad.push(`${rel(f)}: ${why}`);
     }
     expect(all.length).toBeGreaterThan(80);
+    expect(bad).toEqual([]);
+  });
+
+  // Comments describe behaviour, not our internal decisions; the public repo is English only.
+  it("has no Cyrillic text and no owner / user decision notes (every file, comments included)", () => {
+    const all = walk(CORE, (f) => /\.(ts|json|md|ya?ml|txt)$/.test(f));
+    const bad: string[] = [];
+    for (const f of all) {
+      const lines = fs.readFileSync(f, "utf8").split("\n");
+      lines.forEach((l, i) => {
+        if (/\p{Script=Cyrillic}/u.test(l)) bad.push(`${rel(f)}:${i + 1}: Cyrillic`);
+        if (/\b(owner|user)('s)? decisions?\b|«|»/i.test(l)) bad.push(`${rel(f)}:${i + 1}: decision note`);
+      });
+    }
     expect(bad).toEqual([]);
   });
 

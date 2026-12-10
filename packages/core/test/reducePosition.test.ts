@@ -345,7 +345,7 @@ describe("reduce settlement math (matches the program's DecreasePositionEvent ru
   });
 });
 
-// ---- owner decisions 2026-12-10: the whole position, and USDC for longs ------------------------------------------
+// ---- the whole position, and USDC for longs (docs/jupiter-partial-close.md §6) ------------------------------------
 describe("whole position (entirePosition) and USDC payout", () => {
   const sp = ref("short");
   const lp = ref("long");

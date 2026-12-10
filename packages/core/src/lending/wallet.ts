@@ -106,7 +106,7 @@ export interface LendingPosition {
   /** Kamino: the lending market account. */
   marketAddress?: string;
   /** Kamino markets other than the main market: read with the same rule, but not compared with Kamino's API in the
-   *  parity runs (owner decision 2026-12-08: shown, labelled "not parity-checked"). */
+   *  parity runs: such positions are returned, flagged so a UI can label them "not parity-checked". */
   notParityChecked?: boolean;
   collateral: LendingLeg[];
   debt: LendingLeg[];

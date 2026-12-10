@@ -1,5 +1,5 @@
-// One-time key for L1 actions (docs/hyperliquid-actions.md "Why most wallets cannot sign orders"). ON since the owner's
-// decision 2026-12-10 («Так, вмикай»).
+// One-time key for L1 actions (docs/hyperliquid-actions.md "Signing: why most wallets cannot sign orders"). Enabled
+// (ONE_TIME_KEY_ENABLED); it is used only when the wallet refuses to sign the action itself.
 //
 // Hyperliquid signs orders and margin changes ("L1 actions") in the EIP-712 domain chainId 1337. MetaMask and Rabby
 // refuse to sign typed data whose domain chain is not their active network (MetaMask core signature-controller
@@ -21,7 +21,7 @@ import { randomKey, addressOfKey, recoverAddress, signTyped, splitSignature, typ
 import { HlRejected, verifySigned, type Prepared } from "./guard.ts";
 import type { SendOutcome } from "./outcome.ts";
 
-/** Owner decision 2026-12-10: on. */
+/** The one-time key path is enabled; with false, a wallet that refuses chain 1337 cannot sign L1 actions. */
 export const ONE_TIME_KEY_ENABLED = true;
 export const AGENT_NAME = "krok";
 export const AGENT_TTL_MS = 10 * 60_000;

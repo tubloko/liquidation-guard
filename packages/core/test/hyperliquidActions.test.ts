@@ -184,8 +184,8 @@ describe("exchange answers and reads", () => {
   });
 });
 
-describe("one-time key (on, owner 2026-12-10) and wallet errors", () => {
-  it("is on (owner decision 2026-12-10)", () => {
+describe("one-time key (enabled) and wallet errors", () => {
+  it("is enabled", () => {
     expect(ONE_TIME_KEY_ENABLED).toBe(true);
   });
   it("approval names our key and a short expiry", () => {
