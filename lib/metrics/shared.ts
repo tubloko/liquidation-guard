@@ -24,9 +24,10 @@ export function routeBucket(path: string): RouteBucket {
 }
 
 /** Venues whose action flows are counted, and the steps of each flow. */
-export const ACTION_VENUES = ["jupiter", "kamino", "marginfi"] as const;
+export const ACTION_VENUES = ["jupiter", "kamino", "marginfi", "hyperliquid"] as const;
 export type ActionVenue = (typeof ACTION_VENUES)[number];
-/** preview: the action sheet opened · simulate: build + guard + simulation finished · sign: signed bytes verified and sent. */
+/** preview: the action sheet opened · simulate: build + guard + simulation finished (Hyperliquid: build + guard, it has
+ *  no simulation) · sign: signed bytes (Hyperliquid: the signature over the shown action) verified and sent. */
 export const ACTION_STEPS = ["preview", "simulate", "sign"] as const;
 export type ActionStep = (typeof ACTION_STEPS)[number];
 export type ActionName = `${ActionVenue}.${ActionStep}`;

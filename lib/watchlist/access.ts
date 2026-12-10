@@ -1,13 +1,15 @@
 // Access levels of watched wallets. Pure, unit-tested; the React binding is lib/hooks/useMine.ts.
 //
-// "Mine" = the wallet adapter has exposed this account in this browser at least once (connect or account switch).
+// "Mine" = the wallet adapter (Solana) or the EVM wallet (lib/wallet/evm.ts, Hyperliquid) has exposed this account in
+// this browser at least once (connect or account switch).
 // There is deliberately NO signMessage: the app never asks for any signature except the reviewed add-collateral
 // transaction. Being "mine" unlocks nothing by itself: signing is only ever offered for positions owned by the
 // account the extension exposes right now (`canSignFor`), and the transaction guard + simulation gate still apply.
 import type { WalletAccess } from "./types";
 
 export const MINE_KEY = "lg:mine:v1";
-const B58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+/** A Solana account, or an EVM (Hyperliquid) account in the app's lowercase form (lib/address.ts). */
+const B58 = /^([1-9A-HJ-NP-Za-km-z]{32,44}|0x[0-9a-f]{40})$/;
 
 export interface MineEntry {
   /** Extension (wallet-adapter name) that exposed it last, e.g. "Phantom". */

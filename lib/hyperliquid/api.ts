@@ -17,8 +17,10 @@ export const WEIGHT = {
   spotClearinghouseState: 2,
   metaAndAssetCtxs: 20,
   perpDexs: 20,
-  // Used only by scripts/hyperliquid-check.ts (candleSnapshot also costs 1 per 60 candles returned).
+  // userAbstraction / userFees: the action sheet (lib/hyperliquid/act/exchange.ts) and scripts/hyperliquid-check.ts
+  // (candleSnapshot, scripts only, also costs 1 per 60 candles returned).
   userAbstraction: 20,
+  userFees: 20,
   candleSnapshot: 20 + 5000 / 60,
 } as const;
 export type InfoType = keyof typeof WEIGHT;

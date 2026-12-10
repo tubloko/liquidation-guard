@@ -1,7 +1,7 @@
 // Alert -> action. A Telegram "below" alert carries a link back to the site:
 //   <site>/w/<wallet>?pos=<positionId>[&act=add]
-// The wallet cockpit scrolls to that position, highlights it and offers the add-collateral (Jupiter) or repay / add
-// collateral (Kamino, marginfi) sheet behind a button.
+// The wallet cockpit scrolls to that position, highlights it and offers the add-collateral (Jupiter), repay / add
+// collateral (Kamino, marginfi) or add-margin (Hyperliquid) sheet behind a button.
 // Nothing is opened, built, simulated or signed from the link itself: `act` is only a hint for which button to show,
 // and the sheet opens on a user click like everywhere else. Query strings never reach analytics
 // (components/SiteAnalytics.tsx drops them). Pure: used by the worker (lib/alerts/telegram.ts) and by the page.
@@ -19,12 +19,12 @@ const POSITION_ID = /^((jup|gmt):[1-9A-HJ-NP-Za-km-z]{32,44}|phx:\d{1,4}:[A-Za-z
 /** A Solana wallet, or a Hyperliquid (EVM) account in the app's lowercase form. */
 const WALLET = /^([1-9A-HJ-NP-Za-km-z]{32,44}|0x[0-9a-f]{40})$/;
 export const isPositionId = (s: unknown): s is string => typeof s === "string" && POSITION_ID.test(s);
-const actionable = (pos: string) => pos.startsWith("jup:") || pos.startsWith("kamino:") || pos.startsWith("marginfi:");
+const actionable = (pos: string) => pos.startsWith("jup:") || pos.startsWith("kamino:") || pos.startsWith("marginfi:") || pos.startsWith("hl:");
 
 /**
  * Link for an alert about `positionId` of `wallet`, or null when either is not a well-formed id (the message is then
  * sent without a link rather than with a broken one). `act=add` only for the positions the app can act on: Jupiter
- * Perps (add collateral), Kamino obligations and marginfi accounts (repay or add collateral).
+ * Perps (add collateral), Kamino obligations and marginfi accounts (repay or add collateral), Hyperliquid (add margin).
  */
 export function alertLink(site: string | undefined | null, wallet: string, positionId: string): string | null {
   if (!WALLET.test(wallet) || !isPositionId(positionId)) return null;
