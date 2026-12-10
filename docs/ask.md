@@ -63,8 +63,9 @@ The AI look (owner 2026-12-10) lives in `components/ask/ask.css` on `[data-ask]`
 per theme, glow, the sparkles (`AskDust`), the sheen of the header pill, the shimmer and running bar while thinking.
 It is a scoped exception to the visual rules (`docs/UI-RULES.md` "Ask Krok: the one exception"), guarded by
 `test/askLook.test.ts` (scope, AA contrast in every theme, off under Reduce motion, paused in a hidden tab).
-Entries: the header pill (`AskEntry`; a "New" cue until Ask was opened once, `lg:ask:seen` in localStorage), the home
-page line (`AskPrompt`), ✦ on a position (`AskChip`). Placeholder and cue key: `components/ask/copy.ts`.
+Entries: the header pill (`AskEntry`, first item of the header's right-side group; a "New" cue until Ask was opened
+once, `lg:ask:seen` in localStorage), the home page line (`AskPrompt`: a real field; Enter or its button opens the panel,
+which sends the question once through its own send path, `autoSend`), ✦ on a position (`AskChip`). Placeholder and cue key: `components/ask/copy.ts`.
 Screenshots: `scripts/ask-look-screenshots.mjs` (it answers `/api/ask` itself; the model is not called).
 
 ## Request path (`app/api/ask/route.ts`, `lib/ask/engine.ts`)
