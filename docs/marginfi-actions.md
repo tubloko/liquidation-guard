@@ -5,7 +5,7 @@ For a marginfi account of the **main group** the cockpit offers the same two tra
 collateral** (deposit more of a token the account already holds), from the wallet's balance. Code: `lib/marginfi/*`
 (accounts, build, structural, guard, read, flow), the shared sheet `components/collateral/LendingActionSheet.tsx` with
 the marginfi adapter `components/collateral/MarginfiActionSheet.tsx` (loaded only when opened), the `/api/rpc`
-allow-list in `lib/rpc/proxy.ts`. Checks: `test/marginfiActions.test.ts`, `scripts/marginfi-actions-sim.ts`.
+allow-list in `packages/core/src/rpc/proxy.ts`. Checks: `test/marginfiActions.test.ts`, `scripts/marginfi-actions-sim.ts`.
 
 **Status:** every check below passed; **no transaction from this app has been sent yet**. The first real send is a
 manual test by the owner.
@@ -83,7 +83,7 @@ adds it (simulation only) to compare our rule with the program's.
   closes the balance. Offered when the wallet holds the debt + 0.1 %; `amount` carries that most-it-may-take value
   (the program ignores it); for SOL that much is wrapped and the rest returns at CloseAccount. A typed amount within
   one liability share of the debt becomes "repay all".
-- **Structural check** (`lib/marginfi/structural.ts`, also run by `/api/rpc` for any transaction that calls marginfi):
+- **Structural check** (`packages/core/src/marginfi/structural.ts`, also run by `/api/rpc` for any transaction that calls marginfi):
   programs Compute Budget / System (Transfer only) / Token (SyncNative, CloseAccount only) / Associated Token
   (CreateIdempotent only) / marginfi (`lending_account_repay` with an explicit repay-all flag, or
   `lending_account_deposit` with `deposit_up_to_limit = None`; exactly one); the sequence above; **main group only**;
@@ -91,7 +91,7 @@ adds it (simulation only) to compare our rule with the program's.
   program and mint read-only; **writable accounts = fee payer, marginfi account, bank, source token account, liquidity
   vault, nothing else**; wrap / close only on the owner's own source account; no lookup tables; CU limit ≤ 200,000,
   price ≤ 2,000,000 µlamports.
-- **Guard** (`lib/marginfi/guard.ts`): against the freshly read account and bank: authority = connected wallet =
+- **Guard** (`packages/core/src/marginfi/guard.ts`): against the freshly read account and bank: authority = connected wallet =
   fee payer, account, bank, liquidity vault = the bank's stored vault = its PDA, source = the owner's ATA re-derived
   for the mint's owner program, token program = the mint's owner, Token-2022 mint, amount and repay-all flag exactly
   as entered, a debt (repay) or collateral (deposit) balance in that bank, SOL wrap exactly as entered. After signing,
@@ -104,7 +104,7 @@ adds it (simulation only) to compare our rule with the program's.
 
 ## Advice and preview (our math)
 
-The leg model of `lib/kamino/math.ts` with marginfi's rule (`lib/marginfi/read.ts`, the same as the Borrow positions
+The leg model of `packages/core/src/kamino/math.ts` with marginfi's rule (`packages/core/src/marginfi/read.ts`, the same as the Borrow positions
 row): A = Σ assets × (price − conf) × maintenance asset weight (e-mode boost, isolated = 0), L = Σ liabilities ×
 (price + conf) × maintenance liability weight, buffer = 1 − L / A, each bank's own oracle. The confidence is folded
 into each leg's weight, so the repay / deposit-for-target formulas are Kamino's. A full repay recomputes e-mode on the

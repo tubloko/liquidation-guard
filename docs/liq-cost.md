@@ -2,10 +2,10 @@
 
 Each position shows one line, **If liquidated ≈ $X penalty · $Y repaid / closed**, inside places that already exist:
 the action sheets (add collateral, repay or add), the Closest card and the phone view's top position. No new card.
-Every number is an estimate at the position's liquidation price. Code: `lib/risk-core/liqCost.ts` (pure),
-`components/ui/LiqCostLine.tsx`; parameters decoded in `lib/lending/{kamino,marginfi,jlend}.ts`, `lib/gmtrade/layout.ts`;
+Every number is an estimate at the position's liquidation price. Code: `packages/core/src/risk-core/liqCost.ts` (pure),
+`components/ui/LiqCostLine.tsx`; parameters decoded in `lib/lending/{kamino,marginfi,jlend}.ts`, `packages/core/src/gmtrade/layout.ts`;
 method text on `/method#liq-cost`. Tests: `test/liqCost.test.ts`, `test/lendingWallet.test.ts`; recorded liquidations
-in `test/fixtures/liq-cost/events.json` (numbers and token symbols only).
+in `packages/core/test/fixtures/liq-cost/events.json` (numbers and token symbols only).
 
 "Penalty" = what the position loses beyond the debt repaid (borrow) or beyond the fees a normal close at the same price
 pays (perps). For perps the collateral is mostly gone at the liquidation price anyway; the penalty is the extra.

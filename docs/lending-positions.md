@@ -2,8 +2,8 @@
 
 The cockpit reads every watched wallet's own borrow positions and shows them in the **Borrow positions** card, in
 **Closest to liquidation**, in the wallet summary and the Wallet groups list, in the in-tab alerts and in the Telegram
-alerts. Code: `lib/lending/wallet.ts` (discovery and the batched read), `lib/lending/loader.ts` (scheduling),
-`lib/lending/rows.ts` (rows, card state, alert items), `lib/rpc/lendingScans.ts` (what `/api/rpc` forwards).
+alerts. Code: `packages/core/src/lending/wallet.ts` (discovery and the batched read), `lib/lending/loader.ts` (scheduling),
+`lib/lending/rows.ts` (rows, card state, alert items), `packages/core/src/rpc/lendingScans.ts` (what `/api/rpc` forwards).
 The liquidation rules and decoders are the ones the market-wide lending levels use (`docs/lending-levels.md`).
 
 | Protocol | Scope | Rule (liquidatable when) | Prices |
@@ -18,7 +18,7 @@ The liquidation rules and decoders are the ones the market-wide lending levels u
 - **Health** = weighted collateral / weighted debt under the protocol's rule (1.00 = the threshold); Kamino and
   Jupiter Lend also show LTV against the liquidation LTV / threshold; marginfi shows maintenance assets / liabilities.
 - **Liq. SOL price / Distance**: the SOL price at which the rule is met when SOL and its LSTs move together and
-  everything else holds (`lib/lending/exposure.ts`), and that move as a % of the protocol's own SOL price. Honest
+  everything else holds (`packages/core/src/lending/exposure.ts`), and that move as a % of the protocol's own SOL price. Honest
   states instead of a number: *past the threshold now* (liquidated), *no SOL trigger* (SOL legs on both sides or debt
   covered by non-SOL collateral), *SOL does not move it* (no SOL leg), *JLP leg* (JLP's SOL share is not modelled),
   *unpriced* (a leg without an on-chain price here), *in liquidation* (Jupiter Lend tick already liquidated). Rows
@@ -73,7 +73,7 @@ numbers matching the protocol's own within a stated tolerance.
 | `@jup-ag/lend` 1.0.0 (MIT, 2.2 MB; anchor, spl-token, axios) | PDA seeds (vault config / state / metadata, position, tick), tick math, oracle price via a **simulated** view call | no per-user position discovery (only the HTTP API `lite-api.jup.ag/lend/v1/borrow/positions?users=`); the oracle view needs `simulateTransaction`, which `/api/rpc` forwards only for the add-collateral transaction |
 
 **Decision: our decoders**, plus three additions: per-wallet discovery, Scope pricing of Kamino reserves, and Jupiter
-Lend PDAs with the SDK's seeds (`lib/lending/wallet.ts`, seeds read from `@jup-ag/lend` 1.0.0
+Lend PDAs with the SDK's seeds (`packages/core/src/lending/wallet.ts`, seeds read from `@jup-ag/lend` 1.0.0
 `dist/shared/lend.cGbsjMF-.mjs`). No package added, no new `connect-src` origin (CSP unchanged), no address to a new
 third party. The SDKs and APIs are used only as references in `scripts/lending-wallet-parity.ts`.
 
@@ -99,7 +99,7 @@ rounds). Plus, only when a Jupiter Lend position exists, the main-market reserve
 (`getProgramAccounts`, 58 × 32-byte slice). The card's footer shows the last refresh's calls.
 
 `/api/rpc` forwards `getProgramAccounts` / `getTokenAccountsByOwner` **only** in these exact shapes (program, filter
-list, one address-shaped value where a wallet or mint goes, base64, a slice of at most 72 bytes; `lib/rpc/lendingScans.ts`,
+list, one address-shaped value where a wallet or mint goes, base64, a slice of at most 72 bytes; `packages/core/src/rpc/lendingScans.ts`,
 tested), so it cannot be used to download program state or scan any other program. A scan costs 3 tokens of the
 per-IP bucket (a read 1, a transaction 5; the cost is taken from the parsed method, so JSON escapes do not lower it)
 and one token of a separate per-IP scan budget: 30 at once, then 15 per minute (per Edge instance). Worst case per

@@ -11,7 +11,7 @@
    levels API). Who-agnostic: no wallet, account or transaction.
 
 Code: `lib/liqHistory/` (types, txjson, one decoder per venue, wallet.ts = per-wallet reader, feed.ts = feed file),
-`lib/rpc/historyCalls.ts` (proxy allow-list), `scripts/liq-feed.ts` (collector), `lib/publicApi/liquidations.ts` +
+`packages/core/src/rpc/historyCalls.ts` (proxy allow-list), `scripts/liq-feed.ts` (collector), `lib/publicApi/liquidations.ts` +
 `app/api/v0/liquidations/recent/route.ts`, `components/map/LiqFeedStrip.tsx`. Tests: `test/liqHistory.test.ts`
 (fixtures `test/fixtures/liq-history/transactions.json`, recorded and scrubbed by `scripts/record-liq-fixtures.ts`).
 Check against real wallets: `scripts/liq-history-check.ts --wallets <local file>` (prints no address).
@@ -55,7 +55,7 @@ Window 90 days. Solana wallet, through the user's own RPC or `/api/rpc`:
 | Hyperliquid (0x) | `userFillsByTime` pages of 2,000 (≤ 5) + 1 `userNonFundingLedgerUpdates`; booked as 120 and 40 weight in the limiter |
 
 So ≤ ~115 RPC calls per Solana wallet (2 in flight), cached for 10 min in the tab. `/api/rpc` forwards exactly these
-shapes (`lib/rpc/historyCalls.ts`: one address with limit ≤ 1000 and optional `before`; one signature, `encoding:
+shapes (`packages/core/src/rpc/historyCalls.ts`: one address with limit ≤ 1000 and optional `before`; one signature, `encoding:
 "json"`, `maxSupportedTransactionVersion` 0 or 1) and charges each a token from a history bucket per IP and Edge instance
 (150 burst, 0.5/s) on top of the general one (60 burst, 2/s). Measured on 2026-12-10 against mainnet (Node, same code): 17–49 calls and
 0.4–3.1 s per Solana wallet (Kamino borrower: 1 + 2 + 2 + 12; Jupiter trader: 1 + 2 + 6 + 40), 2 Info requests and

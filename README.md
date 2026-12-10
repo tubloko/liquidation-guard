@@ -112,7 +112,7 @@ Safety sequence, all in code and tests:
 4. The review panel shows program, instruction, position, exact amount, the escrow account, price bound, fee, CU and the
    raw transaction. A pasted (not connected) wallet sees preview and simulation, never a sign button.
 5. `wallet.signTransaction` (never sign-and-send). The signed transaction's message must be byte-identical to the
-   guarded and simulated message (`lib/tx/signed.ts`); any change, e.g. a wallet-injected priority-fee or assertion
+   guarded and simulated message (`packages/core/src/tx/signed.ts`); any change, e.g. a wallet-injected priority-fee or assertion
    instruction, refuses the broadcast and says what changed. The guard runs again on the signed bytes, and the app
    broadcasts exactly those bytes via `/api/rpc` `sendTransaction` (preflight on). A wallet that only offers
    sign-and-send is refused rather than sent an unchecked transaction.
@@ -146,7 +146,7 @@ address in this site's request logs. Every page carries a Content-Security-Polic
 third-party scripts, no framing; `connect-src` lists our API, Jupiter, Phoenix, the snapshot host and the public RPC,
 plus `https:` because your own RPC can be any https endpoint. Parity: our builder reproduces 3 mainnet
 `createIncreasePositionMarketRequest` (size 0) instructions byte for byte and the full messages of the 3 spike
-transactions that simulated successfully (`test/fixtures/sp2`; the wallets in those transactions are replaced by
+transactions that simulated successfully (`packages/core/test/fixtures/sp2`; the wallets in those transactions are replaced by
 synthetic keys on both sides of the comparison, see below).
 
 ### Multi-wallet cockpit
@@ -288,7 +288,7 @@ Other scripts:
 - `node scripts/radar-screenshots.mjs --base http://localhost:3200` — screenshots of `/map/SOL` (Both / Lending) and the link card.
 - `RPC_URL=<an RPC endpoint> npx tsx scripts/verify-parity.ts jup:<wallet> phx:<wallet>` — compare the app's
   read path with the venues' APIs live (`/api/rpc` only answers pages of this site, not scripts).
-- `npm run record-fixtures -- <wallet>...` — record new Jupiter test fixtures (saved as `test/fixtures/jupiter/wallet-NN.json`
+- `npm run record-fixtures -- <wallet>...` — record new Jupiter test fixtures (saved as `packages/core/test/fixtures/jupiter/wallet-NN.json`
   under a synthetic owner, never the real wallet).
 - `npx tsx scripts/scrub-fixtures.ts sp2|phoenix <files>` — replace the wallets in re-recorded transaction / Phoenix
   fixtures with synthetic keys.
@@ -319,20 +319,22 @@ that branch too, so snapshot commits never trigger a build.
 ```
 app/            pages (home, /wallets + /w/[address] combined cockpit, /map/[symbol]); api/rpc, api/telegram, api/alerts/run
 components/     wallet/, cockpit/, map/, whatif/, collateral/, alerts/, watchlist/, settings/; ui/ = design system (tokens in app/globals.css)
-lib/risk-core/  pure math: jupiterMath, jupiterCarry, phoenixMath, unify, carryWindow, types
-lib/jupiter/    constants, byte decoders, PDAs, wallet read, prices
-lib/phoenix/    keyless REST client
-lib/tx/         add-collateral: encoder, builder, wire parser, structural allow-list, guard, flow (read/simulate/track)
+packages/core/  @kroklabs/core, the MIT open core (mirrored to a public repo, published to npm; its own README):
+                risk-core/ (liquidation math, liqCost, what-if), map/ (map schema + queries), jupiter/, phoenix/,
+                gmtrade/, lending/, kamino/, marginfi/, hyperliquid/ decoders; tx/ + kamino/ + marginfi/ +
+                hyperliquid/act/ builders, structural allow-lists, guards, signed-bytes checks; rpc/ allow-list rules
+lib/jupiter/    wallet read over RPC (+ perps-api fallback), mark prices
+lib/phoenix/    keyless REST client (the trader-state parser is in the core)
+lib/tx/         add-collateral / reduce flows (read, simulate, send, track), pending records, post-sign status
 lib/alerts/     crossing logic, Telegram webhook/worker with injected store and sender
-lib/rpc/        proxy logic (tested) and client (own RPC first, /api/rpc fallback)
+lib/rpc/        JSON-RPC client (own RPC first, /api/rpc fallback) and the edge gate of /api/rpc (origin, rate limits)
 lib/multi/      multi-wallet: batched Jupiter reads, Phoenix rate queue, loader, merged model
 lib/watchlist/  watchlist storage, access levels (active / mine / watch); lib/settings/ own-RPC setting
-lib/data/       map + lending schemas, aggregation, queries, fetch, freshness
-lib/lending/    Kamino / marginfi / Jupiter Lend decoders, SOL-move exposure math, lending aggregation; per-wallet
-                positions (wallet: discovery + batched read, loader, rows)
+lib/data/       lending schema, aggregation, fetch, freshness
+lib/lending/    lending aggregation (levels), labels, RPC io, loader, rows; lib/kamino/, lib/marginfi/: action flows
 lib/og/         link-card model + snapshot read; lib/waitlist/ Pro alerts waitlist (validation, rate limit, Upstash)
 scripts/        snapshot collector, parity check, fixture recorder
-test/           vitest + recorded fixtures
+test/           vitest (app); the core's tests and recorded fixtures are in packages/core/test
 ```
 
 ## Built during the hackathon vs reused
@@ -340,7 +342,7 @@ test/           vitest + recorded fixtures
 | Reused (from our own earlier work) | What exactly |
 |---|---|
 | Research notes and probes (written before this repo) | Jupiter Perps account layouts and offsets, the liquidation-price formula and its two corrections, the borrow-rate (jump-rate) meaning of the custody fields, PDA seeds, the Phoenix trader-state margin block and how its liquidation price compares with Hawkeye. These are facts we had measured; the code here is written for this repo. |
-| Small decoding/math modules from those probes | Ported into `lib/jupiter/*`, `lib/risk-core/*` and `lib/phoenix/client.ts` (rewritten to run in the browser without Node `Buffer`). |
+| Small decoding/math modules from those probes | Ported into `lib/jupiter/*`, `packages/core/src/risk-core/*` and `lib/phoenix/client.ts` (rewritten to run in the browser without Node `Buffer`). |
 | Scaffold conventions from our earlier MIT site | `tsconfig.json`, PostCSS/Tailwind 4 setup, collector secret-scrubbing and fail-soft pattern, cron + commit workflow shape. |
 
 | Built during the hackathon (everything in this repo) |
@@ -372,4 +374,4 @@ only).
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). `packages/core` (`@kroklabs/core`) carries its own MIT [LICENSE](packages/core/LICENSE).

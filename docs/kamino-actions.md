@@ -3,7 +3,7 @@
 For a Kamino obligation the cockpit offers two transactions, signed in the owner's own wallet: **repay part of a
 debt** (or all of it) and **add collateral** (deposit more of a token the obligation already holds), from the wallet's
 balance. Code: `lib/kamino/*` (accounts, build, structural, guard, math, read, flow), `components/collateral/
-KaminoActionSheet.tsx` (loaded only when opened), the `/api/rpc` allow-list in `lib/rpc/proxy.ts`. Checks:
+KaminoActionSheet.tsx` (loaded only when opened), the `/api/rpc` allow-list in `packages/core/src/rpc/proxy.ts`. Checks:
 `test/kaminoActions.test.ts`, `scripts/kamino-actions-sim.ts`.
 
 **Status:** every check below passed; **no transaction from this app has been sent yet**. The first real send is a
@@ -44,7 +44,7 @@ and deposit transactions, flash-loan / leverage transactions left out):
 - `refresh_reserve`: reserve, market, Pyth / Switchboard price / Switchboard TWAP (unset = program id), Scope feed.
 - No `refresh_obligation_farms_for_reserve`: the v2 instructions refresh farms themselves.
 
-Offsets read by `lib/kamino/accounts.ts` give exactly the accounts those transactions name (test: "reserve offsets give
+Offsets read by `packages/core/src/kamino/accounts.ts` give exactly the accounts those transactions name (test: "reserve offsets give
 the accounts Kamino's own deposit transactions name"); the lending-market authority PDA `["lma", market]` matches too.
 
 ## The transaction this app builds
@@ -64,12 +64,12 @@ The trailing refresh makes the program recompute the obligation after the action
 - **Repay all**: amount `u64::MAX`; klend repays exactly what is owed at that slot, so nothing beyond the debt is taken.
   Offered only when the wallet holds the debt + 0.1 %; for SOL that much is wrapped and the rest returns at CloseAccount.
   A typed amount at or above the debt becomes "repay all".
-- **Structural check** (`lib/kamino/structural.ts`, also run by `/api/rpc` for any transaction that calls klend):
+- **Structural check** (`packages/core/src/kamino/structural.ts`, also run by `/api/rpc` for any transaction that calls klend):
   programs Compute Budget / System (Transfer only) / Token (SyncNative, CloseAccount only) / Associated Token
   (CreateIdempotent only) / klend (the four instructions only, exactly one action); the sequence above; one signer = fee
   payer = action owner; no lookup tables; same market and obligation in every refresh; the action reserve refreshed last;
   wrap / close only on the owner's own source account; CU limit ≤ 1,000,000, price ≤ 2,000,000 µlamports.
-- **Guard** (`lib/kamino/guard.ts`): every account of the action against the freshly read obligation and reserve
+- **Guard** (`packages/core/src/kamino/guard.ts`): every account of the action against the freshly read obligation and reserve
   (owner = connected wallet, source = the owner's own token account re-derived for the reserve's token program, supply
   vault, cToken mint / vault, farm state and the obligation's farm PDA `["user", farm, obligation]`, market authority,
   sysvar, farms program); every `refresh_reserve` with its reserve's own oracle accounts; `refresh_obligation` = deposits
@@ -83,7 +83,7 @@ The trailing refresh makes the program recompute the obligation after the action
 
 ## Advice and preview (our math)
 
-`lib/kamino/math.ts`, the same rule and prices as the Borrow positions row: C = Σ deposits × liquidation threshold,
+`packages/core/src/kamino/math.ts`, the same rule and prices as the Borrow positions row: C = Σ deposits × liquidation threshold,
 D = Σ debt × borrow factor (elevation group: its threshold, factor 1), buffer = 1 − D / C, Scope prices.
 
 - repay leg j for buffer t: a = (D − (1 − t) C) / (p_j w_j), capped at that debt (and flagged when even all of it is short)

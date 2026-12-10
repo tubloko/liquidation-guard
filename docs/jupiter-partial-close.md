@@ -63,21 +63,21 @@ every tested position.
 
 ## 3. What the app builds and checks
 
-- `lib/tx/reduceBuild.ts`: `[SetComputeUnitLimit, SetComputeUnitPrice, (USDC/USDT only) ATA CreateIdempotent for the
+- `packages/core/src/tx/reduceBuild.ts`: `[SetComputeUnitLimit, SetComputeUnitPrice, (USDC/USDT only) ATA CreateIdempotent for the
   owner's receiving account, createDecreasePositionMarketRequest]`. Params: `collateralUsdDelta 0`, `sizeUsdDelta` =
   chosen share (25/50/75 %, custom up to 90 %, or the smallest whole percent that reaches a target distance),
   `priceSlippage` = mark × (1 − s) for a long (min price) / × (1 + s) for a short (max price), s ∈ {0.5, 1 (default), 2,
   3 %}, `jupiterMinimumOut None`, `entirePosition None`, random counter. desiredMint = the collateral token (no swap).
   SOL: no token account is created (paid out as SOL; the request does not need the wSOL account, simulated on 4 SOL
   longs with and without one). Closing 100 % is left to Jupiter's own app.
-- `lib/tx/reduceStructural.ts` (browser and `/api/rpc`): only ComputeBudget, Associated Token and Perps; exact
+- `packages/core/src/tx/reduceStructural.ts` (browser and `/api/rpc`): only ComputeBudget, Associated Token and Perps; exact
   sequences `cuLimit,cuPrice,ataCreateIdempotent,perpsDecrease` (tokens) or `cuLimit,cuPrice,perpsDecrease` (wSOL);
   one signer = fee payer = request owner; no lookup tables; CU caps; `collateralUsdDelta = 0`, size > 0, no swap,
   not entire; the ATA instruction may only create the owner's own receiving account for the paid-out mint.
-- `lib/tx/reduceGuard.ts`: every one of the 16 accounts re-derived (perpetuals PDA, request PDA from the counter in the
+- `packages/core/src/tx/reduceGuard.ts`: every one of the 16 accounts re-derived (perpetuals PDA, request PDA from the counter in the
   data, both ATAs), flags exact, the **position read-only**, the only writable accounts in the message: owner,
   receiving account, request, request ATA; size = what the user chose and < the position; bound within the band.
-- `/api/rpc` (`lib/rpc/proxy.ts`): a transaction carrying the decrease-request discriminator is checked with the reduce
+- `/api/rpc` (`packages/core/src/rpc/proxy.ts`): a transaction carrying the decrease-request discriminator is checked with the reduce
   rules; everything else keeps its rule.
 - Signed bytes: `verifySignedReduce` (byte-identical message, one signature, guard again).
 - Tracking: the same watcher as add collateral with a `kind: "reduce"` record (own localStorage key; either kind blocks

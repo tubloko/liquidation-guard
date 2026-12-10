@@ -83,7 +83,7 @@ read"), never "no positions".
 | HIP-3 | read on the dexs the account uses (listing every 5 min); market shown without its dex prefix, dex in the account line, id `hl:<dex>:<market>` | `clearinghouseState` with `dex`. |
 | Burn / h | `szi × oraclePx × funding` of the current hour, + = paid ("≈ current rate") | docs: funding; checked against `userFunding` payments: −usdc = szi × oracle × rate. |
 | Unrealised PnL | `unrealizedPnl` | API field. |
-| If liquidated | book first, no fee, margin left returned; above $100k 20% at a time; only a backstop takeover (equity < 2/3 of maintenance) keeps the maintenance margin → "up to <maintenance margin at the liquidation price> penalty" (`lib/risk-core/liqCost.ts`) | docs: liquidations, margin tiers. |
+| If liquidated | book first, no fee, margin left returned; above $100k 20% at a time; only a backstop takeover (equity < 2/3 of maintenance) keeps the maintenance margin → "up to <maintenance margin at the liquidation price> penalty" (`packages/core/src/risk-core/liqCost.ts`) | docs: liquidations, margin tiers. |
 
 ## Checks
 
