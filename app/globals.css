@@ -1283,10 +1283,13 @@ button.wl,
   padding: 8px 8px 4px;
 }
 
-/* positions table: columns from 640 px of CARD width, stacked rows below (container query, not the viewport) */
+/* positions table: columns from 1060 px of CARD width, stacked rows below (container query, not the viewport).
+   The nine columns need ~1010 px (measured 2026-12-10 at a 900 px window: card 868, table 1009), so a lower breakpoint
+   pushed the table out of its card between ~640 and ~1040 px. overflow-x: auto is the safety net for wider values. */
 .pos-wrap {
   border-radius: 12px;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
   background: color-mix(in srgb, var(--surface-2) 45%, transparent);
 }
 table.pos {
@@ -1340,7 +1343,7 @@ table.pos {
   text-align: left;
 }
 .pos .pos-badge { display: none; }
-@container (max-width: 640px) {
+@container (max-width: 1060px) {
   /* visually hidden, not display:none: screen readers keep the column headers of the stacked table */
   .pos thead {
     position: absolute;

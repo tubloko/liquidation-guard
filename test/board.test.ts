@@ -434,7 +434,7 @@ describe("re-deal", () => {
     expect(css).toMatch(/::view-transition-group\(\*\) \{\s*animation-duration: 460ms;/);
   });
   it("the positions table stacks on the card's width (container query), not the viewport", () => {
-    expect(css).toMatch(/@container \(max-width: 640px\) \{[^}]*\.pos thead \{\s*position: absolute;/s);
+    expect(css).toMatch(/@container \(max-width: 1060px\) \{[^}]*\.pos thead \{\s*position: absolute;/s);
     expect(css).not.toMatch(/\.pos thead \{ display: none/);
     const table = fs.readFileSync(new URL("../components/cockpit/PositionsTable.tsx", import.meta.url), "utf8");
     expect(table).not.toMatch(/lg:hidden|lg:block/);
