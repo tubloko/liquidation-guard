@@ -2,11 +2,11 @@
 //
 // The levels are the map at the start of the replay (lib/data/history.ts, one map per UTC hour); the path is the
 // ~10-min marks of the row history. A long counts once the path's running low reaches its bucket, a short once the
-// running high does (the bucket-midpoint rule of lib/data/queries.ts, so the numbers agree with the map tiles).
+// running high does (the bucket-midpoint rule of packages/core/src/map/queries.ts, so the numbers agree with the map tiles).
 // Levels drift between snapshots (fees, new and closed positions), so this is "what the start map had in the way",
 // shown next to the measured change in open interest, which also counts closes.
-import type { BucketMap } from "./mapSchema";
-import { sumInRange, type SideSum } from "./queries";
+import type { BucketMap } from "@kroklabs/core/map/schema";
+import { sumInRange, type SideSum } from "@kroklabs/core/map/queries";
 import { rowAt, type HistoryRow, type PathPoint } from "./history";
 
 export interface ReplayFrame {

@@ -13,23 +13,23 @@
 // Protocol-level accounts (reserves, market, banks, oracles, vault config / state / metadata) are public state and are
 // kept as read. Fixtures are named by index, not by address.
 //
-//   npx tsx scripts/record-lending-fixtures.ts            -> test/fixtures/lending/{kamino,marginfi,jlend}.json
+//   npx tsx scripts/record-lending-fixtures.ts            -> packages/core/test/fixtures/lending/{kamino,marginfi,jlend}.json
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 import { createHash, randomInt } from "node:crypto";
 import { ComputeBudgetProgram, PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
 import { rpc } from "../lib/rpc/client";
-import { b58decode, b58encode } from "../lib/tx/base58";
-import { solLiquidation, type Exposure } from "../lib/lending/exposure";
-import { SOL_MINT } from "../lib/lending/groups";
+import { b58decode, b58encode } from "@kroklabs/core/tx/base58";
+import { solLiquidation, type Exposure } from "@kroklabs/core/lending/exposure";
+import { SOL_MINT } from "@kroklabs/core/lending/groups";
 import { r3, scrubJlendPosition, scrubJlendTick, scrubKaminoObligation, scrubMarginfiAccount, sig4, type Scale } from "../lib/lending/fixtureScrub";
-import * as K from "../lib/lending/kamino";
-import * as M from "../lib/lending/marginfi";
-import * as J from "../lib/lending/jlend";
+import * as K from "@kroklabs/core/lending/kamino";
+import * as M from "@kroklabs/core/lending/marginfi";
+import * as J from "@kroklabs/core/lending/jlend";
 
 const URL_ = process.env.LENDING_RPC_URL?.trim() || "https://api.mainnet-beta.solana.com";
-const OUT = path.resolve("test/fixtures/lending");
+const OUT = path.resolve("packages/core/test/fixtures/lending");
 /** One factor for the whole recording, in [0.2, 0.8): num / 10^12. Never written or printed. */
 const SCALE: Scale = { num: BigInt(randomInt(200_000_000, 800_000_000)) * 1000n + BigInt(randomInt(0, 1000)), den: 10n ** 12n };
 const b64 = (b: Uint8Array) => Buffer.from(b).toString("base64");

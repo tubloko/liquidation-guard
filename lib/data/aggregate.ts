@@ -1,5 +1,5 @@
 // Pure aggregation of liquidation prices into price buckets (used by the collector; tested).
-import { MAP_SCHEMA, type Bucket, type MarketMap } from "./mapSchema";
+import { MAP_SCHEMA, type Bucket, type MarketMap } from "@kroklabs/core/map/schema";
 
 export interface LiqPoint { side: "long" | "short"; liq: number; sizeUsd: number; collateralUsd: number }
 

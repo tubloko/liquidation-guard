@@ -5,18 +5,19 @@
 // The simulation returns the account as the program leaves it; its balances are valued with our rule ("after, from the
 // simulated balances"), next to our prediction from the amount.
 import type { VersionedTransaction } from "@solana/web3.js";
-import { b64ToBytes } from "../jupiter/bytes";
+import { b64ToBytes } from "@kroklabs/core/jupiter/bytes";
 import { rpc, type RpcOptions } from "../rpc/client";
 import { describeSimError, formatUnits, rpcReader, sendOutcome, sendSigned } from "../tx/flow";
-import { WSOL_MINT } from "../tx/constants";
-import { bytesToB64 } from "../tx/wire";
-import { verifySignedBytes } from "../tx/signed";
-import { metrics, type KMetrics } from "../kamino/math";
-import { isAsset, isLiability, parseAccountRefs } from "./accounts";
-import { ataFor, buildMarginfiActionTx, type MarginfiActionKind } from "./build";
-import { ACCOUNT_BLOCKING_FLAGS, BANK_OPERATIONAL, BANK_TOKENLESS_REPAYMENTS, MARGINFI_SOL_RESERVE_LAMPORTS, STANDARD_ASSET_TAGS } from "./constants";
-import { assertMarginfiIntent, type MarginfiGuardResult, type MarginfiIntent } from "./guard";
-import { debtBaseUnits, predictAfter, readAccount, stateOf, type FreshAccount, type Gmo } from "./read";
+import { WSOL_MINT } from "@kroklabs/core/tx/constants";
+import { bytesToB64 } from "@kroklabs/core/tx/wire";
+import { metrics, type KMetrics } from "@kroklabs/core/kamino/math";
+import { isAsset, isLiability, parseAccountRefs } from "@kroklabs/core/marginfi/accounts";
+import { ataFor, buildMarginfiActionTx, type MarginfiActionKind } from "@kroklabs/core/marginfi/build";
+import { ACCOUNT_BLOCKING_FLAGS, BANK_OPERATIONAL, BANK_TOKENLESS_REPAYMENTS, MARGINFI_SOL_RESERVE_LAMPORTS, STANDARD_ASSET_TAGS } from "@kroklabs/core/marginfi/constants";
+import { assertMarginfiIntent, verifySignedMarginfi, type MarginfiGuardResult, type MarginfiIntent } from "@kroklabs/core/marginfi/guard";
+
+export { verifySignedMarginfi };
+import { debtBaseUnits, predictAfter, readAccount, stateOf, type FreshAccount, type Gmo } from "@kroklabs/core/marginfi/read";
 
 /** Repaying the whole debt: the wallet must cover it plus this margin (interest accrues until it lands). */
 export const REPAY_ALL_MARGIN_BPS = 10n;
@@ -185,10 +186,6 @@ export async function simulateMarginfi(base64: string, guard: MarginfiGuardResul
   return { ok, unitsConsumed: r.value.unitsConsumed ?? null, logs, error: ok ? null : describeSimError(r.value.err, logs), feeLamports, simBuffer, debtCleared };
 }
 
-/** Checks the wallet's signed bytes against the guarded message and the same intent; returns what to broadcast. */
-export function verifySignedMarginfi(signed: Uint8Array, guardedMessage: Uint8Array, intent: MarginfiIntent) {
-  return verifySignedBytes(signed, guardedMessage, (b) => assertMarginfiIntent(b, intent));
-}
 
 // ---- after signing: one atomic transaction, so the outcome is the transaction's own ------------------------------------
 export type MStatus =

@@ -1,7 +1,7 @@
 "use client";
 // Lending cards. "Lending levels": borrower debt liquidated by a 5% / 10% SOL move and the step-area chart, from
 // the market-wide lending snapshot. "Borrow positions": the watched wallets' own positions on Kamino, marginfi and
-// Jupiter Lend (lib/lending/wallet.ts, loaded by the cockpit like the perps positions; docs/lending-positions.md).
+// Jupiter Lend (packages/core/src/lending/wallet.ts, loaded by the cockpit like the perps positions; docs/lending-positions.md).
 import { useState } from "react";
 import Card, { type CardState } from "@/components/card/Card";
 import { frame, type CardSlot } from "@/components/card/meta";
@@ -13,7 +13,7 @@ import { usePolling } from "@/lib/hooks/usePolling";
 import { fetchLendingMap } from "@/lib/data/fetchMap";
 import { lendingFreshness } from "@/lib/data/freshness";
 import { LENDING_PROTOCOLS, oldestPartAt } from "@/lib/data/lendingSchema";
-import { liquidatedWithin } from "@/lib/data/queries";
+import { liquidatedWithin } from "@kroklabs/core/map/queries";
 import { fmtAge, fmtPct, fmtPrice, fmtUsd } from "@/lib/format";
 import { useMarketMap } from "./MapCards";
 import { useBoard } from "@/components/board/context";
@@ -21,7 +21,7 @@ import { DistanceBar, RiskBadge, riskLevel } from "@/components/ui/risk";
 import { WalletChip } from "@/components/watchlist/WalletChip";
 import type { LendingRow } from "@/lib/lending/rows";
 import { positionPair, PROTOCOL_NAME, RULE } from "@/lib/lending/labels";
-import type { LendingLeg, Trigger } from "@/lib/lending/wallet";
+import type { LendingLeg, Trigger } from "@kroklabs/core/lending/wallet";
 import { Badge, Tile, Well } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/Button";
 
@@ -75,7 +75,7 @@ export function LendingLevelsCard(slot: CardSlot) {
   );
 }
 
-/** Per-wallet borrow positions on Kamino, marginfi and Jupiter Lend (lib/lending/wallet.ts), read by the cockpit. */
+/** Per-wallet borrow positions on Kamino, marginfi and Jupiter Lend (packages/core/src/lending/wallet.ts), read by the cockpit. */
 export function BorrowPositionsCard(slot: CardSlot) {
   const b = useBoard();
   const L = b.lending;

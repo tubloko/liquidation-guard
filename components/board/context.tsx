@@ -5,8 +5,8 @@
 import { createContext, useContext, type ReactNode } from "react";
 import type { CockpitRow, Totals } from "@/lib/multi/merge";
 import type { VenueCard } from "@/lib/multi/venueState";
-import type { WhatIfPosition } from "@/lib/risk-core/whatIf";
-import type { MarketMap } from "@/lib/data/mapSchema";
+import type { WhatIfPosition } from "@kroklabs/core/risk-core/whatIf";
+import type { MarketMap } from "@kroklabs/core/map/schema";
 import type { Marks } from "@/lib/jupiter/prices";
 import type { WalletSummary, WalletTag } from "@/lib/watchlist/types";
 import type { RiskLevel } from "@/components/ui/risk";

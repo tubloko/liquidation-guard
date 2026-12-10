@@ -6,9 +6,9 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { lendingLevels, perpsLevels, LENDING_CACHE, PERPS_CACHE, type LendingLevels, type PerpsLevels } from "../lib/publicApi/levels";
 import { limited } from "../lib/publicApi/serve";
-import { isMarketMap, type MarketMap } from "../lib/data/mapSchema";
+import { isMarketMap, type MarketMap } from "@kroklabs/core/map/schema";
 import { parseLendingMap } from "../lib/data/lendingSchema";
-import { bucketTotals } from "../lib/data/queries";
+import { bucketTotals } from "@kroklabs/core/map/queries";
 import { TokenBucket } from "../lib/rpc/edgeGuard";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");

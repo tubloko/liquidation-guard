@@ -1,8 +1,8 @@
 // Reading a `getTransaction` answer (encoding "json", maxSupportedTransactionVersion 1): every instruction in
 // execution order (top level, then its inner instructions) with its program id, account addresses and data bytes,
 // plus the log lines and Anchor event payloads. Pure; browser and Node.
-import { b58decode } from "../tx/base58";
-import { b64ToBytes } from "../jupiter/bytes";
+import { b58decode } from "@kroklabs/core/tx/base58";
+import { b64ToBytes } from "@kroklabs/core/jupiter/bytes";
 
 export interface TxJson {
   blockTime?: number | null;

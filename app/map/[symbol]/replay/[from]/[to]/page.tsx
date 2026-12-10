@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import MapView from "@/components/map/MapView";
 import { BRAND } from "@/lib/brand/name";
-import type { MarketSymbol } from "@/lib/jupiter/constants";
+import type { MarketSymbol } from "@kroklabs/core/jupiter/constants";
 import { ANY_TIME, historyMeta, parseReplayView } from "@/lib/data/historyUrl";
 import { waitlistEnv } from "@/lib/waitlist/waitlist";
 

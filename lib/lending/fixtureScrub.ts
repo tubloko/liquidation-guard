@@ -4,7 +4,7 @@
 // Each borrower slice is rebuilt from the fields its decoder reads, all other bytes zero (market values, timestamps,
 // emissions, tags, position mint, Jupiter Lend vaultId / nftId). Balances are multiplied by one factor (`Scale`):
 // every leg of a position scales together, so liquidation prices, LTVs and A/L are unchanged.
-import { b58encode } from "../tx/base58";
+import { b58encode } from "@kroklabs/core/tx/base58";
 
 /** Balance multiplier num / den (exact integer arithmetic on the raw fields). */
 export interface Scale { num: bigint; den: bigint }

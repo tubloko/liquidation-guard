@@ -1,6 +1,6 @@
 // Risk level = the data contract's RiskState refined for display: colour + icon + text, never colour alone.
 //   safe (>= 10% away) · watch (5–10%) · danger (< 5%) · liquidated (at or past the liquidation price) · unknown
-import type { RiskState } from "@/lib/risk-core/types";
+import type { RiskState } from "@kroklabs/core/risk-core/types";
 import { Alert, CheckCircle, Eye, Help, XOctagon } from "./icons";
 import { Badge, Pill } from "./primitives";
 

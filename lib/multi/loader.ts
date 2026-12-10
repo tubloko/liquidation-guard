@@ -5,8 +5,8 @@
 //            global backoff on HTTP 429, deduped by key.
 // The loader keeps the last good data per venue (shown as stale on error) and survives page changes (module cache).
 // I/O is injected, so the scheduling is unit-tested with fakes.
-import type { JupiterWallet } from "../jupiter/positions";
-import type { FundingHourlyEvent, PhoenixAccount } from "../phoenix/client";
+import type { JupiterWallet } from "@kroklabs/core/jupiter/positions";
+import type { FundingHourlyEvent, PhoenixAccount } from "@kroklabs/core/phoenix/trader";
 import type { WalletLoad, WalletSummary } from "../watchlist/types";
 import { readJupiterBatched, type BatchResult, type Gma } from "./batch";
 import type { RateQueue } from "./queue";

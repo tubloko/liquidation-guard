@@ -1,17 +1,17 @@
 // Add-collateral flow helpers (browser): fresh reads, preview, build -> guard -> simulate, and tracking after the user
 // signs in their own wallet. Nothing here signs; the only signature request is wallet.signTransaction in the UI, and
 // only for bytes that passed assertOnlyExpectedInstructions and a successful simulation. The signed bytes are then
-// checked again (lib/tx/signed.ts: byte-identical message + guard) and broadcast by sendSigned below.
-import { POSITION_OFFSETS, decodeCustody, decodePosition, type Custody, type PositionCore } from "../jupiter/layout";
+// checked again (packages/core/src/tx/signed.ts: byte-identical message + guard) and broadcast by sendSigned below.
+import { POSITION_OFFSETS, decodeCustody, decodePosition, type Custody, type PositionCore } from "@kroklabs/core/jupiter/layout";
 import { getMultipleAccounts, rpc, RpcError, type RpcOptions } from "../rpc/client";
-import { liquidationPrice } from "../risk-core/jupiterMath";
-import { b64ToBytes } from "../jupiter/bytes";
-import { buildAddCollateralTx, ataAddress, randomCounter, slippageBound, type PositionRef } from "./build";
-import { assertOnlyExpectedInstructions, type GuardResult, type Intent } from "./guard";
-import { bytesToB64 } from "./wire";
+import { liquidationPrice } from "@kroklabs/core/risk-core/jupiterMath";
+import { b64ToBytes } from "@kroklabs/core/jupiter/bytes";
+import { buildAddCollateralTx, ataAddress, randomCounter, slippageBound, type PositionRef } from "@kroklabs/core/tx/build";
+import { assertOnlyExpectedInstructions, type GuardResult, type Intent } from "@kroklabs/core/tx/guard";
+import { bytesToB64 } from "@kroklabs/core/tx/wire";
 import { classify, initialFacts, isTerminal, withAccountRead, type Facts, type PostSignState, type SigObs } from "./status";
 import { clearPending, savePending, type PendingRequest } from "./pending";
-import { SLIPPAGE_FRACTION, SOL_RESERVE_LAMPORTS, USDC_MINT, USDT_MINT, WSOL_MINT } from "./constants";
+import { SLIPPAGE_FRACTION, SOL_RESERVE_LAMPORTS, USDC_MINT, USDT_MINT, WSOL_MINT } from "@kroklabs/core/tx/constants";
 import type { VersionedTransaction } from "@solana/web3.js";
 
 export const SUPPORTED_COLLATERAL: Record<string, { symbol: string; decimals: number }> = {
@@ -164,7 +164,7 @@ export async function simulate(base64: string, guard: Pick<GuardResult, "cuLimit
 }
 
 /**
- * Broadcasts a signed, re-verified transaction (lib/tx/signed.ts) through our RPC path with preflight on. Returns the
+ * Broadcasts a signed, re-verified transaction (packages/core/src/tx/signed.ts) through our RPC path with preflight on. Returns the
  * signature the node reports. Throws RpcError when the node refuses (preflight failure: nothing was broadcast) or
  * when the request did not get an answer (status unknown: the caller must track the signature, not retry).
  */

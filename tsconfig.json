@@ -14,8 +14,9 @@
     "jsx": "preserve",
     "incremental": true,
     "plugins": [{ "name": "next" }],
-    "paths": { "@/*": ["./*"] }
+    "allowImportingTsExtensions": true,
+    "paths": { "@/*": ["./*"], "@kroklabs/core/*": ["./packages/core/src/*"] }
   },
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
-  "exclude": ["node_modules", "spikes", "snapshot-out"]
+  "exclude": ["node_modules", "spikes", "snapshot-out", "packages/*/dist", "packages/*/node_modules"]
 }

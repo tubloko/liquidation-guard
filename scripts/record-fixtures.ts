@@ -1,16 +1,16 @@
 // Records Jupiter test fixtures: raw account bytes (12 position PDAs + 6 custodies, one getMultipleAccounts) and,
 // right after, perps-api.jup.ag's own figures for the same wallet. Read-only, keyless by default.
 // The real wallet is never written: each fixture is rekeyed to a synthetic owner (test/synthetic.ts: position PDAs
-// re-derived, Position.owner / bump rewritten) and saved as test/fixtures/jupiter/wallet-NN.json (next free NN).
+// re-derived, Position.owner / bump rewritten) and saved as packages/core/test/fixtures/jupiter/wallet-NN.json (next free NN).
 // Usage: npx tsx scripts/record-fixtures.ts <owner> [<owner> ...]
 import fs from "node:fs";
 import path from "node:path";
-import { CUSTODIES, CUSTODY_SYMBOLS, JUPITER_API } from "../lib/jupiter/constants";
-import { walletPositionPdas } from "../lib/jupiter/pdas";
+import { CUSTODIES, CUSTODY_SYMBOLS, JUPITER_API } from "@kroklabs/core/jupiter/constants";
+import { walletPositionPdas } from "@kroklabs/core/jupiter/pdas";
 import { rpc } from "../lib/rpc/client";
 import { rekeyJupiterFixture, syntheticKey } from "../test/synthetic";
 
-const OUT = path.resolve("test/fixtures/jupiter");
+const OUT = path.resolve("packages/core/test/fixtures/jupiter");
 const url = process.env.SOLANA_RPC_URL?.trim() || "https://api.mainnet-beta.solana.com";
 
 for (const owner of process.argv.slice(2)) {

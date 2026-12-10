@@ -12,7 +12,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { parseRows, type HistoryRow } from "../lib/data/history";
-import { isMarketMap, type MarketMap } from "../lib/data/mapSchema";
+import { isMarketMap, type MarketMap } from "@kroklabs/core/map/schema";
 import { parseFeed } from "../lib/liqHistory/feed";
 import { computePulse, severity, type Pulse } from "../lib/pulse/model";
 import { BUCKET_S, parseSeries, PULSE_MARKETS, SCOPES, type LiqSeries, type PulseMarket } from "../lib/pulse/series";

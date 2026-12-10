@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useTransitionRouter } from "@/components/ui/RouteTransition";
-import { isValidAddress } from "@/lib/jupiter/pdas";
+import { isValidAddress } from "@kroklabs/core/jupiter/pdas";
 import { isEvmAddress, normalizeAddress } from "@/lib/address";
 import { ArrowRight, Search } from "@/components/ui/icons";
 import { Button } from "@/components/ui/Button";

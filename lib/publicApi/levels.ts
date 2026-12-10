@@ -1,12 +1,12 @@
 // Public levels API v0 (GET /api/v0/levels/perps/<market>, GET /api/v0/levels/lending/sol; docs: app/developers,
-// docs/public-api.md). Pure: turns the published snapshots (lib/data/mapSchema.ts, lib/data/lendingSchema.ts) into a
+// docs/public-api.md). Pure: turns the published snapshots (packages/core/src/map/schema.ts, lib/data/lendingSchema.ts) into a
 // stable JSON shape. Aggregates only, the same rule as the published map: price buckets, sums and counts; no wallet,
 // position, obligation or account address ever appears (the snapshots hold none, and nothing here adds one).
 //
 // Jupiter licence note: the perps buckets are computed from on-chain position accounts, not Jupiter API content. The
 // snapshot's reference price (`mark`) comes from Jupiter's market-stats API, so it is NOT re-served: the response
 // gives the bucket grid only. The lending reference price is the protocols' own on-chain oracle / reserve price.
-import type { MarketMap, Overflow, SideTotal } from "@/lib/data/mapSchema";
+import type { MarketMap, Overflow, SideTotal } from "@kroklabs/core/map/schema";
 import { LENDING_PROTOCOLS, oldestPartAt, PROTOCOL_LABEL, type LendingMap, type LendingProtocol, type UsdCount } from "@/lib/data/lendingSchema";
 import { lendingFreshness, mapFreshness, type Freshness } from "@/lib/data/freshness";
 

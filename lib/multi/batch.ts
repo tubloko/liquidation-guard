@@ -2,9 +2,9 @@
 // Each call carries the 6 custody accounts plus whole wallets' 12 position PDAs, at most 100 accounts per call
 // (the RPC limit): 6 + 7 x 12 = 90. Every chunk is self-contained (custodies at the chunk's own slot), so each
 // wallet is decoded with the same buildJupiterWallet as the single-wallet read, and wallets appear chunk by chunk.
-import { CUSTODIES, CUSTODY_SYMBOLS } from "../jupiter/constants";
-import { buildJupiterWallet, type JupiterWallet } from "../jupiter/positions";
-import { walletPositionPdas, type PositionKey } from "../jupiter/pdas";
+import { CUSTODIES, CUSTODY_SYMBOLS } from "@kroklabs/core/jupiter/constants";
+import { buildJupiterWallet, type JupiterWallet } from "@kroklabs/core/jupiter/positions";
+import { walletPositionPdas, type PositionKey } from "@kroklabs/core/jupiter/pdas";
 
 export const GMA_MAX_ACCOUNTS = 100;
 export const PDAS_PER_WALLET = 12;

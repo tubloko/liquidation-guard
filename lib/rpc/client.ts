@@ -1,7 +1,7 @@
 // JSON-RPC client. In the browser it talks to the user's own RPC when one is saved in this browser
 // (lib/settings/rpc.ts, localStorage only) and falls back to /api/rpc (same origin) when that endpoint fails; in
 // scripts it takes an explicit URL. Pacing + backoff for scripts. Never prints or logs any URL.
-import { b64ToBytes } from "../jupiter/bytes";
+import { b64ToBytes } from "@kroklabs/core/jupiter/bytes";
 import { loadCustomRpc } from "../settings/rpc";
 
 export class RpcError extends Error {

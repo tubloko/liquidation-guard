@@ -4,9 +4,9 @@
 import type { CockpitRow } from "@/lib/multi/merge";
 import type { LendingRow } from "@/lib/lending/rows";
 import type { WalletTag } from "@/lib/watchlist/types";
-import { riskState } from "@/lib/risk-core/types";
+import { riskState } from "@kroklabs/core/risk-core/types";
 import PhoneView from "./PhoneView";
-import { jupiterLiqCost, kaminoLiqCost, phoenixLiqCost, restoreLiqCost } from "@/lib/risk-core/liqCost";
+import { jupiterLiqCost, kaminoLiqCost, phoenixLiqCost, restoreLiqCost } from "@kroklabs/core/risk-core/liqCost";
 
 /** Not a real address: a fixed pattern of base58 characters. */
 const OWNER = "StoryWa11etNotRea1111111111111111111111111111".slice(0, 44);

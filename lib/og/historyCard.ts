@@ -1,7 +1,7 @@
 // Link cards for shared map-history URLs (/map/<M>/at/<t>, /map/<M>/replay/<from>/<to>; lib/data/historyUrl.ts).
 // Pure models; the routes load the history files (lib/data/fetchHistory.ts) and draw them with lib/og/mapCardView.tsx.
 // Only our own aggregates plus the snapshots' mark prices (attributed to Jupiter).
-import type { MarketMap } from "../data/mapSchema";
+import type { MarketMap } from "@kroklabs/core/map/schema";
 import { pricePath, type HistoryRow } from "../data/history";
 import { replayFrames, replaySummary, replayWindow, type ReplaySummary } from "../data/replay";
 import { fmtRangeLabel, fmtWhenLabel } from "../data/historyUrl";

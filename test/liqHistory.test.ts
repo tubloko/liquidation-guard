@@ -4,8 +4,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { b58encode } from "../lib/tx/base58";
-import { b64ToBytes } from "../lib/jupiter/bytes";
+import { b58encode } from "@kroklabs/core/tx/base58";
+import { b64ToBytes } from "@kroklabs/core/jupiter/bytes";
 import type { TxJson } from "../lib/liqHistory/txjson";
 import { jupiterLiquidations } from "../lib/liqHistory/jupiter";
 import { kaminoLiquidations } from "../lib/liqHistory/kamino";
@@ -16,8 +16,8 @@ import { hyperliquidLiquidations, type HlFill, type HlLedger } from "../lib/liqH
 import { summarize, type LiqEvent } from "../lib/liqHistory/types";
 import { addRun, coverage, emptyFeed, FEED_VENUES, KEEP_PER_VENUE, mergeEvents, parseFeed, toFeedEvent, totals, touches, type FeedEvent } from "../lib/liqHistory/feed";
 import { parseRecentQuery, recentLiquidations } from "../lib/publicApi/liquidations";
-import { checkHistoryCall } from "../lib/rpc/historyCalls";
-import { validate } from "../lib/rpc/proxy";
+import { checkHistoryCall } from "@kroklabs/core/rpc/historyCalls";
+import { validate } from "@kroklabs/core/rpc/proxy";
 import { gate, HISTORY_BURST, TokenBucket } from "../lib/rpc/edgeGuard";
 import { syntheticKey } from "./synthetic";
 

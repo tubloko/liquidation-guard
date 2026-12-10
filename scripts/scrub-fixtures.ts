@@ -1,9 +1,9 @@
 // Replaces real wallets in recorded fixtures with synthetic keys (test/synthetic.ts). Applied once on 2026-12-04 to
-// test/fixtures/sp2/add-collateral.json and the Phoenix trader states; run it again on any fixture re-recorded in
+// packages/core/test/fixtures/sp2/add-collateral.json and the Phoenix trader states; run it again on any fixture re-recorded in
 // those formats. Jupiter fixtures are rekeyed by scripts/record-fixtures.ts when they are recorded.
 //
-//   npx tsx scripts/scrub-fixtures.ts sp2 test/fixtures/sp2/add-collateral.json
-//   npx tsx scripts/scrub-fixtures.ts phoenix test/fixtures/phoenix/trader-state-*.json
+//   npx tsx scripts/scrub-fixtures.ts sp2 packages/core/test/fixtures/sp2/add-collateral.json
+//   npx tsx scripts/scrub-fixtures.ts phoenix packages/core/test/fixtures/phoenix/trader-state-*.json
 //
 // sp2 (real mainnet transactions + simulated messages): every account that is not a protocol account becomes either
 // a synthetic root key (signers, owners, fee payers, transfer targets, lookup tables) or, when it is a derived account,
@@ -13,14 +13,14 @@
 import fs from "node:fs";
 import { createPrivateKey, sign } from "node:crypto";
 import { PublicKey, VersionedTransaction } from "@solana/web3.js";
-import { b64ToBytes } from "../lib/jupiter/bytes";
-import { CUSTODIES, MARKET_MINTS } from "../lib/jupiter/constants";
-import { positionPda } from "../lib/jupiter/pdas";
-import { ataAddress, perpetualsPda, positionRequestPda } from "../lib/tx/build";
-import * as C from "../lib/tx/constants";
-import { decodeCreateIncreasePositionMarketRequest } from "../lib/tx/encode";
-import { parseMessage, parseTransaction, bytesToB64, type Loaded } from "../lib/tx/wire";
-import { b58encode } from "../lib/tx/base58";
+import { b64ToBytes } from "@kroklabs/core/jupiter/bytes";
+import { CUSTODIES, MARKET_MINTS } from "@kroklabs/core/jupiter/constants";
+import { positionPda } from "@kroklabs/core/jupiter/pdas";
+import { ataAddress, perpetualsPda, positionRequestPda } from "@kroklabs/core/tx/build";
+import * as C from "@kroklabs/core/tx/constants";
+import { decodeCreateIncreasePositionMarketRequest } from "@kroklabs/core/tx/encode";
+import { parseMessage, parseTransaction, bytesToB64, type Loaded } from "@kroklabs/core/tx/wire";
+import { b58encode } from "@kroklabs/core/tx/base58";
 import { syntheticBytes, syntheticKey, syntheticKeypair } from "../test/synthetic";
 
 const PROTOCOL = new Set<string>([

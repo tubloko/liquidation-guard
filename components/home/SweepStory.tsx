@@ -9,7 +9,7 @@
 // - Canvas has no per-bar DOM, so it carries an aria-label summary; the map page keeps the accessible SVG chart.
 import { TLink } from "@/components/ui/RouteTransition";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { MarketMap } from "@/lib/data/mapSchema";
+import type { MarketMap } from "@kroklabs/core/map/schema";
 import { EXAMPLE_LIQ_MOVE, storyBins, storyFacts, storyFrame, type StoryFrame } from "@/lib/story/sweep";
 import { useReducedMotion } from "@/lib/ui/useReducedMotion";
 import { fmtAge, fmtPrice, fmtUsd } from "@/lib/format";

@@ -6,12 +6,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { trackAction } from "@/lib/metrics/client";
 import { useWallet } from "@solana/wallet-adapter-react";
-import type { JupiterPosition } from "@/lib/jupiter/positions";
-import type { Custody } from "@/lib/jupiter/layout";
-import { CUSTODIES } from "@/lib/jupiter/constants";
-import { PERPS_PROGRAM_ID } from "@/lib/tx/constants";
+import type { JupiterPosition } from "@kroklabs/core/jupiter/positions";
+import type { Custody } from "@kroklabs/core/jupiter/layout";
+import { CUSTODIES } from "@kroklabs/core/jupiter/constants";
+import { PERPS_PROGRAM_ID } from "@kroklabs/core/tx/constants";
 import { SUPPORTED_COLLATERAL, formatUnits, parseAmount, prepareAddCollateral, previewAdd, sendSigned, watchRequest, type Prepared } from "@/lib/tx/flow";
-import { verifySignedTransaction } from "@/lib/tx/signed";
+import { verifySignedTransaction } from "@kroklabs/core/tx/signed";
 import { isTerminal, type PostSignState } from "@/lib/tx/status";
 import { clearPending, FORGET_AFTER_MS, loadPending, savePending, type PendingRequest } from "@/lib/tx/pending";
 import { fmtPct, fmtPrice, fmtUsd, shortAddr } from "@/lib/format";
@@ -25,7 +25,7 @@ import { Field, LevelBox, Tile } from "@/components/ui/primitives";
 import JupiterActionTabs, { type JupiterAction } from "./JupiterActionTabs";
 import LiqCostLine from "@/components/ui/LiqCostLine";
 import LiqSide from "./LiqSide";
-import { jupiterLiqCost } from "@/lib/risk-core/liqCost";
+import { jupiterLiqCost } from "@kroklabs/core/risk-core/liqCost";
 
 const MAX_AGE_MS = 45_000;
 const explorer = (kind: "tx" | "account", v: string) => `https://solscan.io/${kind}/${v}`;

@@ -9,7 +9,7 @@
 // an error for that wallet ("could not read"), never "no Hyperliquid positions". I/O is injected; unit-tested.
 import type { Store } from "./telegram";
 import { parsePerpDexs, type HlIo } from "../hyperliquid/api";
-import { readAccount, type HlDiscovery, type HlWallet } from "../hyperliquid/wallet";
+import { readAccount, type HlDiscovery, type HlWallet } from "@kroklabs/core/hyperliquid/wallet";
 
 export const DISCOVERY_TTL_MS = 30 * 60_000;
 export const MAX_DISCOVERIES_PER_RUN = 20;

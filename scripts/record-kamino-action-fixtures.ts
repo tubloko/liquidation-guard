@@ -1,4 +1,4 @@
-// Records the Kamino reserve accounts the action tests use (test/fixtures/kamino-actions/reserves.json): protocol
+// Records the Kamino reserve accounts the action tests use (packages/core/test/fixtures/kamino-actions/reserves.json): protocol
 // accounts only (reserves of the main market), no obligation and no wallet. RPC: SOLANA_RPC_URL (never printed).
 //   npx tsx scripts/record-kamino-action-fixtures.ts
 import fs from "node:fs";
@@ -15,7 +15,7 @@ const RESERVES = {
 };
 const r = await rpc<{ context: { slot: number }; value: ({ data: [string, string] } | null)[] }>("getMultipleAccounts", [Object.values(RESERVES), { encoding: "base64", commitment: "confirmed" }], { url: URL });
 const out = { slot: r.context.slot, recordedAt: new Date().toISOString().slice(0, 10), reserves: Object.fromEntries(Object.entries(RESERVES).map(([k, a], i) => [k, { address: a, data: r.value[i]!.data[0] }])) };
-const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "test", "fixtures", "kamino-actions");
+const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "packages", "core", "test", "fixtures", "kamino-actions");
 fs.mkdirSync(dir, { recursive: true });
 fs.writeFileSync(path.join(dir, "reserves.json"), JSON.stringify(out, null, 1) + "\n");
 console.log(`recorded ${Object.keys(RESERVES).length} reserves at slot ${out.slot}`);

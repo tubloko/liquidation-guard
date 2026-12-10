@@ -3,7 +3,7 @@
 // so they are kept for the page's life; today's files for 5 minutes. A missing file (404) reads as null.
 import { DATA_BASE_URL } from "./fetchMap";
 import { daysBetween, mapAt, parseHistoryIndex, parseMapDay, parseRows, utcDay, type HistoryIndex, type HistoryRow, type MapDay } from "./history";
-import type { MarketMap } from "./mapSchema";
+import type { MarketMap } from "@kroklabs/core/map/schema";
 
 type Fetch = typeof fetch;
 const TODAY_TTL_MS = 5 * 60_000;

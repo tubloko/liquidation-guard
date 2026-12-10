@@ -9,13 +9,13 @@
 // Env: SOLANA_RPC_URL (optional; never printed). Without it: the public mainnet endpoint, paced.
 import fs from "node:fs";
 import path from "node:path";
-import { CUSTODIES, CUSTODY_SYMBOLS, MARKETS, PERPS_PROGRAM_ID, STABLES, type CustodySymbol, type MarketSymbol } from "../lib/jupiter/constants";
-import { CORE_SLICE, POSITION_DISC_B58, decodeCustody, decodePositionCore, type Custody, type PositionCore } from "../lib/jupiter/layout";
-import { b64ToBytes } from "../lib/jupiter/bytes";
+import { CUSTODIES, CUSTODY_SYMBOLS, MARKETS, PERPS_PROGRAM_ID, STABLES, type CustodySymbol, type MarketSymbol } from "@kroklabs/core/jupiter/constants";
+import { CORE_SLICE, POSITION_DISC_B58, decodeCustody, decodePositionCore, type Custody, type PositionCore } from "@kroklabs/core/jupiter/layout";
+import { b64ToBytes } from "@kroklabs/core/jupiter/bytes";
 import { getMultipleAccounts, rpc } from "../lib/rpc/client";
-import { liquidationPrice } from "../lib/risk-core/jupiterMath";
+import { liquidationPrice } from "@kroklabs/core/risk-core/jupiterMath";
 import { aggregate, type LiqPoint } from "../lib/data/aggregate";
-import { isMapIndex, MAP_SCHEMA, type MapIndex, type MarketMap } from "../lib/data/mapSchema";
+import { isMapIndex, MAP_SCHEMA, type MapIndex, type MarketMap } from "@kroklabs/core/map/schema";
 import { fetchMark } from "../lib/jupiter/prices";
 import { b58 } from "../lib/data/b58";
 import { addHourlyMap, addIndexDay } from "../lib/data/history";

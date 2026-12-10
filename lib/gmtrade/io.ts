@@ -1,11 +1,11 @@
 // GmtradeIo over JSON-RPC (lib/rpc/client.ts) and the keeper price API: in the browser the user's own RPC first, then
-// /api/rpc (whose allow-list forwards exactly the discovery shape of ./wallet.ts, lib/rpc/lendingScans.ts); on the
+// /api/rpc (whose allow-list forwards exactly the discovery shape of ./wallet.ts, packages/core/src/rpc/lendingScans.ts); on the
 // server (Telegram worker) SOLANA_RPC_URL or the public endpoint. Counts calls for the card and the docs.
-import { b64ToBytes } from "../jupiter/bytes";
+import { b64ToBytes } from "@kroklabs/core/jupiter/bytes";
 import { getMultipleAccounts, rpc, type RpcOptions } from "../rpc/client";
 import { noGmCalls, type GmCallCount } from "./loader";
-import { fetchPrices } from "./prices";
-import type { GmtradeIo } from "./wallet";
+import { fetchPrices } from "./fetchPrices";
+import type { GmtradeIo } from "@kroklabs/core/gmtrade/wallet";
 
 export function rpcGmtradeIo(o: RpcOptions & { timeoutMs?: number } = {}, count: GmCallCount = noGmCalls()): GmtradeIo & { count: GmCallCount } {
   const { timeoutMs, ...base } = o;

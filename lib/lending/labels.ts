@@ -1,7 +1,7 @@
 // Display labels of borrow positions, kept apart from the decoders (./wallet.ts) so the board can import them in its
 // first load while the reader itself is loaded only when the cockpit starts reading (lib/hooks/useLending.ts).
 import type { LendingProtocol } from "../data/lendingSchema";
-import type { LendingLeg } from "./wallet";
+import type { LendingLeg } from "@kroklabs/core/lending/wallet";
 
 export const RULE: Record<LendingProtocol, string> = {
   kamino: "Liquidatable when borrow-factor-adjusted debt ≥ Σ deposits × liquidation threshold (in an elevation group: the group's threshold, borrow factor 1), at each reserve's Scope price (what refresh_reserve writes before a liquidation).",

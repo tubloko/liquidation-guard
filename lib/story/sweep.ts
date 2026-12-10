@@ -1,14 +1,14 @@
 // The Sweep (landing story, M3): the scroll position is a SOL price move, and the story's numbers are what the
 // real snapshot says that move liquidates. Pure: the component (components/home/SweepStory.tsx) only formats and
 // paints what these functions return, and test/sweep.test.ts checks them against the bundled snapshot.
-import type { BucketMap } from "../data/mapSchema";
+import type { BucketMap } from "@kroklabs/core/map/schema";
 
 export interface Swept { usd: number; n: number }
 
 /**
  * Position value liquidated when the price travels from `from` to `to`: longs when it falls, shorts when it rises.
  * A bucket counts when its midpoint lies in the travelled range (both ends included) — the rule of
- * lib/data/queries.ts (sumInRange / liquidatedWithin), so the story agrees with the map tiles.
+ * packages/core/src/map/queries.ts (sumInRange / liquidatedWithin), so the story agrees with the map tiles.
  */
 export function swept(map: BucketMap, from: number, to: number): Swept {
   const down = to < from, lo = Math.min(from, to), hi = Math.max(from, to);

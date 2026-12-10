@@ -6,8 +6,8 @@
 // mint (5) and the withdraw reserve's mint (8). Repaid USD = raw amount x the repaid borrow's value / amount at the
 // refresh just before; penalty = repaid x bonus (the borrower loses the whole bonus; the protocol takes part of it from
 // the liquidator, K055).
-import { KLEND_PROGRAM } from "../lending/kamino";
-import { tokenSymbol } from "../lending/tokens";
+import { KLEND_PROGRAM } from "@kroklabs/core/lending/kamino";
+import { tokenSymbol } from "@kroklabs/core/lending/tokens";
 import { hexBytes, instructions, programLogs, startsWith, type TxJson } from "./txjson";
 import type { LiqEvent } from "./types";
 

@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { GmtradeLoader } from "@/lib/gmtrade/loader";
 import type { VenueState } from "@/lib/multi/loader";
-import type { GmtradeWallet } from "@/lib/gmtrade/wallet";
+import type { GmtradeWallet } from "@kroklabs/core/gmtrade/wallet";
 import { POSITIONS_MS } from "./useMultiWallet";
 
 let loader: Promise<GmtradeLoader> | null = null;

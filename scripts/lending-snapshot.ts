@@ -25,11 +25,11 @@ import zlib from "node:zlib";
 import { rpc } from "../lib/rpc/client";
 import { niceStep } from "../lib/data/aggregate";
 import { LENDING_PROTOCOLS, parseLendingMap, type LendingError, type LendingMap, type LendingPart, type LendingProtocol } from "../lib/data/lendingSchema";
-import { isPartlySol, isSolGroup, SOL_GROUP, SOL_MINT } from "../lib/lending/groups";
+import { isPartlySol, isSolGroup, SOL_GROUP, SOL_MINT } from "@kroklabs/core/lending/groups";
 import { addExposure, chooseParts, classifyLendingError, combine, DEFAULT_MIN_DEBT_USD, newTally, partFromTally, type Grid, type Tally } from "../lib/lending/levels";
-import * as K from "../lib/lending/kamino";
-import * as M from "../lib/lending/marginfi";
-import * as J from "../lib/lending/jlend";
+import * as K from "@kroklabs/core/lending/kamino";
+import * as M from "@kroklabs/core/lending/marginfi";
+import * as J from "@kroklabs/core/lending/jlend";
 
 const args = process.argv.slice(2);
 const arg = (k: string) => {

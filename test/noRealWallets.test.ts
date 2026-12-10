@@ -9,17 +9,17 @@ import { createPublicKey, verify } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { PublicKey, VersionedMessage, VersionedTransaction } from "@solana/web3.js";
-import { b64ToBytes } from "../lib/jupiter/bytes";
-import { CUSTODIES } from "../lib/jupiter/constants";
-import { DISC, decodePosition } from "../lib/jupiter/layout";
-import { walletPositionPdas } from "../lib/jupiter/pdas";
-import { b58decode, b58encode } from "../lib/tx/base58";
-import { ataAddress, positionRequestPda } from "../lib/tx/build";
-import { PERPS_PROGRAM_ID, USDC_MINT, USDT_MINT, WSOL_MINT } from "../lib/tx/constants";
-import { decodeCreateIncreasePositionMarketRequest } from "../lib/tx/encode";
-import { parseMessage, parseTransaction, type Loaded } from "../lib/tx/wire";
+import { b64ToBytes } from "@kroklabs/core/jupiter/bytes";
+import { CUSTODIES } from "@kroklabs/core/jupiter/constants";
+import { DISC, decodePosition } from "@kroklabs/core/jupiter/layout";
+import { walletPositionPdas } from "@kroklabs/core/jupiter/pdas";
+import { b58decode, b58encode } from "@kroklabs/core/tx/base58";
+import { ataAddress, positionRequestPda } from "@kroklabs/core/tx/build";
+import { PERPS_PROGRAM_ID, USDC_MINT, USDT_MINT, WSOL_MINT } from "@kroklabs/core/tx/constants";
+import { decodeCreateIncreasePositionMarketRequest } from "@kroklabs/core/tx/encode";
+import { parseMessage, parseTransaction, type Loaded } from "@kroklabs/core/tx/wire";
 import { syntheticKey } from "./synthetic";
-import { decodeMarket as decodeGmMarket, decodePosition as decodeGmPosition } from "../lib/gmtrade/layout";
+import { decodeMarket as decodeGmMarket, decodePosition as decodeGmPosition } from "@kroklabs/core/gmtrade/layout";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ALLOWLIST = "test/known-accounts.json";
@@ -28,7 +28,10 @@ const known = JSON.parse(fs.readFileSync(path.join(ROOT, ALLOWLIST), "utf8")) as
   placeholders: Record<string, string>;
   synthetic: Record<string, string>;
 };
-const SCAN = ["README.md", ".env.example", "docs", "test", "scripts"];
+// packages/core is the open core (mirrored to a public repo): its tests, fixtures and README are scanned too (its src,
+// like lib/, holds protocol constants only).
+const SCAN = ["README.md", ".env.example", "docs", "test", "scripts", "packages/core/README.md", "packages/core/test"];
+const SKIP_DIRS = new Set(["node_modules", "dist"]);
 const TEXT = /\.(md|ts|tsx|mjs|js|json|ya?ml|txt|example)$|^\.env\.example$/;
 
 function files(): string[] {
@@ -36,7 +39,9 @@ function files(): string[] {
   const walk = (rel: string) => {
     const abs = path.join(ROOT, rel);
     if (!fs.existsSync(abs)) return;
-    if (fs.statSync(abs).isDirectory()) for (const e of fs.readdirSync(abs)) walk(path.join(rel, e));
+    if (fs.statSync(abs).isDirectory()) {
+      for (const e of fs.readdirSync(abs)) if (!SKIP_DIRS.has(e)) walk(path.join(rel, e));
+    }
     else if (TEXT.test(path.basename(rel)) && rel !== ALLOWLIST) out.push(rel);
   };
   SCAN.forEach(walk);
@@ -74,7 +79,7 @@ function addressesIn(rel: string): string[] {
 }
 
 // ---- the allowed set ----------------------------------------------------------------------------------------------
-const sp2 = JSON.parse(fs.readFileSync(path.join(ROOT, "test/fixtures/sp2/add-collateral.json"), "utf8")) as {
+const sp2 = JSON.parse(fs.readFileSync(path.join(ROOT, "packages/core/test/fixtures/sp2/add-collateral.json"), "utf8")) as {
   landed: ({ signature: string; transactionBase64: string; loadedAddresses: Loaded } & Record<string, unknown>)[];
   simulated: { messageBase64: string }[];
 };
@@ -111,13 +116,14 @@ describe("no real wallet address in fixtures, tests, scripts or docs", () => {
   it("every address found is a protocol account, a placeholder, a synthetic key or derived from one", () => {
     const scanned = files();
     expect(scanned.some((f) => f.startsWith("test/fixtures/"))).toBe(true);
+    expect(scanned.some((f) => f.startsWith("packages/core/test/fixtures/"))).toBe(true);
     const bad: string[] = [];
     for (const f of scanned) for (const k of addressesIn(f)) if (!allowed.has(k)) bad.push(`${f}: ${short(k)}`);
     expect(bad, `unknown addresses (replace wallets with test/synthetic.ts keys; list protocol accounts in ${ALLOWLIST})`).toEqual([]);
   });
 
   it("Jupiter fixtures: wallet-NN files, synthetic owners, the owner's PDAs, Position.owner bytes = owner", () => {
-    const dir = path.join(ROOT, "test/fixtures/jupiter");
+    const dir = path.join(ROOT, "packages/core/test/fixtures/jupiter");
     for (const f of fs.readdirSync(dir).filter((x) => x.endsWith(".json"))) {
       const m = /^(wallet-\d\d)(-empty)?\.json$/.exec(f);
       expect(m, f).not.toBeNull();
@@ -134,7 +140,7 @@ describe("no real wallet address in fixtures, tests, scripts or docs", () => {
   });
 
   it("GMTrade fixtures: Position.owner bytes are synthetic keys, the Market holds protocol accounts only, no address in the liquidations", () => {
-    const fx = JSON.parse(fs.readFileSync(path.join(ROOT, "test/fixtures/gmtrade/sol-usdc.json"), "utf8")) as { market: { pubkey: string; data: string }; positions: { label: string; pubkey: string; owner: string; data: string }[] };
+    const fx = JSON.parse(fs.readFileSync(path.join(ROOT, "packages/core/test/fixtures/gmtrade/sol-usdc.json"), "utf8")) as { market: { pubkey: string; data: string }; positions: { label: string; pubkey: string; owner: string; data: string }[] };
     for (const p of fx.positions) {
       const d = decodeGmPosition(p.pubkey, b64ToBytes(p.data));
       expect(d.owner).toBe(syntheticKey(`gmtrade/owner-${p.label}`));
@@ -143,7 +149,7 @@ describe("no real wallet address in fixtures, tests, scripts or docs", () => {
     }
     const m = decodeGmMarket(fx.market.pubkey, b64ToBytes(fx.market.data));
     for (const k of [m.pubkey, m.store, m.marketToken, m.indexToken, m.longToken, m.shortToken]) expect(allowed.has(k), short(k)).toBe(true);
-    expect(fs.readFileSync(path.join(ROOT, "test/fixtures/gmtrade/liquidations.json"), "utf8")).not.toMatch(IN_TEXT);
+    expect(fs.readFileSync(path.join(ROOT, "packages/core/test/fixtures/gmtrade/liquidations.json"), "utf8")).not.toMatch(IN_TEXT);
   });
 
   it("sp2: every key inside the transaction / message bytes is allowed; landed txs are signed by synthetic signers, no slot", () => {

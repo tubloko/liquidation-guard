@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { HyperliquidLoader } from "@/lib/hyperliquid/loader";
 import type { VenueState } from "@/lib/multi/loader";
-import type { HlWallet } from "@/lib/hyperliquid/wallet";
+import type { HlWallet } from "@kroklabs/core/hyperliquid/wallet";
 import { POSITIONS_MS } from "./useMultiWallet";
 
 let loader: Promise<HyperliquidLoader> | null = null;

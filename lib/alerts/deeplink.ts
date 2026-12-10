@@ -13,8 +13,8 @@ export const DEFAULT_SITE = LEGACY_SITE;
 export { siteOrigin };
 
 /** Position ids as the venues produce them: "jup:<position account>", "phx:<subaccount>:<symbol>", "gmt:<GMTrade
- *  position account>" (lib/gmtrade/wallet.ts), "hl:<market>" / "hl:<dex>:<market>" (lib/hyperliquid/rows.ts), or a borrow
- *  position "kamino:<obligation>" / "marginfi:<account>" / "jlend:<position account>" (lib/lending/wallet.ts). */
+ *  position account>" (packages/core/src/gmtrade/wallet.ts), "hl:<market>" / "hl:<dex>:<market>" (lib/hyperliquid/rows.ts), or a borrow
+ *  position "kamino:<obligation>" / "marginfi:<account>" / "jlend:<position account>" (packages/core/src/lending/wallet.ts). */
 const POSITION_ID = /^((jup|gmt):[1-9A-HJ-NP-Za-km-z]{32,44}|phx:\d{1,4}:[A-Za-z0-9_-]{1,24}|hl:([a-z0-9]{1,12}:)?[A-Za-z0-9]{1,24}|(kamino|marginfi|jlend):[1-9A-HJ-NP-Za-km-z]{32,44})$/;
 /** A Solana wallet, or a Hyperliquid (EVM) account in the app's lowercase form. */
 const WALLET = /^([1-9A-HJ-NP-Za-km-z]{32,44}|0x[0-9a-f]{40})$/;

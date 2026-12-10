@@ -4,8 +4,8 @@
 // The instruction names the vault config (account 4), the supply (collateral) mint (6) and the borrow (debt) mint (7).
 // Debt repaid in USD needs the debt token's decimals and price; penalty = repaid x the vault's liquidation penalty
 // (VaultConfig u16 @22; equal to reward / repaid in 1,609 / 1,609 recorded liquidations, docs/liq-cost.md).
-import { JLEND_VAULTS_PROGRAM } from "../lending/jlend";
-import { tokenSymbol } from "../lending/tokens";
+import { JLEND_VAULTS_PROGRAM } from "@kroklabs/core/lending/jlend";
+import { tokenSymbol } from "@kroklabs/core/lending/tokens";
 import { Bytes, hexBytes, instructions, programData, startsWith, type TxJson } from "./txjson";
 import type { LiqEvent } from "./types";
 

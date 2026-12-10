@@ -5,9 +5,9 @@
 //   LendingAccountRepay events in the same transaction name the tokens.
 //   Classic (lending_account_liquidate): `LendingAccountLiquidateEvent` names the liquidatee and both banks' mints but
 //   holds token balances only, no USD: the row shows the pair, size and penalty are not valued.
-import { b58encode } from "../tx/base58";
-import { MARGINFI_PROGRAM } from "../lending/marginfi";
-import { tokenSymbol } from "../lending/tokens";
+import { b58encode } from "@kroklabs/core/tx/base58";
+import { MARGINFI_PROGRAM } from "@kroklabs/core/lending/marginfi";
+import { tokenSymbol } from "@kroklabs/core/lending/tokens";
 import { Bytes, hexBytes, programData, startsWith, type TxJson } from "./txjson";
 import type { LiqEvent } from "./types";
 

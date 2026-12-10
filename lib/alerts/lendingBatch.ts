@@ -1,4 +1,4 @@
-// Borrow positions for the Telegram worker, read for all the run's wallets at once (lib/lending/wallet.ts):
+// Borrow positions for the Telegram worker, read for all the run's wallets at once (packages/core/src/lending/wallet.ts):
 //   - discovery results are kept in the alert store per wallet (`lend:disc:<wallet>`, 24 h) and repeated only when
 //     older than DISCOVERY_TTL_MS, at most MAX_DISCOVERIES_PER_RUN wallets per run, oldest list first, a few at a time;
 //   - then ONE batched read of every wallet's accounts (a getMultipleAccounts per 100 keys);
@@ -6,7 +6,7 @@
 // A wallet whose positions were not read in this run (never listed yet, or the batch failed) is an error for that
 // wallet ("could not read"), never "no borrow positions". I/O is injected; unit-tested with fakes.
 import type { Store } from "./telegram";
-import { discover, newReadCache, readWallets, type Discovery, type LendingIo, type LendingWallet } from "../lending/wallet";
+import { discover, newReadCache, readWallets, type Discovery, type LendingIo, type LendingWallet } from "@kroklabs/core/lending/wallet";
 
 export const DISCOVERY_TTL_MS = 10 * 60_000;
 export const MAX_DISCOVERIES_PER_RUN = 40;

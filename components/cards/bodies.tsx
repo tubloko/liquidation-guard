@@ -2,7 +2,7 @@
 // Card bodies shared by the cockpit board and the map page (same numbers, same markup, one place).
 import Odometer from "@/components/ui/Odometer";
 import { ArrowDown, ArrowUp } from "@/components/ui/icons";
-import type { SideSum } from "@/lib/data/queries";
+import type { SideSum } from "@kroklabs/core/map/queries";
 import { fmtUsd } from "@/lib/format";
 
 /** Real open interest liquidated by a `pct`% move: longs below the mark, shorts above. */

@@ -16,9 +16,9 @@ Each protocol's own liquidation rule, re-expressed from internal decoders and ch
 | marginfi | Σ liabilities × (price + conf) × maintenance liability weight ≥ Σ assets × (price − conf) × maintenance asset weight (e-mode boosts applied, Isolated assets count 0) | the bank's own oracle: Pyth push (conf × 2.12, ≤ 5%), Scope, Fixed, and × stake-pool / Marinade / single-validator-pool / Kamino / Jupiter Lend exchange rates |
 | Jupiter Lend | the position's tick ratio > debt-per-collateral × liquidation threshold (`ratio(tick)/2^48 > dpc × LT`, vault exchange prices applied) | on-chain USD prices of the two mints (Kamino reserves, then marginfi oracles), not Jupiter Lend's own oracle |
 
-A SOL move by a factor *k* scales every leg in SOL or a SOL liquid-staking token (`lib/lending/groups.ts`; marginfi's
+A SOL move by a factor *k* scales every leg in SOL or a SOL liquid-staking token (`packages/core/src/lending/groups.ts`; marginfi's
 LST / mSOL / staked-SOL banks by their setup) and holds everything else. With weighted sums `collSol`, `collOther`,
-`debtSol`, `debtOther` (`lib/lending/exposure.ts`):
+`debtSol`, `debtOther` (`packages/core/src/lending/exposure.ts`):
 
 - `(collSol − debtSol)·k + (collOther − debtOther) = 0` gives *k\**; liquidation price = protocol SOL price × *k\**;
 - net SOL collateral → liquidated if SOL **falls** to it (bars left of the mark); net SOL debt → if SOL **rises**;
@@ -27,7 +27,7 @@ LST / mSOL / staked-SOL banks by their setup) and holds everything else. With we
 - a leg in **JLP** (Jupiter's perps liquidity token: a basket holding SOL next to BTC, ETH and stables, so its price only
   partly follows SOL) → "JLP leg" (counted with its debt, not drawn), in either direction (JLP/SOL, JLP/USDC, SOL/JLP).
   Holding JLP at its price would draw a JLP-collateral / SOL-debt position as a "SOL rises" bar, and moving it fully
-  with SOL would be just as wrong; splitting JLP by its pool's SOL share is not implemented (`lib/lending/groups.ts`
+  with SOL would be just as wrong; splitting JLP by its pool's SOL share is not implemented (`packages/core/src/lending/groups.ts`
   `PARTLY_SOL`).
 
 The bar size is the borrower's whole debt at snapshot prices. A level is a price, so it does not go stale when the mark

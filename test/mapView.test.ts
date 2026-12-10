@@ -11,7 +11,7 @@ import { MapBody, type MapBodyProps } from "../components/map/MapView";
 import LiquidationHistogram from "../components/map/LiquidationHistogram";
 import LendingBoundary from "../components/map/LendingBoundary";
 import { parseLendingMap, type LendingMap } from "../lib/data/lendingSchema";
-import type { MarketMap } from "../lib/data/mapSchema";
+import type { MarketMap } from "@kroklabs/core/map/schema";
 
 const dataDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "public", "data");
 const read = (f: string) => JSON.parse(fs.readFileSync(path.join(dataDir, f), "utf8"));

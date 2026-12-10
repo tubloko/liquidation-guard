@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import MapView from "@/components/map/MapView";
 import { BRAND } from "@/lib/brand/name";
-import type { MarketSymbol } from "@/lib/jupiter/constants";
+import type { MarketSymbol } from "@kroklabs/core/jupiter/constants";
 import { waitlistEnv } from "@/lib/waitlist/waitlist";
 
 const SYMBOLS: MarketSymbol[] = ["SOL", "BTC", "ETH"];

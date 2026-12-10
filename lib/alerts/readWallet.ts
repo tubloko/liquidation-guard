@@ -1,28 +1,30 @@
 // Server-side read for the Telegram worker / status: one wallet's positions with distances (Jupiter + Phoenix, and
-// GMTrade: lib/gmtrade/wallet.ts on the server's RPC + GMTrade's keeper prices, labelled unverified) and
-// its borrow positions (Kamino, marginfi, Jupiter Lend: the same reader as the cockpit, lib/lending/wallet.ts, on the
+// GMTrade: packages/core/src/gmtrade/wallet.ts on the server's RPC + GMTrade's keeper prices, labelled unverified) and
+// its borrow positions (Kamino, marginfi, Jupiter Lend: the same reader as the cockpit, packages/core/src/lending/wallet.ts, on the
 // server's RPC; the SOL distance to each protocol's threshold, "liquidated" when already past it).
 // Hyperliquid (an EVM account, lib/address.ts): only Hyperliquid is read for it (lib/hyperliquid/*, its public Info API),
 // and the Solana venues are not read for it; a Solana wallet is never sent to Hyperliquid.
 // Fail closed: a venue or protocol that cannot be read is reported as an error ("could not read"), never as "no
 // positions", and a position whose distance cannot be computed is "unknown", never "safe".
-import { readJupiterWalletChain } from "../jupiter/positions";
+import { readJupiterWalletChain } from "../jupiter/read";
 import { fetchMarks } from "../jupiter/prices";
-import { fetchPhoenixAccount, PhoenixHttpError, type PhoenixAccount } from "../phoenix/client";
-import { unifyJupiter, unifyPhoenix } from "../risk-core/unify";
+import { fetchPhoenixAccount, PhoenixHttpError } from "../phoenix/client";
+import type { PhoenixAccount } from "@kroklabs/core/phoenix/trader";
+import { unifyJupiter, unifyPhoenix } from "@kroklabs/core/risk-core/unify";
 import { distanceText, type PriceContext, type ReadResult, type Watched } from "./crossing";
 import { linesFor, TIER_NAME, tierOf, watchLine } from "./tiers";
 import { LENDING_PROTOCOLS } from "../data/lendingSchema";
 import { rpcLendingIo } from "../lending/io";
 import { lendingRows, lendingWatched } from "../lending/rows";
-import { discover, PROTOCOL_NAME, readWallets, type LendingPosition, type LendingWallet } from "../lending/wallet";
+import { discover, readWallets, type LendingPosition, type LendingWallet } from "@kroklabs/core/lending/wallet";
+import { PROTOCOL_NAME } from "../lending/labels";
 import { fmtPct, fmtPrice } from "../format";
 import { rpcGmtradeIo } from "../gmtrade/io";
-import { discover as discoverGmtrade, readWallets as readGmtradeWallets, type GmtradeWallet } from "../gmtrade/wallet";
+import { discover as discoverGmtrade, readWallets as readGmtradeWallets, type GmtradeWallet } from "@kroklabs/core/gmtrade/wallet";
 import { gmtradeRows, gmtradeWatched } from "../gmtrade/rows";
 import { isEvmAddress } from "../address";
 import { httpHlIo, parsePerpDexs } from "../hyperliquid/api";
-import { readAccount, type HlWallet } from "../hyperliquid/wallet";
+import { readAccount, type HlWallet } from "@kroklabs/core/hyperliquid/wallet";
 import { hyperliquidRows, hyperliquidWatched } from "../hyperliquid/rows";
 
 export interface ReadDeps {

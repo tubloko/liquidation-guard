@@ -4,7 +4,7 @@
 // price request. Keeps the last good data per wallet (shown as stale on error), survives page changes (module cache)
 // and never runs two refreshes at once. I/O is injected, so the scheduling is unit-tested with fakes.
 import type { VenueState } from "../multi/loader";
-import { discover, newReadCache, readWallets, type GmDiscovery, type GmtradeIo, type GmtradeWallet, type ReadCache } from "./wallet";
+import { discover, newReadCache, readWallets, type GmDiscovery, type GmtradeIo, type GmtradeWallet, type ReadCache } from "@kroklabs/core/gmtrade/wallet";
 
 export const DISCOVERY_MS = 5 * 60_000;
 

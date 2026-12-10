@@ -3,18 +3,19 @@
 // the sheet, and only for bytes that passed assertKaminoIntent and a successful simulation. The signed bytes are then
 // checked again (byte-identical message + guard) and broadcast through the same path as the Jupiter request.
 import type { VersionedTransaction } from "@solana/web3.js";
-import { b64ToBytes } from "../jupiter/bytes";
+import { b64ToBytes } from "@kroklabs/core/jupiter/bytes";
 import { getMultipleAccounts, rpc, type RpcOptions } from "../rpc/client";
 import { describeSimError, formatUnits, rpcReader, sendOutcome, sendSigned } from "../tx/flow";
-import { WSOL_MINT } from "../tx/constants";
-import { bytesToB64 } from "../tx/wire";
-import { verifySignedBytes } from "../tx/signed";
-import { obligationValues } from "./accounts";
-import { actionFarm, ataFor, buildKaminoActionTx, obligationFarmState, type KaminoActionKind } from "./build";
-import { KAMINO_SOL_RESERVE_LAMPORTS, U64_MAX } from "./constants";
-import { assertKaminoIntent, type KaminoGuardResult, type KaminoIntent } from "./guard";
-import { afterDeposit, afterRepay, metrics, type KMetrics } from "./math";
-import { debtBaseUnits, readObligation, type FreshObligation } from "./read";
+import { WSOL_MINT } from "@kroklabs/core/tx/constants";
+import { bytesToB64 } from "@kroklabs/core/tx/wire";
+import { obligationValues } from "@kroklabs/core/kamino/accounts";
+import { actionFarm, ataFor, buildKaminoActionTx, obligationFarmState, type KaminoActionKind } from "@kroklabs/core/kamino/build";
+import { KAMINO_SOL_RESERVE_LAMPORTS, U64_MAX } from "@kroklabs/core/kamino/constants";
+import { assertKaminoIntent, verifySignedKamino, type KaminoGuardResult, type KaminoIntent } from "@kroklabs/core/kamino/guard";
+
+export { verifySignedKamino };
+import { afterDeposit, afterRepay, metrics, type KMetrics } from "@kroklabs/core/kamino/math";
+import { debtBaseUnits, readObligation, type FreshObligation } from "@kroklabs/core/kamino/read";
 
 /** An action that pays the whole debt: the wallet must cover it plus this margin (interest accrues until it lands). */
 export const REPAY_ALL_MARGIN_BPS = 10n;
@@ -160,10 +161,6 @@ export async function simulateKamino(base64: string, guard: KaminoGuardResult, o
   return { ok, unitsConsumed: r.value.unitsConsumed ?? null, logs, error: ok ? null : describeSimError(r.value.err, logs), feeLamports, kaminoBuffer, debtCleared };
 }
 
-/** Checks the wallet's signed bytes against the guarded message and the same intent; returns what to broadcast. */
-export function verifySignedKamino(signed: Uint8Array, guardedMessage: Uint8Array, intent: KaminoIntent) {
-  return verifySignedBytes(signed, guardedMessage, (b) => assertKaminoIntent(b, intent));
-}
 
 // ---- after signing: one atomic transaction (no keeper), so the outcome is the transaction's own -----------------------
 export type KStatus =

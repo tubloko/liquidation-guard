@@ -1,13 +1,14 @@
 // H3: unknown risk is never "safe"; read errors are errors, never "no positions".
 import { describe, expect, it } from "vitest";
-import { parseTraderState, PhoenixHttpError, type PhoenixAccount, type PhoenixPosition } from "../lib/phoenix/client";
-import { unifyPhoenix } from "../lib/risk-core/unify";
-import { evaluate, whatIfFromPhoenix } from "../lib/risk-core/whatIf";
+import { PhoenixHttpError } from "../lib/phoenix/client";
+import { parseTraderState, type PhoenixAccount, type PhoenixPosition } from "@kroklabs/core/phoenix/trader";
+import { unifyPhoenix } from "@kroklabs/core/risk-core/unify";
+import { evaluate, whatIfFromPhoenix } from "@kroklabs/core/risk-core/whatIf";
 import { totals, walletRows, STALE_NOTE, type CockpitRow } from "../lib/multi/merge";
 import { venueStale } from "../lib/multi/loader";
 import { readWatched, statusText } from "../lib/alerts/readWallet";
 import { alertLink, highlightCard, isPositionId, parseAlertParams, venueOfPosition } from "../lib/alerts/deeplink";
-import type { LendingPosition } from "../lib/lending/wallet";
+import type { LendingPosition } from "@kroklabs/core/lending/wallet";
 import { syntheticKey } from "./synthetic";
 
 const amt = (v: number, decimals = 6) => ({ value: String(v), decimals, ui: "" });

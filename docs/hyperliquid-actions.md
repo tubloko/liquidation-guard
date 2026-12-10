@@ -28,7 +28,7 @@ keeps in the browser signs every L1 action.
 What the sheet does (owner decision 2026-12-10, «Так, вмикай»: one-time key ON):
 - **Direct signing first.** The wallet is asked to sign the L1 typed data itself. A wallet that signs passes the guard
   and the action is sent; no key is ever involved.
-- **One-time key when the wallet refuses chain 1337** (`ONE_TIME_KEY_ENABLED = true`, `lib/hyperliquid/act/agent.ts`,
+- **One-time key when the wallet refuses chain 1337** (`ONE_TIME_KEY_ENABLED = true`, `packages/core/src/hyperliquid/act/agent.ts`,
   `signL1`). Each review makes a fresh key in memory (`OneTimeKey`) and shows its approval in "What you sign" before the
   wallet opens: key address, name "krok", valid until <time> (10 min), "it cannot withdraw or send funds to another
   address", the exact approval typed data, and the line "Your wallet approves a temporary key for 10 minutes; it signs
@@ -99,7 +99,7 @@ The fill can be worse than the mark (down to the bound), so the "after" is ≈.
 
 ## Guard
 
-Same model as the Solana sheets (`lib/tx/guard.ts`, `lib/tx/signed.ts`), for signed JSON:
+Same model as the Solana sheets (`packages/core/src/tx/guard.ts`, `packages/core/src/tx/signed.ts`), for signed JSON:
 1. Before the wallet: the action is checked field by field against the intent, independently of the builder (exact key
    lists, type, asset, closing side, reduce-only, IOC, size ≤ position and = what was chosen, lot and tick decimals,
    price within the bound and never past the mark, amount, add only, toPerp, the wallet's chain, mainnet, nonce). The

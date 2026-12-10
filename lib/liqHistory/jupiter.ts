@@ -3,8 +3,8 @@
 // the program IDL (fields in order; docs/liq-history.md). Penalty = `liquidationFeeUsd`: the collateral left after the
 // loss and the close / funding fees, kept by the program (24 / 24 events of 2026-12-09: collateral = loss + fees +
 // liquidation fee exactly, nothing returned; docs/liq-cost.md).
-import { CUSTODIES, PERPS_PROGRAM_ID } from "../jupiter/constants";
-import { b58encode } from "../tx/base58";
+import { CUSTODIES, PERPS_PROGRAM_ID } from "@kroklabs/core/jupiter/constants";
+import { b58encode } from "@kroklabs/core/tx/base58";
 import { Bytes, EVENT_IX_TAG, hexBytes, instructions, startsWith, type TxJson } from "./txjson";
 import type { LiqEvent } from "./types";
 

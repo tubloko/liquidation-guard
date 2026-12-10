@@ -1,4 +1,4 @@
-// Request gate in front of the /api/rpc allow-list (lib/rpc/proxy.ts). Pure apart from the module-level limiter
+// Request gate in front of the /api/rpc allow-list (packages/core/src/rpc/proxy.ts). Pure apart from the module-level limiter
 // state, so it is unit-tested. Order: origin -> rate limit -> body size; only then is the body parsed.
 //
 // Origin: the browser sends Origin on every POST fetch; we accept the site's hosts (lib/site.mjs: the legacy Vercel
@@ -13,7 +13,7 @@
 // getTokenAccountsByOwner, exact shapes only) 3, simulateTransaction / sendTransaction 5.
 // Default 60 burst + 2/s ≈ 120 reads/min steady per IP: the cockpit needs ~1 read per 7 wallets every 20 s plus the
 // add-collateral flow, so a normal user stays far below it.
-import { MAX_BODY_BYTES } from "./proxy";
+import { MAX_BODY_BYTES } from "@kroklabs/core/rpc/proxy";
 import { LEGACY_SITE, siteOrigins } from "../site.mjs";
 
 /** The legacy production host (kept accepted after the move to the custom domain). */
@@ -24,7 +24,7 @@ const LOCAL_RE = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/;
 export const BURST = 60;
 export const REFILL_PER_S = 2;
 export const TX_COST = 5;
-/** Per-wallet discovery scans (lending and GMTrade, lib/rpc/lendingScans.ts): heavier for the upstream than an account read. */
+/** Per-wallet discovery scans (lending and GMTrade, packages/core/src/rpc/lendingScans.ts): heavier for the upstream than an account read. */
 export const SCAN_COST = 3;
 /**
  * Scans also have a budget of their own per IP (per Edge instance), on top of the general one: SCAN_BURST at once,
@@ -36,7 +36,7 @@ export const SCAN_BURST = 30;
 export const SCAN_REFILL_PER_S = 0.25;
 const SCAN_METHODS = new Set(["getProgramAccounts", "getTokenAccountsByOwner"]);
 /**
- * Liquidation history reads (getSignaturesForAddress / getTransaction, lib/rpc/historyCalls.ts) have a budget of their
+ * Liquidation history reads (getSignaturesForAddress / getTransaction, packages/core/src/rpc/historyCalls.ts) have a budget of their
  * own per IP (per Edge instance), on top of the general one: one wallet's history is ~15 signature pages and up to ~110
  * transactions (lib/liqHistory/wallet.ts caps), which fits the burst; then 30 per minute.
  */

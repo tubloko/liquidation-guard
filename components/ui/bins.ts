@@ -1,6 +1,6 @@
 // Display-only re-binning of the market map: adjacent price buckets are merged so a bar is never thinner than
 // `minPx` on screen. Sums only; the published buckets and every query in lib/data stay untouched.
-import type { BucketMap, MarketMap } from "@/lib/data/mapSchema";
+import type { BucketMap, MarketMap } from "@kroklabs/core/map/schema";
 
 export interface Bin { p0: number; p1: number; long: number; longN: number; short: number; shortN: number }
 

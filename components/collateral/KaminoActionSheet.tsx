@@ -4,8 +4,8 @@
 // simulation), signed-bytes check and tracking from lib/kamino/*. Loaded only when opened (next/dynamic in the cockpit).
 import { useMemo } from "react";
 import LendingActionSheet, { type SheetProps } from "./LendingActionSheet";
-import { KLEND_PROGRAM_ID, U64_MAX } from "@/lib/kamino/constants";
-import { debtBaseUnits, readObligation, type FreshObligation } from "@/lib/kamino/read";
+import { KLEND_PROGRAM_ID, U64_MAX } from "@kroklabs/core/kamino/constants";
+import { debtBaseUnits, readObligation, type FreshObligation } from "@kroklabs/core/kamino/read";
 import {
   clearKPending, loadKPending, predict, prepareKaminoAction, readBalances, rpcGma, saveKPending, verifySignedKamino, watchKamino, REPAY_ALL_MARGIN_BPS,
   type KPending, type KPrepared,

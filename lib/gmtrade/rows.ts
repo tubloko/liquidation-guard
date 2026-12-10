@@ -1,13 +1,13 @@
 // GMTrade positions in the cockpit: rows in the shared perps row model (tagged by wallet, ids scoped by wallet), the
 // what-if positions and the alert items. Pure. Fail closed: a wallet whose reads keep failing keeps its numbers but
-// shows them as Unknown; an unverified row is never Safe (lib/gmtrade/wallet.ts positionRow).
+// shows them as Unknown; an unverified row is never Safe (packages/core/src/gmtrade/wallet.ts positionRow).
 import type { CockpitRow } from "../multi/merge";
 import { scopedId, STALE_NOTE } from "../multi/merge";
 import { venueStale, type VenueState } from "../multi/loader";
-import { baseSymbol, type WhatIfPosition } from "../risk-core/whatIf";
+import { baseSymbol, type WhatIfPosition } from "@kroklabs/core/risk-core/whatIf";
 import type { WalletTag } from "../watchlist/types";
 import type { Watched } from "../alerts/crossing";
-import type { GmtradePosition, GmtradeWallet } from "./wallet";
+import type { GmtradePosition, GmtradeWallet } from "@kroklabs/core/gmtrade/wallet";
 
 /** "WSOL-USDC" from "SOL/USD[WSOL-USDC]". */
 export const poolOf = (marketName: string) => /\[([^\]]+)\]/.exec(marketName)?.[1] ?? "";

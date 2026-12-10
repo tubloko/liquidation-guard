@@ -9,7 +9,7 @@
 //                                    one per UTC hour (the first snapshot of the hour), as written to map-<MARKET>.json.
 //   days.json                        which days exist per market and kind, so a reader needs no directory listing.
 // Aggregates only, like every other file on the branch: no wallet or position address.
-import { isMarketMap, type MarketMap, type SideTotal } from "./mapSchema";
+import { isMarketMap, type MarketMap, type SideTotal } from "@kroklabs/core/map/schema";
 
 export const HISTORY_SCHEMA = 1;
 /** First day of the row history (history/<M>-2026-12-01.json is the first file). */

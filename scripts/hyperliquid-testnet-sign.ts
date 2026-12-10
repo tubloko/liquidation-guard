@@ -6,10 +6,10 @@
 // different amount) must name some other address.
 //   npx tsx scripts/hyperliquid-testnet-sign.ts [--out <file.json>]
 import fs from "node:fs";
-import { addressOfKey, randomKey, signTyped, typedDataDigest, l1TypedData, actionHash, toHex } from "../lib/hyperliquid/act/sign";
-import { addIsolatedMargin, asPackable, nextNonce, priceWire, reduceOrder, sizeWire, toPerpTransfer } from "../lib/hyperliquid/act/build";
-import { prepare, verifySigned, type Intent } from "../lib/hyperliquid/act/guard";
-import { OneTimeKey, signL1 } from "../lib/hyperliquid/act/agent";
+import { addressOfKey, randomKey, signTyped, typedDataDigest, l1TypedData, actionHash, toHex } from "@kroklabs/core/hyperliquid/act/sign";
+import { addIsolatedMargin, asPackable, nextNonce, priceWire, reduceOrder, sizeWire, toPerpTransfer } from "@kroklabs/core/hyperliquid/act/build";
+import { prepare, verifySigned, type Intent } from "@kroklabs/core/hyperliquid/act/guard";
+import { OneTimeKey, signL1 } from "@kroklabs/core/hyperliquid/act/agent";
 import { assetOf, parseExchange } from "../lib/hyperliquid/act/exchange";
 
 const API = "https://api.hyperliquid-testnet.xyz";

@@ -9,7 +9,7 @@
 // snapshot up to a few hours old: a "SOL falls" level above the live mark (or a "SOL rises" level below it) has
 // already been passed, so it is faded (`crossed`) and left out of every "liquidated by a x% move" number.
 import { useMemo, useState } from "react";
-import type { BucketMap, MarketMap } from "@/lib/data/mapSchema";
+import type { BucketMap, MarketMap } from "@kroklabs/core/map/schema";
 import { fmtPrice, fmtUsd } from "@/lib/format";
 import { binWidth, niceMax, rebin, rebinAbs, type Bin } from "@/components/ui/bins";
 import { useSeen, useWidth } from "@/components/ui/hooks";

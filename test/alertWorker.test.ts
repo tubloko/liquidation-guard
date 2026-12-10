@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { runAlerts, type Store } from "../lib/alerts/telegram";
 import { DISCOVERY_TTL_MS, lendingBatch, MAX_DISCOVERIES_PER_RUN } from "../lib/alerts/lendingBatch";
 import { rpcLendingIo } from "../lib/lending/io";
-import type { LendingIo } from "../lib/lending/wallet";
+import type { LendingIo } from "@kroklabs/core/lending/wallet";
 import { syntheticKey } from "./synthetic";
 
 function memStore(): Store & { m: Map<string, string> } {

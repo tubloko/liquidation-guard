@@ -3,7 +3,7 @@
 The cockpit reads every watched wallet's open **GMTrade** (GMX-Solana) perps positions from chain and shows them in the
 **GMTrade** card, in **Closest to liquidation**, the summary, the what-if slider, the in-tab alerts and the Telegram
 alerts. Code: `lib/gmtrade/*` (constants, layout, math, prices, wallet, loader, io), the allow-listed listing in
-`lib/rpc/lendingScans.ts`, rows in `lib/gmtrade/rows.ts`.
+`packages/core/src/rpc/lendingScans.ts`, rows in `lib/gmtrade/rows.ts`.
 
 **Status: unverified.** The numbers have been checked against real liquidations (below), not against GMTrade's own
 liquidation price display (it needs a connected wallet). Until that parity exists every GMTrade row is marked
@@ -59,7 +59,7 @@ Where the docs are silent, the rule was derived from on-chain observations, and 
 
 | Step | Calls |
 |---|---|
-| Listing (per wallet, every 5 min, or Retry) | 1 `getProgramAccounts`: GMTrade program, `dataSize` 680, discriminator @0, owner @56, a 16-byte slice of `size_in_usd`. `/api/rpc` forwards exactly this shape, the slice pinned to offset 216 / length 16 (`lib/rpc/lendingScans.ts`), costs it as a scan (3 tokens + the per-IP scan budget) and caps the answer at 2 MB like every other call. |
+| Listing (per wallet, every 5 min, or Retry) | 1 `getProgramAccounts`: GMTrade program, `dataSize` 680, discriminator @0, owner @56, a 16-byte slice of `size_in_usd`. `/api/rpc` forwards exactly this shape, the slice pinned to offset 216 / length 16 (`packages/core/src/rpc/lendingScans.ts`), costs it as a scan (3 tokens + the per-IP scan budget) and caps the answer at 2 MB like every other call. |
 | Refresh (every 20 s, visible tab only) | 1 `getMultipleAccounts` for all wallets: open positions + their Market accounts (known from the previous read; a second call only for a market not seen before; split per 100 keys). |
 | Prices (same refresh) | 1 POST to `keeper-prod-api.gmtrade.xyz/graphql` for every token of the Store (no wallet, no mint list). Its origin is in the CSP `connect-src` (`lib/security/csp.mjs`). |
 
@@ -84,7 +84,7 @@ No constant was tuned to match; every rule above has its source or observation.
 - **Liquidation price**: with the event's own borrow / funding fees and the higher close fee, 296 / 300 positions were
   executed at or past the price we compute (median 2.5 bps past, p95 9.2 bps, max 29.7 bps; the 4 exceptions are the
   market-closed ones). 14 of them, across 11 markets, both sides and USDC / WSOL / WGMX collateral, are a test fixture
-  (`test/fixtures/gmtrade/liquidations.json`): all executed 0.4–6.2 bps past our price.
+  (`packages/core/test/fixtures/gmtrade/liquidations.json`): all executed 0.4–6.2 bps past our price.
 - **Rates** (before → after the review fixes, market updates seen between 30 s polls): funding 63 / 72 → 72 / 72 within 2%, borrow model 134 / 144 → 142 / 144.
 - **Forward check**: all ~7,100 open GMTrade positions were valued with the app's code 9 times over 25 min
   (19:35–20:00 UTC): none was computed as liquidatable while it was still open (closest 0.11%). Four of them were

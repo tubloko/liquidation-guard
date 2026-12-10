@@ -1,11 +1,11 @@
 // Per-wallet lending loader for the cockpit (the lending sibling of lib/multi/loader.ts). One refresh reads EVERY
-// watched wallet: discovery (lib/lending/wallet.ts discover) only for wallets whose list is missing or older than
+// watched wallet: discovery (packages/core/src/lending/wallet.ts discover) only for wallets whose list is missing or older than
 // DISCOVERY_MS, one wallet after another; then one batched read of all of them (usually one getMultipleAccounts).
 // Keeps the last good data per wallet (shown as stale on error), survives page changes (module cache) and never runs
 // two refreshes at once. I/O is injected, so the scheduling is unit-tested with fakes.
 import type { VenueState } from "../multi/loader";
 import type { CallCount } from "./io";
-import { discover, newReadCache, readWallets, type Discovery, type LendingIo, type LendingWallet, type ReadCache } from "./wallet";
+import { discover, newReadCache, readWallets, type Discovery, type LendingIo, type LendingWallet, type ReadCache } from "@kroklabs/core/lending/wallet";
 
 export const DISCOVERY_MS = 5 * 60_000;
 

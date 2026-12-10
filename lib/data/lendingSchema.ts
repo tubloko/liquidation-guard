@@ -1,5 +1,5 @@
 // Lending liquidation levels snapshot (written by scripts/lending-snapshot.ts, read by /map/SOL).
-// Same bucket grid and tuple as the perps map (lib/data/mapSchema.ts), with the two sides renamed:
+// Same bucket grid and tuple as the perps map (packages/core/src/map/schema.ts), with the two sides renamed:
 //   "long"  side = borrower debt liquidated if SOL FALLS to the bucket price (SOL / LST collateral against other debt)
 //   "short" side = borrower debt liquidated if SOL RISES to the bucket price (SOL / LST debt against other collateral)
 // Bar size = the borrower's whole debt in USD at snapshot prices. Aggregated buckets only: no wallet, obligation,
@@ -8,11 +8,11 @@
 // Readers (the page, the link card, the collector reading its previous file) go through parseLendingMap: every part,
 // its totals and every bucket are checked as finite numbers; a part that fails is dropped and the combined buckets
 // and totals are rebuilt from the parts that remain, so one bad part never takes the perps map down with it.
-import type { Bucket, BucketMap, Overflow, SideTotal } from "./mapSchema";
+import type { Bucket, BucketMap, Overflow, SideTotal } from "@kroklabs/core/map/schema";
 
 export const LENDING_SCHEMA = 1;
-export const LENDING_PROTOCOLS = ["kamino", "marginfi", "jlend"] as const;
-export type LendingProtocol = (typeof LENDING_PROTOCOLS)[number];
+import { LENDING_PROTOCOLS, type LendingProtocol } from "@kroklabs/core/lending/protocols";
+export { LENDING_PROTOCOLS, type LendingProtocol };
 export const PROTOCOL_LABEL: Record<LendingProtocol, string> = { kamino: "Kamino (main market)", marginfi: "marginfi", jlend: "Jupiter Lend" };
 
 export interface UsdCount { usd: number; n: number }

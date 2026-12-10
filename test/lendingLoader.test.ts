@@ -4,8 +4,8 @@
 import { describe, expect, it } from "vitest";
 import { LendingLoader, DISCOVERY_MS } from "../lib/lending/loader";
 import { closestLending, lendingCardState, lendingRisk, lendingRows, lendingTotals, lendingWatched, STALE_LENDING_NOTE } from "../lib/lending/rows";
-import type { Filter, LendingIo } from "../lib/lending/wallet";
-import * as K from "../lib/lending/kamino";
+import type { Filter, LendingIo } from "@kroklabs/core/lending/wallet";
+import * as K from "@kroklabs/core/lending/kamino";
 import { syntheticKey } from "./synthetic";
 
 const A = syntheticKey("lending/loader-a");

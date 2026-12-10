@@ -8,7 +8,7 @@ import { riskLevel } from "@/components/ui/risk";
 import { Reset } from "@/components/ui/icons";
 import { venueProblem } from "@/lib/multi/venueState";
 import { fmtAge } from "@/lib/format";
-import type { Venue } from "@/lib/risk-core/types";
+import type { Venue } from "@kroklabs/core/risk-core/types";
 import { Button } from "@/components/ui/Button";
 
 const NAME: Record<Venue, string> = { jupiter: "Jupiter Perps", phoenix: "Phoenix", gmtrade: "GMTrade", hyperliquid: "Hyperliquid" };
