@@ -278,3 +278,14 @@ describe("/api/rpc history shapes", () => {
     expect([ok, refused]).toEqual([HISTORY_BURST, 5]);
   });
 });
+
+describe("per-wallet reader", () => {
+  it("waits and retries a rate-limited discovery, gives up on other errors", async () => {
+    const { afterLimit } = await import("../lib/liqHistory/wallet");
+    const waits: number[] = [];
+    let n = 0;
+    const r = await afterLimit(async () => (++n < 3 ? Promise.reject(Object.assign(new Error("HTTP 429"), { status: 429 })) : "ok"), [1, 2, 3], async (ms) => void waits.push(ms));
+    expect([r, n, waits]).toEqual(["ok", 3, [1, 2]]);
+    await expect(afterLimit(async () => Promise.reject(new Error("boom")), [1], async () => {})).rejects.toThrow("boom");
+  });
+});

@@ -26,6 +26,8 @@ import type { HistoryView } from "@/lib/data/historyUrl";
 import type { HistoryFrame } from "./MapHistory";
 
 // The history bar (scrubber, replay, share) is its own chunk, loaded when opened.
+// Latest liquidations strip: its own small chunk, polled every 2 min (components/map/LiqFeedStrip.tsx).
+const LiqFeedStrip = dynamic(() => import("./LiqFeedStrip"), { ssr: false });
 const MapHistory = dynamic(() => import("./MapHistory"), {
   ssr: false,
   loading: () => <div className="skeleton h-[92px] rounded-lg" aria-busy="true" aria-label="Loading the map history" />,
@@ -218,6 +220,8 @@ export function MapBody({ symbol, map: m, mark, liveOk, liveFailed, lending: raw
           </Tile>
         ))}
       </section>
+
+      {!history && <LiqFeedStrip symbol={symbol} />}
 
       <div className="board" role="region" aria-label={`${symbol} liquidation map cards`}>
         <Surface as="article" data-card="map" data-size="l" data-state={stale ? "stale" : "live"} aria-labelledby="map-chart-title" style={{ viewTransitionName: "c-map" }}>

@@ -16,7 +16,7 @@
 import { walletPositionPdas } from "../jupiter/pdas";
 import { KLEND_PROGRAM, OBLIGATION_SIZE } from "../lending/kamino";
 import { ACCOUNT_SIZE, MARGINFI_GROUP, MARGINFI_PROGRAM } from "../lending/marginfi";
-import { KEYS_ONLY, type LendingIo } from "../lending/wallet";
+import { isRateLimit, KEYS_ONLY, type LendingIo } from "../lending/wallet";
 import { marketPda } from "../gmtrade/wallet";
 import { decodeMarket } from "../gmtrade/layout";
 import { jupiterLiquidations } from "./jupiter";
@@ -65,6 +65,18 @@ async function pool<T, R>(items: T[], n: number, fn: (x: T) => Promise<R>): Prom
     }),
   );
   return out;
+}
+
+/** The cockpit's own discovery shares the per-network scan budget: on a rate limit, wait and try again (3 times). */
+export async function afterLimit<T>(fn: () => Promise<T>, waitsMs: readonly number[] = [4000, 10000, 20000], sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))): Promise<T> {
+  for (let i = 0; ; i++) {
+    try {
+      return await fn();
+    } catch (e) {
+      if (i >= waitsMs.length || !isRateLimit(e)) throw e;
+      await sleep(waitsMs[i]);
+    }
+  }
 }
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 120);
@@ -124,11 +136,11 @@ export async function solanaHistory(owner: string, io: HistoryIo, onProgress?: P
   const events: LiqEvent[] = [];
 
   const pdas = walletPositionPdas(owner).map((p) => p.pubkey);
-  const listJupiter = io.lending.gma(pdas).then((d) => pdas.filter((_, i) => d[i] !== null));
-  const listKamino = io.lending.gpa(KLEND_PROGRAM, [{ dataSize: OBLIGATION_SIZE }, { memcmp: { offset: 64, bytes: owner } }], KEYS_ONLY).then((r) => r.map((a) => a.pubkey));
-  const listMarginfi = io.lending
-    .gpa(MARGINFI_PROGRAM, [{ dataSize: ACCOUNT_SIZE }, { memcmp: { offset: 8, bytes: MARGINFI_GROUP } }, { memcmp: { offset: 40, bytes: owner } }], KEYS_ONLY)
-    .then((r) => r.map((a) => a.pubkey));
+  const listJupiter = afterLimit(() => io.lending.gma(pdas)).then((d) => pdas.filter((_, i) => d[i] !== null));
+  const listKamino = afterLimit(() => io.lending.gpa(KLEND_PROGRAM, [{ dataSize: OBLIGATION_SIZE }, { memcmp: { offset: 64, bytes: owner } }], KEYS_ONLY)).then((r) => r.map((a) => a.pubkey));
+  const listMarginfi = afterLimit(() =>
+    io.lending.gpa(MARGINFI_PROGRAM, [{ dataSize: ACCOUNT_SIZE }, { memcmp: { offset: 8, bytes: MARGINFI_GROUP } }, { memcmp: { offset: 40, bytes: owner } }], KEYS_ONLY),
+  ).then((r) => r.map((a) => a.pubkey));
   const lists = await Promise.allSettled([listJupiter, listKamino, listMarginfi]);
   const venues = ["jupiter", "kamino", "marginfi"] as const;
   const accounts = lists.map((r) => (r.status === "fulfilled" ? r.value : null));

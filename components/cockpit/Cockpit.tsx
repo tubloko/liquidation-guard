@@ -66,7 +66,7 @@ import { riskLevel } from "@/components/ui/risk";
 import { Alert, Bell, Check, Copy, External, Plus, Spinner, Swap } from "@/components/ui/icons";
 import { addLabel, lendLabel } from "@/components/cards/ClosestCard";
 import { highlightCard, parseAlertParams, resolveAlertFocus, venueOfPosition, venueRead, type AlertParams } from "@/lib/alerts/deeplink";
-import { PRESETS } from "@/lib/layout/presets";
+import { CARD_LINKS, PRESETS } from "@/lib/layout/presets";
 import { isReducedMotion } from "@/lib/ui/motion";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Tile } from "@/components/ui/primitives";
@@ -446,12 +446,26 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusedId, focusCardId, hydrated]);
+  // Shared card link: /w/<wallet>?card=liquidations deals the opt-in card (from "More cards") and scrolls to it. The
+  // link opens the board, not the phone view, because the card lives on the board.
+  const [cardLink, setCardLink] = useState<CardId | null>(null);
+  useEffect(() => {
+    if (!initial) return;
+    const c = new URLSearchParams(window.location.search).get("card");
+    if (c && CARD_LINKS[c]) setCardLink(CARD_LINKS[c]);
+  }, [initial]);
+  useEffect(() => {
+    if (!cardLink || !hydrated) return;
+    const id = setTimeout(() => focusCard(cardLink), 600);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cardLink, hydrated]);
   // Phone view (/w/<wallet> only): after hydration, on a phone, unless this device chose the full board.
   // Before that (server HTML, hydration) phone widths hide the desktop head and board skeleton in CSS and show the
   // phone's one loading line, so a phone never flashes the board first.
   const phoneView = usePhoneView();
   const onWalletPage = !!initial && !manager;
-  const showPhone = onWalletPage && hydrated && phoneView.phone && phoneView.choice === "phone";
+  const showPhone = onWalletPage && hydrated && phoneView.phone && phoneView.choice === "phone" && !cardLink;
   const phonePending = onWalletPage && !hydrated;
   const customRpc = useCustomRpc() !== null;
   const sel = only ? tags[only] : null;

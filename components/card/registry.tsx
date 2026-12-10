@@ -14,6 +14,7 @@ import AlertsCard from "@/components/cards/AlertsCard";
 import WalletsCard from "@/components/cards/WalletsCard";
 import { BorrowPositionsCard, LendingLevelsCard } from "@/components/cards/LendingCards";
 import { CollateralCard, ProAlertsCard, TrustCard } from "@/components/cards/MiscCards";
+import { LiqHistoryCard } from "@/components/cards/LiqHistoryCard";
 
 const COMPONENTS: Record<CardId, ComponentType<CardSlot>> = {
   closest: ClosestCard,
@@ -32,6 +33,7 @@ const COMPONENTS: Record<CardId, ComponentType<CardSlot>> = {
   pro: ProAlertsCard,
   collateral: CollateralCard,
   trust: TrustCard,
+  liqhist: LiqHistoryCard,
 };
 
 export interface CardEntry extends CardMeta {

@@ -21,8 +21,12 @@ export default function PrivacyPage() {
       <ul>
         <li>The wallet addresses you view are sent to the services that read them: the Solana RPC, and the Jupiter and Phoenix APIs. A Hyperliquid (0x) address is sent only to Hyperliquid&apos;s public API.</li>
         <li>A <span className="num">/w/&lt;address&gt;</span> link reaches this site&apos;s request logs.</li>
+        <li>The Liquidation history card, when it is on your board, reads the wallet&apos;s past transactions through the same RPC and asks GMTrade&apos;s public indexer (hosted by Subsquid) and Hyperliquid&apos;s public API for that wallet&apos;s liquidations. Our server forwards the RPC requests and does not store the address or the answers.</li>
         <li>Connecting a wallet shares your public key only. Nothing is signed on connect.</li>
       </ul>
+
+      <h2 id="feed">Latest liquidations</h2>
+      <p>The liquidations strip on the map and <span className="num">/api/v0/liquidations/recent</span> publish no wallet, account or transaction: venue, market, side, size, penalty, time and price move only. The collector keeps no list of who was liquidated.</p>
 
       <h2 id="rpc">Your own RPC</h2>
       <p>The URL is saved in this browser&apos;s local storage. Requests go straight from your browser to your provider: position reads, and the simulation and sending of your own add-collateral transaction. The URL is not sent to our server, not logged and not put in a link. Your provider sees which wallets you look at. If it stops answering, reads fall back to the shared endpoint and the RPC button says so.</p>

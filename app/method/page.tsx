@@ -68,6 +68,22 @@ export default function MethodPage() {
         <li><b>Hyperliquid:</b> the position is first closed with market orders on the book, with no liquidation fee, and the margin left stays yours; above $100k, 20% goes to the book at a time. Only if the book cannot close it before equity falls to 2/3 of the maintenance margin does the backstop vault take it (a cross position: every cross position), and then the maintenance margin is lost. So the line shows that worst case: up to the maintenance margin at the liquidation price.</li>
       </ul>
 
+      <h2 id="liq-history">Liquidation history</h2>
+      <p>The Liquidation history card lists a wallet&apos;s liquidations of the last 90 days. It is read in your browser when the card is on the board; our server never stores the address. Each row says where it comes from.</p>
+      <ul>
+        <li><b>Jupiter Perps:</b> the transactions of the wallet&apos;s position accounts. A liquidation is the program&apos;s own <span className="num">LiquidateFullPositionEvent</span>: size, execution price, entry price and the liquidation fee it kept (the penalty).</li>
+        <li><b>Kamino:</b> the transactions of the wallet&apos;s obligations. Kamino writes no event, so the program&apos;s log lines are read: the bonus in bps, the amount repaid, and the borrow&apos;s USD value at the refresh just before. Penalty = repaid × bonus. Obligations that were closed since are not found.</li>
+        <li><b>marginfi:</b> the transactions of the wallet&apos;s accounts in the main group. Receivership liquidations carry the USD value the program measured: penalty = assets seized − debt repaid. Classic liquidations carry token amounts only, so they are listed without USD values.</li>
+        <li><b>GMTrade:</b> the wallet&apos;s liquidation trades from GMTrade&apos;s public indexer (each is the decoded event of the transaction). Penalty = the liquidation fee.</li>
+        <li><b>Hyperliquid:</b> the account&apos;s fills and ledger from Hyperliquid&apos;s public API. A market liquidation has no liquidation fee: the penalty shown is the trading fee of those fills. A backstop takeover takes the margin left: that is the penalty.</li>
+        <li><b>Jupiter Lend</b> liquidates a price range, not a position, so a wallet&apos;s own liquidations cannot be found from its accounts. <b>Phoenix</b> publishes no liquidation history.</li>
+      </ul>
+      <p>To stay within the shared RPC budget, the newest 40 Jupiter Perps and 30 Kamino and marginfi transactions are decoded per wallet. Hyperliquid keeps the latest 10,000 fills. When a venue was read only in part, the card says how much.</p>
+
+      <h2 id="liq-feed">Latest liquidations</h2>
+      <p>The strip on the map lists the latest liquidations across venues, with no wallet, account or transaction. A collector reads Solana about every 10 minutes. Jupiter Perps: the positions closed since the last run, each checked for the liquidation event. Kamino, marginfi and Jupiter Lend: every successful transaction of the program, decoded as above. Jupiter Lend repaid amounts are valued for stablecoin and SOL debt; penalty = repaid × the vault&apos;s liquidation penalty. GMTrade comes from its indexer. Hyperliquid has no market-wide liquidation list in its API and is not included.</p>
+      <p>Size is the position closed (perps) or the debt repaid (lending). &ldquo;From entry&rdquo; is the execution price against the position&apos;s entry price. If the collector could not decode every transaction of a venue in the last 24 h, the strip says the counts may be low.</p>
+
       <h2 id="refresh">Refresh</h2>
       <p>Positions refresh every 20 s and Jupiter marks every 5 s, while the tab is visible. New borrow positions appear within about 5 minutes (Retry lists them now). The map is collected about every 10 minutes; its age is shown when it is stale.</p>
 
