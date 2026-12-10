@@ -37,8 +37,10 @@ Owner setup still needed outside the repo:
 - **Google OAuth client** (Web application; consent screen External; scopes `openid email` only). Authorized redirect
   URIs, exactly: `https://kroklabs.com/api/auth/callback/google`, `https://www.kroklabs.com/api/auth/callback/google`
   (only if www serves the app), the branch alias of this preview
-  `https://<project>-git-feat-ask-<team>.vercel.app/api/auth/callback/google`, and for local testing
-  `http://localhost:3240/api/auth/callback/google`. JavaScript origins: not needed (no Google script on our pages).
+  `https://liquidation-guard-git-feat-ask-tublokos-projects.vercel.app/api/auth/callback/google`, and for local
+  testing `http://localhost:3240/api/auth/callback/google`. JavaScript origins: not needed (no Google script on our
+  pages). Google sign-in works only on a registered host: on the preview, use the branch alias above (a
+  deployment's own hashed URL is not registered), or set `BETTER_AUTH_URL` to that alias for Preview.
 - **Resend**: account, a sending domain (e.g. `mail.kroklabs.com`) with the DNS records Resend shows (SPF TXT, DKIM
   TXT/CNAME, optional DMARC), an API key with "sending access" only.
 - **Anthropic**: workspace "ask" with its spend limit (owner: $20/month), key in Vercel (done for Preview and Production).
