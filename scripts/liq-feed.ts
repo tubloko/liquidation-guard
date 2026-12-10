@@ -4,10 +4,11 @@
 // signature and no account, plus what each run covered. Read-only RPC; nothing is signed or sent.
 //
 // Per venue, from the last block time read (first run: the last 10 min):
-//   Jupiter Perps  positions closed since then: getProgramAccounts on Position accounts with size 0 and an updateTime
-//                  in each 256-s window (memcmp on updateTime bytes 1..7), then per closed position its latest
-//                  transaction (getSignaturesForAddress limit 3 + getTransaction) → LiquidateFullPositionEvent. A close
-//                  by the owner decodes to nothing. (Scanning the program instead would be ~260 transactions per 10 min.)
+//   Jupiter Perps  positions closed or re-opened since then: getProgramAccounts on Position accounts per 256-s window
+//                  (memcmp on updateTime bytes 1..7 with size 0, and on openTime bytes 1..7), then per position its
+//                  transactions in the window (getSignaturesForAddress limit 8 + getTransaction) →
+//                  LiquidateFullPositionEvent. A close by the owner decodes to nothing. (Scanning the program instead
+//                  would be ~260 transactions per 10 min.)
 //   Kamino, marginfi, Jupiter Lend  the program's successful signatures since then (getSignaturesForAddress pages),
 //                  every transaction decoded up to a cap per run (lib/liqHistory/{kamino,marginfi,jlend}.ts).
 //   GMTrade        GMTrade's public indexer: liquidation TradeEvents since then (1 request) + the markets' names
@@ -141,7 +142,33 @@ async function scanProgram(program: string, sinceSec: number, nowSec: number, de
 
 // ---- Jupiter Perps: closed positions ---------------------------------------------------------------------------
 
+const OPEN_TIME_AT = 136;
 const UPDATE_TIME_AT = 144;
+type Sig = { signature: string; blockTime: number | null; err: unknown };
+
+/** Position accounts whose i64 time field at `at` falls in one 256-s window `w` (memcmp on bytes 1..7), with both times. */
+async function positionsIn(w: number, at: number, extra: { offset: number; bytes: string }[]) {
+  const t = BigInt(w * 256);
+  const le = Array.from({ length: 8 }, (_, i) => Number((t >> BigInt(8 * i)) & 0xffn));
+  const r = await call<{ pubkey: string; account: { data: [string, string] } }[]>("getProgramAccounts", [
+    PERPS_PROGRAM_ID,
+    {
+      encoding: "base64",
+      commitment: "confirmed",
+      dataSlice: { offset: OPEN_TIME_AT, length: 16 },
+      filters: [{ memcmp: { offset: 0, bytes: POSITION_DISC_B58 } }, { memcmp: { offset: at + 1, bytes: b58(le.slice(1)) } }, ...extra.map((m) => ({ memcmp: m }))],
+    },
+  ]);
+  return r.map((a) => {
+    const b = b64ToBytes(a.account.data[0]);
+    const dv = new DataView(b.buffer, b.byteOffset, 16);
+    return { key: a.pubkey, opened: Number(dv.getBigInt64(0, true)), updated: Number(dv.getBigInt64(8, true)) };
+  });
+}
+
+// A liquidation leaves the position account with size 0; if the owner opens it again before the next run, it has a new
+// openTime instead. So per 256-s window: closed accounts (size 0, updateTime in the window) and re-opened ones
+// (openTime in the window); for each, its successful transactions since the last run (before the re-open) are decoded.
 async function scanJupiter(sinceSec: number, nowSec: number): Promise<VenueResult> {
   const first = Math.floor(sinceSec / 256);
   const last = Math.floor(nowSec / 256);
@@ -149,38 +176,26 @@ async function scanJupiter(sinceSec: number, nowSec: number): Promise<VenueResul
   const maxWindows = Math.max(16, Math.ceil(FIRST_RUN_S / 256) + 1);
   for (let w = Math.max(first, last - maxWindows + 1); w <= last; w++) windows.push(w); // ~68 min back at most (more with --first-min)
   const from = Math.max(sinceSec, windows[0] * 256);
-  const closed: { key: string; updated: number }[] = [];
+  const touched = new Map<string, { until: number }>();
   for (const w of windows) {
-    const t = BigInt(w * 256);
-    const le = Array.from({ length: 8 }, (_, i) => Number((t >> BigInt(8 * i)) & 0xffn));
-    const r = await call<{ pubkey: string; account: { data: [string, string] } }[]>("getProgramAccounts", [
-      PERPS_PROGRAM_ID,
-      {
-        encoding: "base64",
-        commitment: "confirmed",
-        dataSlice: { offset: UPDATE_TIME_AT, length: 8 },
-        filters: [
-          { memcmp: { offset: 0, bytes: POSITION_DISC_B58 } },
-          { memcmp: { offset: UPDATE_TIME_AT + 1, bytes: b58(le.slice(1)) } },
-          { memcmp: { offset: 161, bytes: "11111111" } }, // sizeUsd = 0
-        ],
-      },
-    ]);
-    for (const a of r) {
-      const b = b64ToBytes(a.account.data[0]);
-      const updated = Number(new DataView(b.buffer, b.byteOffset, 8).getBigInt64(0, true));
-      if (updated > sinceSec && updated <= nowSec) closed.push({ key: a.pubkey, updated });
-    }
+    for (const p of await positionsIn(w, UPDATE_TIME_AT, [{ offset: 161, bytes: "11111111" }])) // sizeUsd = 0
+      if (p.updated > from && p.updated <= nowSec) touched.set(p.key, { until: nowSec + 1 });
+    for (const p of await positionsIn(w, OPEN_TIME_AT, []))
+      if (p.opened > from && p.opened <= nowSec && !touched.has(p.key)) touched.set(p.key, { until: p.opened });
   }
   const events: VenueResult["events"] = [];
-  const checked = await pool(closed, 4, async (p) => {
-    const s = await call<{ signature: string; blockTime: number | null; err: unknown }[]>("getSignaturesForAddress", [p.key, { limit: 3, commitment: "confirmed" }]);
-    const hit = s.find((x) => x.err === null && x.blockTime !== null && Math.abs(x.blockTime - p.updated) <= 5);
-    if (!hit) return;
-    const tx = await getTx(hit.signature);
-    if (tx) jupiterLiquidations(tx, hit.signature).filter((e) => e.account === p.key).forEach((e, i) => events.push({ e, id: idOf(`${hit.signature}:${i}`) }));
+  const seen = new Set<string>();
+  const list = [...touched];
+  const checked = await pool(list, 4, async ([key, { until }]) => {
+    const s = await call<Sig[]>("getSignaturesForAddress", [key, { limit: 8, commitment: "confirmed" }]);
+    for (const x of s) {
+      if (x.err !== null || x.blockTime === null || x.blockTime <= from || x.blockTime >= until || seen.has(x.signature)) continue;
+      seen.add(x.signature);
+      const tx = await getTx(x.signature);
+      if (tx) jupiterLiquidations(tx, x.signature).filter((e) => e.account === key).forEach((e, i) => events.push({ e, id: idOf(`${x.signature}:${i}`) }));
+    }
   });
-  return { events, listed: closed.length, checked, from, to: nowSec };
+  return { events, listed: list.length, checked, from, to: nowSec };
 }
 
 // ---- GMTrade: the indexer ----------------------------------------------------------------------------------------

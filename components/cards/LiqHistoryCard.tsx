@@ -157,7 +157,6 @@ export function LiqHistoryCard(slot: CardSlot) {
             <thead>
               <tr className="text-left font-mono text-[11px] text-muted">
                 <th className="py-1 pr-2 font-normal">Date (UTC)</th>
-                <th className="py-1 pr-2 font-normal">Venue</th>
                 <th className="py-1 pr-2 font-normal">Market</th>
                 <th className="py-1 pr-2 text-right font-normal">Size</th>
                 <th className="py-1 text-right font-normal">Penalty</th>
@@ -168,19 +167,16 @@ export function LiqHistoryCard(slot: CardSlot) {
                 const url = explorer(e);
                 return (
                   <tr key={`${e.tx ?? ""}:${e.market}:${i}`} className="align-top">
-                    <td className="num py-1 pr-2 whitespace-nowrap">
+                    <td className="py-1 pr-2">
                       {url ? (
-                        <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline" title="Open the transaction">
+                        <a href={url} target="_blank" rel="noreferrer" className="num inline-flex items-center gap-1 whitespace-nowrap hover:underline" title="Open the transaction">
                           {dateOf(e.time)} <External size={11} className="text-muted" />
                         </a>
                       ) : (
-                        dateOf(e.time)
+                        <span className="num whitespace-nowrap">{dateOf(e.time)}</span>
                       )}
-                    </td>
-                    <td className="py-1 pr-2">
-                      <span className="block whitespace-nowrap">{VENUE_NAME[e.venue]}</span>
                       <span className="block font-mono text-[11px] text-muted" title={e.how}>
-                        {SOURCE_SHORT[e.source]}
+                        {VENUE_NAME[e.venue]} · {SOURCE_SHORT[e.source]}
                       </span>
                     </td>
                     <td className="py-1 pr-2">

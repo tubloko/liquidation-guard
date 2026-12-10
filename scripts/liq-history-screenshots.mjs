@@ -56,7 +56,7 @@ for (const w of W.cards ?? []) {
     await card.waitFor({ timeout: 60000 });
     await page.waitForFunction(() => {
       const c = document.querySelector('[data-card="liqhist"]');
-      return c && c.getAttribute("data-state") !== "idle";
+      return c && ["live", "error", "empty"].includes(c.getAttribute("data-state"));
     }, null, { timeout: 120000 });
     await card.scrollIntoViewIfNeeded();
     await page.waitForTimeout(800);

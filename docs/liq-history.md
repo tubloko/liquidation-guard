@@ -74,7 +74,7 @@ is capped at 6 h):
 
 | Venue | Read | Calls per 10 min (measured 2026-12-10, calm day) |
 |---|---|---|
-| Jupiter Perps | Position accounts closed since: `getProgramAccounts` per 256-s window (memcmp on `updateTime` bytes 1..7, `sizeUsd` = 0, 8-byte slice), then per closed position `getSignaturesForAddress` (limit 3) + `getTransaction` of the closing transaction | 3 GPA + 2 × 12–20 closed positions (scanning the program instead: ~260 transactions) |
+| Jupiter Perps | Position accounts closed or re-opened since: `getProgramAccounts` per 256-s window (memcmp on `updateTime` bytes 1..7 with `sizeUsd` = 0, and on `openTime` bytes 1..7; 16-byte slice), then per position `getSignaturesForAddress` (limit 8) + `getTransaction` of its successful transactions in the window (before the re-open) | 6 GPA + ~40 positions, ~2 transactions each (scanning the program instead: ~260 transactions) |
 | Kamino | program signatures since, successful only, every transaction decoded (cap 400 per run) | 1 + ~200 |
 | marginfi | same | 1 + ~50 |
 | Jupiter Lend | same, + 1 `getMultipleAccounts` for vault penalties | 1 + ~10 |
@@ -110,6 +110,12 @@ strip and the API say when a venue's 24-h coverage (decoded / listed) is below 9
   liquidations, each repaying ~10% of the debt left, as the close factor says), 1 marginfi borrower (13 receivership +
   4 classic rows), 3 Hyperliquid accounts found via HLP's liquidator fills (2 backstop takeovers: $845.10 = the ledger
   account value; market liquidations with fees 0.045% of size).
+- Feed vs a full program scan (Jupiter Perps, 30-min window, 598 program transactions decoded one by one): 3 / 3
+  liquidations found by the closed / re-opened position scan, same times. The first version (closed positions only)
+  missed 1 of 2 in a 20-min window: the owner had re-opened the position; fixed by the openTime scan.
+- Local runs against mainnet (2026-12-10): 10-min run 133.6 s, incremental run 26.6 s; a 2-h backfill (`--first-min
+  120`) 1,498 s, 3,340 transactions: 57 Jupiter Perps and 21 GMTrade liquidations, 0 on Kamino (2,254 of 2,281
+  transactions decoded), marginfi (673) and Jupiter Lend (131) in those 2 h.
 - Scrubbing: every fixture decodes to identical numbers before and after (`scripts/record-liq-fixtures.ts` fails
   otherwise).
 
@@ -120,4 +126,5 @@ strip and the API say when a venue's 24-h coverage (decoded / listed) is below 9
 - marginfi classic liquidations are not valued (the event has token amounts only).
 - Jupiter Perps per-wallet coverage for very active traders (the newest 40 transactions can be under a day).
 - Feed coverage on volatile days (the per-run cap is 400 transactions per program; the coverage line shows any gap).
-- A Jupiter position liquidated and reopened within one collector window is missed by the closed-position scan.
+- A Jupiter position liquidated, re-opened and closed again within one window is found only if its liquidation is among
+  the position's 8 latest transactions.
