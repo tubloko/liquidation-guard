@@ -6,15 +6,17 @@
 // maintenance liability weight. The confidence is folded into each leg's weight so src/kamino/math.ts applies as is.
 import * as K from "../lending/kamino.ts";
 import * as M from "../lending/marginfi.ts";
-import { isPartlySol, SOL_MINT } from "../lending/groups.ts";
-import { tokenSymbol } from "../lending/tokens.ts";
-import { metrics, type KMetrics, type KState, type WeightedLeg } from "../kamino/math.ts";
+import { SOL_MINT } from "../lending/groups.ts";
+import { metrics, type KMetrics, type KState } from "../kamino/math.ts";
+import { stateOf, type Shares } from "./state.ts";
 import { MARGINFI_SOL_BANK } from "../lending/wallet.ts";
 import { isAsset, isLiability, parseAccountRefs, parseBankRefs, type AccountRefs, type BalanceRefs, type BankRefs } from "./accounts.ts";
 import { MARGINFI_MAIN_GROUP, MARGINFI_PROGRAM_ID, TOKEN_2022_PROGRAM_ID } from "./constants.ts";
 import { TOKEN_PROGRAM_ID } from "../tx/constants.ts";
 
 export type Gmo = (keys: string[]) => Promise<({ data: Uint8Array; owner: string } | null)[]>;
+
+export { stateOf, type Shares };
 
 export interface FreshAccount {
   account: AccountRefs;
@@ -61,36 +63,6 @@ function priceTs(B: M.MBank, read: (k: string) => Uint8Array | null | undefined)
   if (B.setup === "Scope" || B.setup === "ScopeJuplend") return M.parseScopeEntry(raw, B.scopeIndex)?.ts ?? null;
   if (/Pyth/.test(B.setup)) return M.parsePythPush(raw)?.publishTime ?? null;
   return null;
-}
-
-export interface Shares { bank: string; assetShares: number; liabShares: number }
-
-/**
- * Legs of `balances` with the row's rule. Throws when a leg that counts has no price. E-mode is recomputed from the
- * liability banks of THESE balances, so a full repay that changes the account's e-mode is valued as the program would.
- */
-export function stateOf(balances: Shares[], f: Pick<FreshAccount, "mbanks" | "prices">, solPrice: number | null): KState {
-  const emode = M.emodeMaintWeights({ balances }, f.mbanks);
-  const collateral: WeightedLeg[] = [], debt: WeightedLeg[] = [];
-  for (const b of balances) {
-    const B = f.mbanks.get(b.bank);
-    if (!B) throw new Error("A bank of the account was not read");
-    const liab = isLiability(b), asset = isAsset(b);
-    if (!liab && !asset) continue;
-    const pc = f.prices.get(b.bank);
-    const aw = B.riskTier === 1 ? 0 : Math.max(B.assetWeightMaint, (B.emodeTag ? emode.get(B.emodeTag) : undefined) ?? 0);
-    if (!pc || !(pc.price > 0)) {
-      if (asset && aw === 0) continue; // adds nothing to the weighted collateral whatever its price
-      throw new Error(`A bank's oracle (${B.setup}) has no price here`);
-    }
-    const leg = (amount: number, weight: number): WeightedLeg => ({
-      reserve: b.bank, mint: B.mint, symbol: tokenSymbol(B.mint), decimals: B.decimals, price: pc.price, weight, amount,
-      sol: M.isSolBank(B), partlySol: isPartlySol(B.mint) || undefined,
-    });
-    if (liab) debt.push(leg((b.liabShares * B.liabShareValue) / 10 ** B.decimals, (B.liabWeightMaint * (pc.price + pc.conf)) / pc.price));
-    else collateral.push(leg((b.assetShares * B.assetShareValue) / 10 ** B.decimals, (aw * (pc.price - pc.conf)) / pc.price));
-  }
-  return { collateral, debt, solPrice };
 }
 
 export async function readAccount(address: string, gmo: Gmo): Promise<FreshAccount> {

@@ -9,6 +9,9 @@
 // Cross results assume the account's other positions stay where they are (as Hyperliquid's own price does).
 import type { Side } from "../../risk-core/types.ts";
 
+/** Hyperliquid's base taker rate (docs: fees), used when the account's own rate is not read. */
+export const BASE_TAKER = 0.00045;
+
 export interface HlPos {
   side: Side;
   /** |szi| in coins. */

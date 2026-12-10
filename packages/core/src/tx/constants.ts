@@ -40,5 +40,7 @@ export const REDUCE_SLIPPAGE_OPTIONS = [0.005, 0.01, 0.02, 0.03] as const;
 export const REDUCE_SLIPPAGE_MAX = 0.03;
 /** Largest share of the position one reduce may close (closing everything is Jupiter's own close). */
 export const REDUCE_MAX_FRACTION = 0.9;
+/** Smallest size a reduce may close, USD x1e6 (below this the fee rounding dominates). */
+export const MIN_REDUCE_USD = 1_000_000n;
 /** Lamports the owner must hold: request + request-ATA rent (refunded at close) + a new receiving ATA + fees. */
 export const REDUCE_SOL_RESERVE_LAMPORTS = 9_000_000n;

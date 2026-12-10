@@ -99,8 +99,7 @@ export function parseAccountRefs(address: string, bytes: Uint8Array): AccountRef
 }
 
 /** Same thresholds as src/lending/marginfi.ts: a side counts when its shares exceed 0.0001. */
-export const isLiability = (b: Pick<BalanceRefs, "liabShares">) => b.liabShares > 0.0001;
-export const isAsset = (b: Pick<BalanceRefs, "assetShares" | "liabShares">) => !isLiability(b) && b.assetShares > 0.0001;
+export { isAsset, isLiability } from "./state.ts";
 
 /**
  * The account's HealthCache as the program last wrote it (pulse_health or a health check): maintenance assets and
