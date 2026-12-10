@@ -42,9 +42,12 @@ import type { WalletSummary, WalletTag } from "@/lib/watchlist/types";
 import { SUPPORTED_COLLATERAL } from "@/lib/tx/flow";
 import { fmtPct, fmtPrice, shortAddr } from "@/lib/format";
 import AddCollateralSheet from "../collateral/AddCollateralSheet";
+import type { JupiterAction } from "../collateral/JupiterActionTabs";
 // The Kamino / marginfi sheets (builder, guard, math) are fetched only when a user opens one.
 const KaminoActionSheet = dynamic(() => import("../collateral/KaminoActionSheet"), { ssr: false });
 const MarginfiActionSheet = dynamic(() => import("../collateral/MarginfiActionSheet"), { ssr: false });
+// Reduce (close part of a Jupiter position): builder, guard and sheet fetched only when opened.
+const ReduceSheet = dynamic(() => import("../collateral/ReduceSheet"), { ssr: false });
 // Phones get a focused view of /w/<wallet> instead of the board (lib/layout/phone.ts); fetched only there.
 const PhoneView = dynamic(() => import("../phone/PhoneView"), { ssr: false, loading: () => <PhoneLoading /> });
 import Board from "@/components/board/Board";
@@ -325,8 +328,12 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
     if (stepFor(a) === "switch-wallet" && tags[a].via) void ext.use(tags[a].via!);
   };
 
-  // Add collateral (Jupiter, chain data only), for any wallet; the sheet decides who can sign.
+  // Add collateral or reduce (Jupiter, chain data only), for any wallet; the sheet decides who can sign. One sheet is
+  // open at a time; its tabs switch between the two actions.
   const [addId, setAddId] = useState<string | null>(null);
+  const [jupAction, setJupAction] = useState<JupiterAction>("add");
+  const openAdd = useCallback((id: string) => (setJupAction("add"), setAddId(id)), []);
+  const openReduce = useCallback((id: string) => (setJupAction("reduce"), setAddId(id)), []);
   const findJup = useCallback(
     (id: string) => {
       const owner = ownerOf(id);
@@ -360,20 +367,23 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
   if (sheet && addId) lastSheet.current = { id: addId, v: sheet };
   else if (addId && lastSheet.current?.id === addId) sheet = lastSheet.current.v;
   else if (!addId) lastSheet.current = null;
-  const addSheet = sheet ? (
-    <AddCollateralSheet
-      key={sheet.p.pubkey}
-      owner={sheet.owner}
-      position={sheet.p}
-      custody={sheet.custody}
-      collateralCustody={sheet.collateralCustody}
-      mark={sheet.mark}
-      collateralPrice={sheet.collateralPrice}
-      ownerTag={tags[sheet.owner]}
-      onSwitchWallet={stepFor(sheet.owner) === "switch-wallet" && tags[sheet.owner]?.via ? () => void ext.use(tags[sheet!.owner].via!) : undefined}
-      onClose={() => setAddId(null)}
-      onDone={() => multi.refreshOne(sheet!.owner)}
-    />
+  const sheetProps = sheet
+    ? {
+        owner: sheet.owner,
+        position: sheet.p,
+        custody: sheet.custody,
+        collateralCustody: sheet.collateralCustody,
+        mark: sheet.mark,
+        collateralPrice: sheet.collateralPrice,
+        ownerTag: tags[sheet.owner],
+        onSwitchWallet: stepFor(sheet.owner) === "switch-wallet" && tags[sheet.owner]?.via ? () => void ext.use(tags[sheet!.owner].via!) : undefined,
+        onClose: () => setAddId(null),
+        onDone: () => multi.refreshOne(sheet!.owner),
+        onAction: setJupAction,
+      }
+    : null;
+  const addSheet = sheetProps ? (
+    jupAction === "reduce" ? <ReduceSheet key={`r:${sheetProps.position.pubkey}`} {...sheetProps} /> : <AddCollateralSheet key={`a:${sheetProps.position.pubkey}`} {...sheetProps} />
   ) : null;
 
   // Kamino / marginfi repay / add collateral (any wallet; the sheet decides who can sign). The open sheet keeps the row
@@ -574,7 +584,8 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
     openAlerts,
     waitlistEnabled,
     select,
-    addCollateral: setAddId,
+    addCollateral: openAdd,
+    reduce: openReduce,
     canAdd,
     lendingAction: setKamId,
     canActLending,
@@ -605,7 +616,7 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
           lending={lendRows}
           canAdd={canAdd}
           canActLending={canActLending}
-          onAdd={setAddId}
+          onAdd={openAdd}
           onLend={setKamId}
           alert={phoneAlert}
           loadingFirst={loadingFirst}
@@ -727,7 +738,7 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
             )}
             <span className="flex items-center gap-1.5">
               {alertFocus.offerAdd && alertFocus.row && (
-                <Button variant="primary" size="sm" onClick={() => setAddId(alertFocus.row!.id)}>
+                <Button variant="primary" size="sm" onClick={() => openAdd(alertFocus.row!.id)}>
                   {addLabel(alertFocus.row.wallet?.access, connected).text}
                 </Button>
               )}

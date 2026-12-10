@@ -17,15 +17,14 @@ import { clearPending, FORGET_AFTER_MS, loadPending, savePending, type PendingRe
 import { fmtPct, fmtPrice, fmtUsd, shortAddr } from "@/lib/format";
 import ConnectButton from "../wallet/ConnectButton";
 import type { WalletTag } from "@/lib/watchlist/types";
-import { useTween } from "@/components/ui/hooks";
-import { DistanceBar, riskLevel } from "@/components/ui/risk";
-import { riskState } from "@/lib/risk-core/types";
 import { Alert, ArrowRight, Check, CheckCircle, External, Eye, Lock, Shield, Spinner, XOctagon } from "@/components/ui/icons";
 import { SwitchPrompt } from "../wallet/WalletPrompts";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
 import { Field, LevelBox, Tile } from "@/components/ui/primitives";
+import JupiterActionTabs, { type JupiterAction } from "./JupiterActionTabs";
 import LiqCostLine from "@/components/ui/LiqCostLine";
+import LiqSide from "./LiqSide";
 import { jupiterLiqCost } from "@/lib/risk-core/liqCost";
 
 const MAX_AGE_MS = 45_000;
@@ -50,6 +49,8 @@ interface Props {
   ownerTag?: WalletTag;
   /** Mine, held by another installed extension: switch the adapter to it (the amount and the simulation are kept). */
   onSwitchWallet?: () => void;
+  /** Offers the other Jupiter action (Reduce) in a tab row under the title; absent = add collateral only. */
+  onAction?: (a: JupiterAction) => void;
 }
 
 /** Prepared + the "liquidation price moves to" figure computed from the prepared amount (not the live input). */
@@ -63,7 +64,7 @@ type Phase =
   // After the signed bytes were verified: tracked from chain data until a terminal state (lib/tx/status.ts).
   | { k: "tracking"; rec: PendingRequest; st: PostSignState | null; p?: Ready };
 
-export default function AddCollateralSheet({ owner, position, custody, collateralCustody, mark, collateralPrice, onClose, onDone, ownerTag, onSwitchWallet }: Props) {
+export default function AddCollateralSheet({ owner, position, custody, collateralCustody, mark, collateralPrice, onClose, onDone, ownerTag, onSwitchWallet, onAction }: Props) {
   // signTransaction only: the app broadcasts the signed bytes itself after checking them (never signAndSend).
   const { publicKey, connected, signTransaction, wallet } = useWallet();
   const col = SUPPORTED_COLLATERAL[collateralCustody.mint];
@@ -140,6 +141,10 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
     if (!amount) return;
     const pending = loadPending(position.pubkey);
     if (pending) return watch(pending);
+    if (loadPending(position.pubkey, undefined, "reduce")) {
+      setPhase({ k: "error", msg: "A reduce request for this position is still open. Wait for it to finish (Reduce tab), then try again." });
+      return;
+    }
     ctrl.current?.abort();
     ctrl.current = new AbortController();
     setPhase({ k: "preparing" });
@@ -232,6 +237,7 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
         </h2>
       }
     >
+      {onAction && <JupiterActionTabs value="add" onChange={onAction} disabled={busy} />}
       <ol className="mt-3 grid grid-cols-4 gap-1 px-4 sm:px-5" aria-label="Steps">
         {(["Amount", "Simulate", "Review", "Sign"] as const).map((name, i) => {
           const n = i + 1;
@@ -318,9 +324,9 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
 
             <Tile aria-label="Preview" as="section" className="mt-4 p-3.5">
               <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-                <Side title="Now" liq={position.liquidationPrice} dist={distNow} />
+                <LiqSide title="Now" liq={position.liquidationPrice} dist={distNow} />
                 <ArrowRight size={18} className={preview ? "text-accent" : "text-faint"} />
-                <Side title="After (≈)" liq={preview?.liqAfter ?? null} dist={preview?.distAfter ?? null} strong />
+                <LiqSide title="After (≈)" liq={preview?.liqAfter ?? null} dist={preview?.distAfter ?? null} strong />
               </div>
               <dl className="num mt-3 grid grid-cols-[1fr_auto_auto] gap-x-4 gap-y-1 pt-1 text-[13px]">
                 <dt className="font-sans text-muted">Collateral</dt>
@@ -406,22 +412,6 @@ export default function AddCollateralSheet({ owner, position, custody, collatera
         </div>
       )}
     </Sheet>
-  );
-}
-
-/** One side of the before/after picture: liquidation price + the distance gauge. */
-function Side({ title, liq, dist, strong = false }: { title: string; liq: number | null; dist: number | null; strong?: boolean }) {
-  const d = useTween(dist);
-  const level = dist === null ? "unknown" : riskLevel(riskState(dist), dist);
-  return (
-    <div className="min-w-0" data-level={level}>
-      <div className="text-[11px] uppercase tracking-wider text-faint">{title}</div>
-      <div className={`num truncate text-[20px] tracking-tight ${strong ? "font-semibold" : "text-muted"}`}>{liq === null ? "—" : fmtPrice(liq)}</div>
-      <div className="mt-1.5 flex items-center gap-2">
-        <DistanceBar distance={d} level={level} className="flex-1" />
-        <span className={`num w-12 text-right text-[13px] ${strong ? "lvl-text font-semibold" : "text-muted"}`}>{fmtPct(d)}</span>
-      </div>
-    </div>
   );
 }
 

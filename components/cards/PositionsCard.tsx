@@ -51,7 +51,7 @@ function PositionsCard({ venue, slot }: { venue: Venue; slot: CardSlot }) {
       }
       onRetry={b.retryAll}
     >
-      <PositionsTable rows={rows} onAddCollateral={b.addCollateral} canAdd={b.canAdd} onAlert={b.onRowAlert} showWallet={!b.only} highlightId={b.highlight} />
+      <PositionsTable rows={rows} onAddCollateral={b.addCollateral} onReduce={b.reduce} canAdd={b.canAdd} onAlert={b.onRowAlert} showWallet={!b.only} highlightId={b.highlight} />
     </Card>
   );
 }

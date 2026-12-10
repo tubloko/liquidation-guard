@@ -123,6 +123,11 @@ export default function ClosestCard(slot: CardSlot) {
             {addLabel(c.wallet?.access, b.connected).text}
           </Button>
         )}
+        {addable && b.reduce && !addLabel(c.wallet?.access, b.connected).preview && (
+          <Button variant="ghost" size="sm" onClick={() => b.reduce!(c.id)}>
+            Reduce
+          </Button>
+        )}
         {lend && b.lendingAction && b.canActLending?.(lend) && (
           <Button size="sm" onClick={() => b.lendingAction!(lend.rowId)}>
             {lendLabel(lend.wallet?.access) === "Preview" ? <Eye size={13} /> : <Plus size={13} />}

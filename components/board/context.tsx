@@ -61,6 +61,8 @@ export interface BoardData {
   waitlistEnabled: boolean;
   select: (address: string | "all") => void;
   addCollateral: (id: string) => void;
+  /** Opens the Jupiter sheet on its Reduce tab (close part of the size). */
+  reduce?: (id: string) => void;
   canAdd: (r: { id: string }) => boolean;
   /** Open the Kamino / marginfi repay / add-collateral sheet for a borrow row (rowId); absent where acting is not possible. */
   lendingAction?: (rowId: string) => void;

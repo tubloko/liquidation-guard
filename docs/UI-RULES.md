@@ -70,6 +70,7 @@ visible paragraph ≤ 2 sentences. Longer explanations belong on the Method or P
 | Replay (a price move over a stored map) | cascade animation · playback · simulation |
 | Full map | Open full map · Open the full map |
 | Preview (watch-only) / the action name (owner) | Preview add · connect to add collateral |
+| Reduce (close part of a Jupiter position's size) | Close part · Partial close · Decrease · Reduce size |
 | Tab alerts | in-tab · in this tab |
 | Watch · Danger · Imminent (alert tiers) | Liquidation risk · critical · liquidation close |
 | Auto (default alert line per protocol) | default threshold · smart |
