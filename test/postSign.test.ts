@@ -35,27 +35,27 @@ describe("classify: never claims more than the chain shows", () => {
   });
   it("filled only when the position's collateral rose, read at or after the tx slot", () => {
     let f = f0({ sig: confirmed(50) });
-    f = withAccountRead(f, { contextSlot: 49, collateral: BEFORE + 5_000_000n, requestExists: false }); // older slot: ignored
+    f = withAccountRead(f, { contextSlot: 49, value: BEFORE + 5_000_000n, requestExists: false }); // older slot: ignored
     expect(classify(f).k).toBe("pending-keeper");
-    f = withAccountRead(f, { contextSlot: 51, collateral: BEFORE + 5_000_000n, requestExists: false });
+    f = withAccountRead(f, { contextSlot: 51, value: BEFORE + 5_000_000n, requestExists: false });
     expect(classify(f)).toEqual({ k: "filled", before: 100, after: 105 });
   });
   it("H2.2: request missing once right after confirmation (lagging node) is NOT 'returned'", () => {
     let f = f0({ sig: confirmed(50) });
-    f = withAccountRead(f, { contextSlot: 50, collateral: BEFORE, requestExists: false });
+    f = withAccountRead(f, { contextSlot: 50, value: BEFORE, requestExists: false });
     expect(classify(f).k).toBe("pending-keeper");
-    f = withAccountRead(f, { contextSlot: 52, collateral: BEFORE, requestExists: false });
+    f = withAccountRead(f, { contextSlot: 52, value: BEFORE, requestExists: false });
     expect(classify(f).k).toBe("closed-unfilled");
   });
   it("request seen, then gone with unchanged collateral = closed-unfilled", () => {
     let f = f0({ sig: confirmed(50) });
-    f = withAccountRead(f, { contextSlot: 50, collateral: BEFORE, requestExists: true });
+    f = withAccountRead(f, { contextSlot: 50, value: BEFORE, requestExists: true });
     expect(classify(f).k).toBe("pending-keeper");
-    f = withAccountRead(f, { contextSlot: 53, collateral: BEFORE, requestExists: false });
+    f = withAccountRead(f, { contextSlot: 53, value: BEFORE, requestExists: false });
     expect(classify(f).k).toBe("closed-unfilled");
   });
   it("H2.3: a stale 'before' cannot fake a fill: equal collateral stays pending", () => {
-    const f = withAccountRead(f0({ sig: confirmed(50) }), { contextSlot: 60, collateral: BEFORE, requestExists: true });
+    const f = withAccountRead(f0({ sig: confirmed(50) }), { contextSlot: 60, value: BEFORE, requestExists: true });
     expect(classify(f).k).toBe("pending-keeper");
   });
   it("read failures without a known status = unknown (never success)", () => {
@@ -112,7 +112,7 @@ describe("idempotency record (per position, localStorage)", () => {
 });
 
 /** Scripted chain: each poll consumes the next entry. */
-function fakeReader(script: { sig?: SigObs | "throw"; height?: number; acct?: { contextSlot: number; collateral: bigint | null; requestExists: boolean } }[]): ChainReader {
+function fakeReader(script: { sig?: SigObs | "throw"; height?: number; acct?: { contextSlot: number; value: bigint | null; requestExists: boolean } }[]): ChainReader {
   let i = -1;
   const cur = () => script[Math.min(i, script.length - 1)];
   return {
@@ -147,8 +147,8 @@ describe("watchRequest end to end (fake chain)", () => {
     const r = await run(
       fakeReader([
         { sig: { found: false }, height: 10 },
-        { sig: confirmed(50), acct: { contextSlot: 50, collateral: BEFORE, requestExists: true } },
-        { sig: confirmed(50), acct: { contextSlot: 55, collateral: BEFORE + 10_000_000n, requestExists: false } },
+        { sig: confirmed(50), acct: { contextSlot: 50, value: BEFORE, requestExists: true } },
+        { sig: confirmed(50), acct: { contextSlot: 55, value: BEFORE + 10_000_000n, requestExists: false } },
       ]),
       Promise.resolve("Sig"),
     );
@@ -175,7 +175,7 @@ describe("watchRequest end to end (fake chain)", () => {
     expect(r.final).toEqual({ k: "expired", refused: "Transaction simulation failed: insufficient funds" });
   });
   it("resumed record (no send): first state comes from the chain, not from a guess", async () => {
-    const r = await run(fakeReader([{ sig: confirmed(7), acct: { contextSlot: 8, collateral: BEFORE + 1n, requestExists: false } }]));
+    const r = await run(fakeReader([{ sig: confirmed(7), acct: { contextSlot: 8, value: BEFORE + 1n, requestExists: false } }]));
     expect(r.states).toEqual(["filled"]);
   });
   it("pollOnce reads accounts with the tx slot only after confirmation", async () => {
@@ -183,7 +183,7 @@ describe("watchRequest end to end (fake chain)", () => {
     const reader: ChainReader = {
       sigStatus: async () => confirmed(77),
       finalizedHeight: async () => { throw new Error("should not be called"); },
-      accounts: async (_p, _r, min) => (calls.push(min), { contextSlot: 77, collateral: BEFORE, requestExists: true }),
+      accounts: async (_p, _r, min) => (calls.push(min), { contextSlot: 77, value: BEFORE, requestExists: true }),
     };
     const f = await pollOnce(f0(), rec(), reader);
     expect(calls).toEqual([77]);

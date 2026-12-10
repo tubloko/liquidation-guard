@@ -1,12 +1,14 @@
 // Allow-listed JSON-RPC forwarding, used by app/api/rpc/route.ts. Pure (fetch is injected) so it is unit-tested.
-// Rules: read methods, plus simulateTransaction / sendTransaction ONLY for a transaction that passes one of the three
-// structural allow-lists: the Jupiter add-collateral request (lib/tx/structural.ts), or, when it calls the klend
+// Rules: read methods, plus simulateTransaction / sendTransaction ONLY for a transaction that passes one of the four
+// structural allow-lists: the Jupiter add-collateral request (lib/tx/structural.ts), or, when it carries the Perps
+// decrease-request discriminator, the Jupiter reduce request (lib/tx/reduceStructural.ts), or, when it calls the klend
 // program, the Kamino repay / add-collateral transaction (lib/kamino/structural.ts), or, when it calls the marginfi
 // program, the marginfi repay / add-collateral transaction (lib/marginfi/structural.ts); no other transaction is relayed;
 // single requests only (no batches); upstream chain = SOLANA_RPC_URL (optional,
 // server-side) then the public endpoint; on 401-405/429/5xx, a non-JSON-RPC body, a key error or a network error try the next one. Upstream URLs are
 // never logged or returned.
 import { checkStructure } from "../tx/structural";
+import { checkReduceStructure, isReduceMessage } from "../tx/reduceStructural";
 import { checkKaminoStructure, isKaminoMessage } from "../kamino/structural";
 import { checkMarginfiStructure, isMarginfiMessage } from "../marginfi/structural";
 import { parseTransaction } from "../tx/wire";
@@ -26,7 +28,7 @@ export const ALLOWED_METHODS = new Set([
   "getBlockHeight", // expiry check of a signed request (finalized height vs lastValidBlockHeight)
   "getProgramAccounts", //     per-wallet lending discovery only: the exact filter shapes in ./lendingScans.ts
   "getTokenAccountsByOwner", // per-wallet lending discovery only: SPL Token, a 72-byte slice (./lendingScans.ts)
-  "simulateTransaction", // add-collateral (Jupiter) / repay or deposit (Kamino, marginfi) tx only, sigVerify false (see checkTxParams)
+  "simulateTransaction", // add-collateral or reduce (Jupiter) / repay or deposit (Kamino, marginfi) tx only, sigVerify false (see checkTxParams)
   "sendTransaction", //     the same transactions only, signed (see checkTxParams)
 ]);
 
@@ -135,6 +137,7 @@ export function checkTxParams(method: string, params: unknown): string | null {
     const tx = parseTransaction(bytes);
     if (isKaminoMessage(tx.message)) checkKaminoStructure(tx.message);
     else if (isMarginfiMessage(tx.message)) checkMarginfiStructure(tx.message);
+    else if (isReduceMessage(tx.message)) checkReduceStructure(tx.message);
     else checkStructure(tx.message);
     if (method === "sendTransaction" && tx.signatures.some((sig) => sig.every((b) => b === 0))) return "transaction is not signed";
   } catch (e) {

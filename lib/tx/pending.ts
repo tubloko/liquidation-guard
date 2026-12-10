@@ -1,4 +1,4 @@
-// Per-position record of a signed add-collateral request whose outcome is not known yet, kept in this browser
+// Per-position record of a signed add-collateral or reduce request whose outcome is not known yet, kept in this browser
 // (localStorage) so a reload, a closed sheet or a second tab cannot start a second deposit for the same position
 // while the first one may still land. Written right after the signed bytes are verified and BEFORE broadcasting;
 // removed only when the watcher reaches a terminal state (filled / closed-unfilled / failed / expired) or the user
@@ -13,10 +13,13 @@ export interface PendingRequest {
   positionRequest: string;
   positionRequestAta: string;
   lastValidBlockHeight: number;
-  /** Position collateralUsd (x1e6) from the fresh read before signing, as a decimal string. */
+  /** The tracked position field (x1e6) from the fresh read before signing, as a decimal string: collateralUsd for an
+   *  add, sizeUsd for a reduce (the name is kept so records stored by earlier versions still load). */
   collateralBefore: string;
-  /** Human amount, e.g. "12.5 USDC". */
+  /** Human amount, e.g. "12.5 USDC" or "$250 of size". */
   amount: string;
+  /** Absent = add collateral (records stored before reduce existed); "reduce" = part of the position closed. */
+  kind?: "reduce";
   createdAt: number;
   /** Last state the watcher saw (display only). */
   last?: PostSignState["k"];
@@ -28,7 +31,8 @@ export interface KV {
   removeItem(k: string): void;
 }
 
-export const pendingKey = (position: string) => `lg:pending-add:v1:${position}`;
+export type PendingKind = PendingRequest["kind"];
+export const pendingKey = (position: string, kind?: PendingKind) => (kind === "reduce" ? `lg:pending-reduce:v1:${position}` : `lg:pending-add:v1:${position}`);
 
 const browser = (): KV | null => {
   try {
@@ -38,13 +42,14 @@ const browser = (): KV | null => {
   }
 };
 
-export function loadPending(position: string, kv: KV | null = browser()): PendingRequest | null {
+export function loadPending(position: string, kv: KV | null = browser(), kind?: PendingKind): PendingRequest | null {
   if (!kv) return null;
   try {
-    const raw = kv.getItem(pendingKey(position));
+    const raw = kv.getItem(pendingKey(position, kind));
     if (!raw) return null;
     const r = JSON.parse(raw) as PendingRequest;
     if (r?.v !== 1 || r.position !== position || typeof r.signature !== "string" || typeof r.lastValidBlockHeight !== "number") return null;
+    if ((r.kind ?? undefined) !== kind) return null;
     return r;
   } catch {
     return null;
@@ -55,22 +60,22 @@ export function loadPending(position: string, kv: KV | null = browser()): Pendin
 export function savePending(r: PendingRequest, kv: KV | null = browser()): boolean {
   if (!kv) return false;
   try {
-    kv.setItem(pendingKey(r.position), JSON.stringify(r));
+    kv.setItem(pendingKey(r.position, r.kind), JSON.stringify(r));
     return true;
   } catch {
     return false;
   }
 }
 
-export function clearPending(position: string, kv: KV | null = browser()): void {
+export function clearPending(position: string, kv: KV | null = browser(), kind?: PendingKind): void {
   try {
-    kv?.removeItem(pendingKey(position));
+    kv?.removeItem(pendingKey(position, kind));
   } catch {}
 }
 
-/** Idempotency gate: a new deposit for `position` may be built only when no earlier request is unresolved. */
+/** Idempotency gate: a new request of either kind for `position` may be built only when no earlier one is unresolved. */
 export function blockingRequest(position: string, kv: KV | null = browser()): PendingRequest | null {
-  return loadPending(position, kv);
+  return loadPending(position, kv) ?? loadPending(position, kv, "reduce");
 }
 
 /** "Forget" is offered only after this long, and only with an explicit warning. */

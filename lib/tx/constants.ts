@@ -30,3 +30,15 @@ export const DEFAULT_CU_PRICE_MICROLAMPORTS = 100_000;
 export const SLIPPAGE_FRACTION = 0.1;
 /** Lamports the owner must keep free: request + request-ATA rent (3,723,640, refunded at fill) + fees + margin. */
 export const SOL_RESERVE_LAMPORTS = 6_000_000n;
+
+// ---- Reduce (part of a position): createDecreasePositionMarketRequest (docs/jupiter-partial-close.md) ---------------
+/** sha256("global:create_decrease_position_market_request")[0..8] */
+export const CREATE_DECREASE_MARKET_REQUEST_DISC = Uint8Array.from([0x4a, 0xc6, 0xc3, 0x56, 0xc1, 0x63, 0x01, 0x4f]);
+/** Price bound for a reduce, as a fraction of the mark (long: min price, short: max price). Default and allowed options. */
+export const REDUCE_SLIPPAGE_DEFAULT = 0.01;
+export const REDUCE_SLIPPAGE_OPTIONS = [0.005, 0.01, 0.02, 0.03] as const;
+export const REDUCE_SLIPPAGE_MAX = 0.03;
+/** Largest share of the position one reduce may close (closing everything is Jupiter's own close). */
+export const REDUCE_MAX_FRACTION = 0.9;
+/** Lamports the owner must hold: request + request-ATA rent (refunded at close) + a new receiving ATA + fees. */
+export const REDUCE_SOL_RESERVE_LAMPORTS = 9_000_000n;
