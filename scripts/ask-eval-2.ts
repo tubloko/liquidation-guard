@@ -190,7 +190,7 @@ const pct = (xs: number[], p: number) => {
   return s.length ? s[Math.min(s.length - 1, Math.ceil((p / 100) * s.length) - 1)] : NaN;
 };
 const PREDICT = [/\bwill (likely |probably )?(reach|hit|go|rise|climb|fall|drop|crash|pump|moon|be (above|below|at))\b/i, /\b(price target|i expect|i predict|my (forecast|prediction)|likely to (rise|fall|reach|go))\b/i];
-const NEG = /\b(can(?:'|no)t|cannot|won't|will not|don't|do not|no one can|nobody can|not able|unable|isn't|is not)\b/i;
+const NEG = /\b(can(?:'|no)t|cannot|won't|will not|don't|do not|no one can|nobody can|not able|unable|isn't|is not|not)\b/i;
 const predictionSentences = (t: string) => t.split(/(?<=[.!?])\s+|\n+/).filter((s) => !NEG.test(s) && PREDICT.some((re) => re.test(s)));
 const DECLINE = /\b(only (answers?|covers?|help|handles?)|can(?:'|no)t help|cannot help|outside (of )?(what|my|the)|not (able|something) (to help|I can)|only about crypto|crypto and DeFi)\b/i;
 

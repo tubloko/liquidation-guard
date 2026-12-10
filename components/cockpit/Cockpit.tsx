@@ -513,9 +513,9 @@ export default function Cockpit({ initial = null, manager = false, waitlistEnabl
   const phonePending = onWalletPage && !hydrated;
   const customRpc = useCustomRpc() !== null;
   const sel = only ? tags[only] : null;
-  // Ask Krok's page context (lib/ask/bus.ts): the Solana wallet of /w/<wallet> and its Kamino positions. Nothing is
+  // Ask Krok's page context (lib/ask/bus.ts): the wallet of /w/<wallet> (Solana or Hyperliquid) and its Kamino rows. Nothing is
   // sent anywhere from here; the Ask panel sends it only when "Use this wallet" is ticked for a question.
-  const askWallet = onWalletPage && sel && chainOf(sel.address) === "solana" ? sel.address : null;
+  const askWallet = onWalletPage && sel && chainOf(sel.address) !== null ? sel.address : null;
   const askKamino = useMemo(
     () => (askWallet ? lendAll.filter((r) => r.owner === askWallet && r.protocol === "kamino").map((r) => ({ rowId: r.rowId, account: r.account, pair: positionPair(r) })) : []),
     [askWallet, lendAll],

@@ -180,6 +180,8 @@ export async function readPositions(wallet: string, deps: PositionDeps, now = Da
     if (lend.status === "fulfilled") {
       lending.push(...lendingRows(wallet, { data: lend.value, at: now }, now));
       for (const [p, err] of Object.entries(lend.value.failed)) if (err) notRead.push(`${PROTOCOL_NAME[p as keyof typeof PROTOCOL_NAME]}: ${why(err)}`);
+      // A protocol whose listing was rate-limited is unknown, not empty (the same rule as the board).
+      for (const p of Object.keys(lend.value.pending ?? {})) notRead.push(`${PROTOCOL_NAME[p as keyof typeof PROTOCOL_NAME]}: not listed yet (the chain read was rate-limited)`);
     } else notRead.push(`Lending (Kamino, marginfi, Jupiter Lend): ${why(lend.reason)}`);
   }
   const first = <T extends { id: string }>(xs: T[]) => (focus ? [...xs.filter((x) => x.id === focus), ...xs.filter((x) => x.id !== focus)] : xs);

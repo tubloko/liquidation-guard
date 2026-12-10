@@ -67,6 +67,9 @@ describe("get_positions: every venue, labels and numbers, no address, fail close
   it("a venue that cannot be read is named, never shown as empty; the asked-about position comes first", async () => {
     const r = await readPositions(OWNER, fakePositions({ fail: ["jupiter", "lending"] }), NOW);
     expect((r.view as { not_read: string[] }).not_read).toEqual(["Jupiter Perps: timed out", "Lending (Kamino, marginfi, Jupiter Lend): HTTP 429"]);
+    const pend = fakePositions();
+    pend.lending = async () => ({ positions: [], depositOnly: 0, failed: {}, pending: { marginfi: true } });
+    expect((await readPositions(OWNER, pend, NOW)).view).toMatchObject({ not_read: ["marginfi: not listed yet (the chain read was rate-limited)"] });
     const f = await readPositions(OWNER, fakePositions(), NOW, `kamino:${OBLIGATION}`);
     expect(f.view).toMatchObject({ asked_about: "L1" });
   });
