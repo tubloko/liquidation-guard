@@ -51,12 +51,12 @@ export interface PhoneItem {
   state: RiskState;
   /** Borrow only: what moves it to the threshold. */
   trigger?: LendingRow["trigger"];
-  /** Which sheet acts on it here: add collateral (Jupiter), repay or add (Kamino, marginfi), or none. */
-  action: "add" | "lend" | null;
+  /** Which sheet acts on it here: add collateral (Jupiter), add margin (Hyperliquid), repay or add (Kamino, marginfi), or none. */
+  action: "add" | "margin" | "lend" | null;
   access?: WalletAccess;
   /** What a liquidation would cost at the liquidation price (lib/risk-core/liqCost.ts). */
   liqCost?: LiqCost | null;
-  /** Read-only venues (Hyperliquid): where the position is managed, shown instead of an action. */
+  /** Venue page where the position is managed (Hyperliquid), shown when there is no action here. */
   link?: string;
 }
 
@@ -72,7 +72,7 @@ export function perpsItem(r: CockpitRow, canAdd: (r: CockpitRow) => boolean): Ph
     liqPrice: r.liquidationPrice,
     mark: r.markPrice,
     state: r.state,
-    action: r.venue === "jupiter" && canAdd(r) ? "add" : null,
+    action: r.venue === "jupiter" && canAdd(r) ? "add" : r.venue === "hyperliquid" && canAdd(r) ? "margin" : null,
     access: r.wallet?.access,
     liqCost: r.liqCost ?? null,
     ...(r.venueLink ? { link: r.venueLink } : null),
@@ -144,8 +144,9 @@ export type PhoneAction =
 /** The primary action of the top position, or null when nothing can be done here (Phoenix, GMTrade, Jupiter Lend). */
 export function primaryAction(item: PhoneItem | null, noWallet: boolean): PhoneAction | null {
   if (!item?.action) return null;
-  if (noWallet) return { kind: "wallet", label: "Open in wallet", secondary: { kind: "sheet", label: "Preview", preview: true } };
+  // The "open in wallet" links are Solana wallets' browsers; a Hyperliquid position gets its sheet (Preview without a wallet).
+  if (noWallet && item.action !== "margin") return { kind: "wallet", label: "Open in wallet", secondary: { kind: "sheet", label: "Preview", preview: true } };
   const owner = item.access === "active" || item.access === "mine";
   if (!owner) return { kind: "sheet", label: "Preview", preview: true };
-  return { kind: "sheet", label: item.action === "add" ? "Add collateral" : "Repay or add", preview: false };
+  return { kind: "sheet", label: item.action === "add" ? "Add collateral" : item.action === "margin" ? "Add margin" : "Repay or add", preview: false };
 }

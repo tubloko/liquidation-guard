@@ -12,7 +12,7 @@ export default function PrivacyPage() {
   return (
     <article className="prose-page">
       <h1>Privacy</h1>
-      <p>No keys, no account, no custody. The app reads; the one exception is adding collateral on Jupiter Perps, which you sign in your own wallet.</p>
+      <p>No keys, no account, no custody. The app reads; the exceptions are the actions you sign in your own wallet: Jupiter Perps, Kamino and marginfi transactions, and Hyperliquid add margin and reduce. A signed Hyperliquid action goes from your browser straight to Hyperliquid, never through our server.</p>
 
       <h2 id="browser">Stored only in this browser</h2>
       <p>Your wallet list, labels, alert settings, board layout and RPC setting are kept in this browser&apos;s local storage. They are not sent to our server.</p>
@@ -22,7 +22,7 @@ export default function PrivacyPage() {
         <li>The wallet addresses you view are sent to the services that read them: the Solana RPC, and the Jupiter and Phoenix APIs. A Hyperliquid (0x) address is sent only to Hyperliquid&apos;s public API.</li>
         <li>A <span className="num">/w/&lt;address&gt;</span> link reaches this site&apos;s request logs.</li>
         <li>The Liquidation history card, when it is on your board, reads the wallet&apos;s past transactions through the same RPC and asks GMTrade&apos;s public indexer (hosted by Subsquid) and Hyperliquid&apos;s public API for that wallet&apos;s liquidations. Our server forwards the RPC requests and does not store the address or the answers.</li>
-        <li>Connecting a wallet shares your public key only. Nothing is signed on connect.</li>
+        <li>Connecting a wallet shares your public key only (an EVM wallet: your address). Nothing is signed on connect.</li>
       </ul>
 
       <h2 id="feed">Latest liquidations</h2>
@@ -35,7 +35,7 @@ export default function PrivacyPage() {
       <p>Page views are counted with Vercel Web Analytics: no cookies, and wallet addresses are removed from the page address before it is counted.</p>
 
       <h2 id="usage">Usage counts</h2>
-      <p>We count, in this site&apos;s Upstash Redis database: page views by section (such as <span className="num">/w</span> or <span className="num">/map</span>, never the full address), how often the add-collateral and Kamino sheets are opened, simulated and signed, and how many distinct wallets the cockpit shows per day and week, in total and per venue. For that, the address goes to our server, which counts only a hash of it keyed with a random salt that changes every week and is deleted after it. The counter keeps no list of wallets, so no address can be read back or matched across weeks. No cookie, IP address or user agent is stored; a salted hash of your IP address is counted for one hour as abuse protection. Counts are kept for 10 weeks. With Do Not Track or Global Privacy Control on in your browser, nothing is sent.</p>
+      <p>We count, in this site&apos;s Upstash Redis database: page views by section (such as <span className="num">/w</span> or <span className="num">/map</span>, never the full address), how often the action sheets (Jupiter, Kamino, marginfi, Hyperliquid) are opened, checked and signed, and how many distinct wallets the cockpit shows per day and week, in total and per venue. For that, the address goes to our server, which counts only a hash of it keyed with a random salt that changes every week and is deleted after it. The counter keeps no list of wallets, so no address can be read back or matched across weeks. No cookie, IP address or user agent is stored; a salted hash of your IP address is counted for one hour as abuse protection. Counts are kept for 10 weeks. With Do Not Track or Global Privacy Control on in your browser, nothing is sent.</p>
 
       <h2 id="telegram">Telegram alerts</h2>
       <p>Subscribing stores the chat id, the wallet address and your threshold, so the bot can message you. To avoid repeats it also keeps, per position, the last alert&apos;s level, distance and time, and for one hour the times messages were sent to the chat. <span className="num">/stop</span> in the chat deletes them.</p>

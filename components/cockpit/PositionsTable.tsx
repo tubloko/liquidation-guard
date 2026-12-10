@@ -8,6 +8,7 @@
 //   active   -> "Add collateral" (can sign now)
 //   mine     -> "Add collateral" (the sheet asks to switch the extension to that account, then continues)
 //   watch    -> "Preview" (simulation only; signing needs the owner to connect)
+// Hyperliquid rows: "Add margin" + "Reduce" for the owner (EVM wallet), "Preview" for anyone else, and the market link.
 import { memo } from "react";
 import type { UnifiedPosition } from "@/lib/risk-core/types";
 import type { SideSum } from "@/lib/data/queries";
@@ -60,14 +61,33 @@ function Actions({ r, onAdd, onReduce, canAdd, access, onAlert, full = false }: 
   const jup = r.venue === "jupiter" && !!onAdd;
   const ok = jup && (canAdd ? canAdd(r) : true);
   const a = r.wallet?.access ?? access;
-  // Read-only venues (Hyperliquid): a link to where the position is managed, instead of an action.
+  // Hyperliquid: add margin / reduce in the owner's EVM wallet (Preview for anyone else), plus the market's page.
+  const hl = r.venue === "hyperliquid" && !!onAdd && (canAdd ? canAdd(r) : true);
   const link = r.venueLink;
-  if (!jup && !onAlert && !link) return null;
+  if (!jup && !hl && !onAlert && !link) return null;
   return (
     <div className={`flex items-center gap-1.5 ${full ? "w-full" : "justify-end"}`}>
+      {hl &&
+        (a === "watch" ? (
+          <Button size="sm" className={full ? "flex-1" : undefined} onClick={() => onAdd!(r.id)} title="View only: preview add margin or reduce. Signing needs the owner wallet.">
+            <Eye size={13} /> Preview
+          </Button>
+        ) : (
+          <>
+            <Button variant="primary" size="sm" className={full ? "flex-1" : undefined} onClick={() => onAdd!(r.id)} title={a === "mine" ? "Add margin: you will be asked to switch to this wallet to sign" : "Add margin to this position"}>
+              <Plus size={13} /> Add margin
+            </Button>
+            {onReduce && (
+              <Button size="sm" className={full ? "flex-1" : undefined} onClick={() => onReduce(r.id)} title="Close part of the size">
+                Reduce
+              </Button>
+            )}
+          </>
+        ))}
       {link && (
-        <ButtonLink size="sm" className={full ? "flex-1" : undefined} href={link} target="_blank" rel="noreferrer" aria-label="Open on Hyperliquid" title="Open on Hyperliquid (new tab)">
-          <External size={13} /> Hyperliquid
+        <ButtonLink size="sm" icon={hl} className={full && !hl ? "flex-1" : undefined} href={link} target="_blank" rel="noreferrer" aria-label="Open on Hyperliquid" title="Open on Hyperliquid (new tab)">
+          <External size={13} />
+          {hl ? null : " Hyperliquid"}
         </ButtonLink>
       )}
       {jup &&

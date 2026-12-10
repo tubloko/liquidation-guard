@@ -20,8 +20,10 @@ export const WEIGHT = {
   // Liquidation history (lib/liqHistory/wallet.ts): 20 + 1 per 20 fills returned, booked for a full page of 2,000.
   userFillsByTime: 20 + 2000 / 20,
   userNonFundingLedgerUpdates: 40,
-  // Used only by scripts/hyperliquid-check.ts (candleSnapshot also costs 1 per 60 candles returned).
+  // userAbstraction / userFees: the action sheet (lib/hyperliquid/act/exchange.ts) and scripts/hyperliquid-check.ts
+  // (candleSnapshot, scripts only, also costs 1 per 60 candles returned).
   userAbstraction: 20,
+  userFees: 20,
   candleSnapshot: 20 + 5000 / 60,
 } as const;
 export type InfoType = keyof typeof WEIGHT;

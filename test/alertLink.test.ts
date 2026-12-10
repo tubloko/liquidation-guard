@@ -150,16 +150,19 @@ describe("the page handles ?pos=&act=", () => {
   it("the cockpit never opens the sheet from the link: setAddId is only called from click handlers", () => {
     const src = read("components/cockpit/Cockpit.tsx");
     // every call site of the sheet opener is an onClick, the sheet's own onClose, or the callback handed to cards
-    const calls = [...src.matchAll(/setAddId\(([^)]*)\)/g)].map((m) => src.slice(Math.max(0, m.index! - 80), m.index! + m[0].length));
+    const calls = [...src.matchAll(/setAddId\(([^)]*)\)/g)].map((m) => src.slice(Math.max(0, m.index! - 140), m.index! + m[0].length));
     expect(calls.length).toBeGreaterThan(0);
     // setAddId only inside the two openers (add / reduce tab) and the sheet's own onClose
-    for (const c of calls) expect(c).toMatch(/const open(Add|Reduce) = useCallback\(\(id: string\) => \(setJupAction\("(add|reduce)"\), setAddId\(|onClose: \(\) => setAddId\(null\)/);
+    for (const c of calls) expect(c).toMatch(/const open(Add|Reduce) = useCallback\(\(id: string\) => \(isHl\(id\) \? setHlSheet\(\{ id, action: "(add|reduce)" \}\) : \(setJupAction\("(add|reduce)"\), setAddId\(|onClose: \(\) => setAddId\(null\)/);
+    // the Hyperliquid sheet: opened by the same two openers; otherwise only its own tab switch and close
+    const hlCalls = [...src.matchAll(/setHlSheet\(/g)].map((m) => src.slice(Math.max(0, m.index! - 60), m.index! + 40));
+    for (const c of hlCalls) expect(c).toMatch(/const open(Add|Reduce) = useCallback|onAction=\{\(a\) => setHlSheet\(|onClose=\{\(\) => setHlSheet\(null\)|useState<\{ id: string; action: HyperliquidAction \} \| null>/);
     // the openers are called only from click handlers or handed to cards / the phone view as callbacks
     const opens = [...src.matchAll(/open(Add|Reduce)\b(?! = useCallback)/g)].map((m) => src.slice(Math.max(0, m.index! - 40), m.index! + 30));
     expect(opens.length).toBeGreaterThan(0);
     for (const c of opens) expect(c).toMatch(/onClick=\{\(\) => open(Add|Reduce)\(|addCollateral: openAdd,|reduce: openReduce,|onAdd=\{openAdd\}/);
     // no effect touches them, and the params are read once from the address bar
-    for (const eff of src.split("useEffect(").slice(1)) expect(eff.slice(0, eff.indexOf("\n  }, ["))).not.toMatch(/setAddId|openAdd|openReduce/);
+    for (const eff of src.split("useEffect(").slice(1)) expect(eff.slice(0, eff.indexOf("\n  }, ["))).not.toMatch(/setAddId|setHlSheet|openAdd|openReduce/);
     expect(src).toContain("setAlertParams(parseAlertParams(window.location.search))");
     expect(src).not.toMatch(/act === "add"|\.add\) (setAddId|openAdd)|simulate\(|signTransaction/);
   });

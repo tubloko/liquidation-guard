@@ -8,8 +8,9 @@ the Telegram alerts pick them up. Code: `lib/address.ts`, `lib/hyperliquid/*` (a
 `lib/hooks/useHyperliquid.ts`, `lib/alerts/hyperliquidBatch.ts`; tests `test/hyperliquid.test.ts`; self-check
 `scripts/hyperliquid-check.ts`.
 
-**Read-only.** No wallet connection for EVM, no actions: each row has "Open on Hyperliquid" (the market's trade page),
-the page header links the Hyperliquid explorer. Solana venues are never queried for an EVM address, and Hyperliquid is
+**Actions (2026-12-10):** Add margin and Reduce, signed in the owner's EVM wallet: [docs/hyperliquid-actions.md](hyperliquid-actions.md)
+(most wallets refuse Hyperliquid's order signatures; read that first). Each row also links the market's trade page; the
+page header links the Hyperliquid explorer. Solana venues are never queried for an EVM address, and Hyperliquid is
 never asked about a Solana wallet.
 
 ## Sources (official, read 2026-12-09)
@@ -31,8 +32,10 @@ Terms (https://app.hyperliquid.xyz/terms, "last updated June 15, 2026") govern H
 contain no clause about the public Info API, third-party display of its data or attribution. The relevant limits are
 3.1.8 (no automated use that bypasses rate limits or disrupts the system) and 3.1.1 (no IP infringement): we pace every
 request below the published limit, name Hyperliquid as the source in text only (no logo) and send users to Hyperliquid
-for any action. Restricted-person rules (1.6) apply to using Hyperliquid's Interface and trading, which this app does not
-offer.
+for anything the sheet does not do. Since 2026-12-10 the app builds two actions (add margin, reduce-only orders) that the
+user signs in his own wallet and his browser sends to Hyperliquid's API (docs/hyperliquid-actions.md). Restricted-person
+rules (1.6) apply to trading on Hyperliquid: the account owner is bound by them whether he signs here or there; whether
+offering the reduce action needs a geo notice is an open owner question.
 
 ### SDKs (reference only, not used)
 
@@ -153,7 +156,7 @@ gets the perps line: Watch 10%, Danger 5%, Imminent 2.5%; Danger covers a late 3
 
 ## Not supported (this step)
 
-- Actions: no add margin, close or orders; "Open on Hyperliquid" instead.
+- Actions beyond add margin and reduce (docs/hyperliquid-actions.md): no new orders, no TP/SL, no withdrawals.
 - What-if slider: Hyperliquid rows are not in it (the cross model would need the whole account); the What-if card is
   left off the board when only EVM wallets are on screen, like the Solana venues' cards.
 - Spot balances, HyperCore borrow / lend, vault equity, sub-accounts as a group (each sub-account is its own address

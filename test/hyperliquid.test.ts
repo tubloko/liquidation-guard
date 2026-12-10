@@ -111,14 +111,14 @@ describe("addresses: Solana and EVM side by side", () => {
     expect(parseStartPayload(`${A}_a`)).toEqual({ wallet: A, threshold: null });
     expect(parseStartPayload(`0x${"a1".repeat(19)}_a`)).toBeNull();
   });
-  it("alert links and ids: hl:<market> and hl:<dex>:<market>, on an EVM wallet; read-only, so never act=add", () => {
+  it("alert links and ids: hl:<market> and hl:<dex>:<market>, on an EVM wallet; act=add offers the add-margin sheet (2026-12-10)", () => {
     expect(isPositionId("hl:BTC")).toBe(true);
     expect(isPositionId("hl:xyz:NVDA")).toBe(true);
     expect(isPositionId("hl:kPEPE")).toBe(true);
     expect(isPositionId("hl:BTC/../x")).toBe(false);
-    expect(alertLink("https://example.com", A, "hl:xyz:NVDA")).toBe(`https://example.com/w/${A}?pos=hl%3Axyz%3ANVDA`);
+    expect(alertLink("https://example.com", A, "hl:xyz:NVDA")).toBe(`https://example.com/w/${A}?pos=hl%3Axyz%3ANVDA&act=add`);
     expect(alertLink("https://example.com", MIXED, "hl:BTC")).toBeNull(); // the worker always holds the lowercase form
-    expect(parseAlertParams("?pos=hl:BTC&act=add")).toEqual({ pos: "hl:BTC", add: false });
+    expect(parseAlertParams("?pos=hl:BTC&act=add")).toEqual({ pos: "hl:BTC", add: true });
     expect(venueOfPosition("hl:BTC")).toBe("hyperliquid");
     expect(highlightCard(["closest", "hl"], "hyperliquid")).toBe("hl");
     expect(protocolOf(`${A}|hl:BTC`)).toBe("hyperliquid");

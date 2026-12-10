@@ -163,7 +163,7 @@ function Top({ item, fromAlert, head, noWallet, links, onAdd, onLend }: { item: 
   const level = levelOf(item);
   const act = primaryAction(item, noWallet);
   const [browse, setBrowse] = useState(false);
-  const open = () => (item.action === "add" ? onAdd(item.id) : onLend(item.id));
+  const open = () => (item.action === "add" || item.action === "margin" ? onAdd(item.id) : onLend(item.id));
   const label = item.metric === "buffer" ? "Health buffer" : item.metric === "sol" ? "Distance · SOL" : "Distance";
   return (
     <>

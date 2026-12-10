@@ -1,6 +1,6 @@
 "use client";
 // The one number: smallest distance to liquidation, whose it is, where it dies; a depth strip with every position as
-// a dot; shortcuts to add collateral and to the what-if card. Perps positions count by how far their mark must move;
+// a dot; shortcuts to add collateral (Hyperliquid: add margin) and to the what-if card. Perps positions count by how far their mark must move;
 // borrow positions (Kamino, marginfi, Jupiter Lend) by how far SOL must move to their protocol's threshold. Borrow
 // positions SOL does not trigger (hedged, no SOL leg, a JLP leg) have no such distance: the Borrow positions card
 // shows their health buffer instead.
@@ -20,10 +20,11 @@ const VENUE = { jupiter: "Jupiter", phoenix: "Phoenix", gmtrade: "GMTrade", hype
 const MAX_DOTS = 60;
 
 /** What the add-collateral shortcut can do for this wallet right now (the sheet itself decides who can sign). */
-export function addLabel(access: "active" | "mine" | "watch" | undefined, connected: boolean): { text: string; preview: boolean } {
+export function addLabel(access: "active" | "mine" | "watch" | undefined, connected: boolean, venue?: string): { text: string; preview: boolean } {
   // Two labels everywhere (copy review 2026-12-08): the owner adds, anyone else previews. `connected` is kept for callers.
+  // Hyperliquid calls it margin.
   void connected;
-  return access === "active" || access === "mine" ? { text: "Add collateral", preview: false } : { text: "Preview", preview: true };
+  return access === "active" || access === "mine" ? { text: venue === "hyperliquid" ? "Add margin" : "Add collateral", preview: false } : { text: "Preview", preview: true };
 }
 
 /** The Kamino / marginfi shortcut: the owner repays or adds; anyone else previews. */
@@ -43,7 +44,7 @@ export default function ClosestCard(slot: CardSlot) {
   ]
     .sort((x, y) => x.distance - y.distance)
     .slice(0, MAX_DOTS);
-  const addable = c && c.venue === "jupiter" && b.canAdd(c);
+  const addable = c && (c.venue === "jupiter" || c.venue === "hyperliquid") && b.canAdd(c);
   const onBoard = b.whatIf.length > 0;
   const any = b.rows.length + b.lending.rows.length;
   const unknown = b.totals.unknown + b.lending.rows.filter((r) => r.state === "unknown").length;
@@ -120,7 +121,7 @@ export default function ClosestCard(slot: CardSlot) {
         {addable && (
           <Button size="sm" onClick={() => b.addCollateral(c.id)}>
             {addLabel(c.wallet?.access, b.connected).preview ? <Eye size={13} /> : <Plus size={13} />}
-            {addLabel(c.wallet?.access, b.connected).text}
+            {addLabel(c.wallet?.access, b.connected, c.venue).text}
           </Button>
         )}
         {addable && b.reduce && !addLabel(c.wallet?.access, b.connected).preview && (
