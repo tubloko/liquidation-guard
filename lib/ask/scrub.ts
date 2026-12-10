@@ -30,7 +30,7 @@ export function normalizeQuestion(scrubbed: string): string {
     .slice(0, 160);
 }
 
-export const TOPICS = ["liq-price", "repay-add", "reduce", "fees-penalty", "protocol-rules", "market-map", "other"] as const;
+export const TOPICS = ["liq-price", "repay-add", "reduce", "fees-penalty", "protocol-rules", "market-map", "markets-news", "defi-general", "other"] as const;
 export type Topic = (typeof TOPICS)[number];
 
 const RULES: [Topic, RegExp][] = [
@@ -40,6 +40,8 @@ const RULES: [Topic, RegExp][] = [
   ["liq-price", /\b(liquidat\w*|liq\.? price|how (far|much)|drop|fall|buffer|distance|health|ltv)\b/i],
   ["market-map", /\b(map|walls?|market|open interest|cascade|heatmap)\b/i],
   ["protocol-rules", /\b(kamino|marginfi|jupiter|phoenix|hyperliquid|gmtrade|elevation|threshold|oracle)\b/i],
+  ["markets-news", /\b(price|news|today|latest|apy|apr|tvl|launch\w*|hack\w*|airdrop|etf|rally|crash)\b/i],
+  ["defi-general", /\b(defi|lend\w*|borrow\w*|perp\w*|leverage|collateral|amm|liquidity|stablecoin|staking|lst|yield|wallet|solana|ethereum|bitcoin|token)\b/i],
 ];
 export function topicOf(q: string): Topic {
   for (const [t, re] of RULES) if (re.test(q)) return t;

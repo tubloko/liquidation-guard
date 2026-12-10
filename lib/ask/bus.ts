@@ -48,3 +48,12 @@ export const useAskAvailable = () => useSyncExternalStore(subscribe, () => avail
 
 export const ASK_OPEN_EVENT = "lg:ask-open";
 export const openAsk = (d: AskOpen = {}) => window.dispatchEvent(new CustomEvent<AskOpen>(ASK_OPEN_EVENT, { detail: d }));
+
+/** An answer's action button (AskActions) asks the cockpit to open its own sheet for a row; nothing else happens. */
+export const ASK_ACT_EVENT = "lg:ask-act";
+export interface AskActOpen {
+  /** "<wallet>|<venue position id>" */
+  rowId: string;
+  act: "repay" | "add";
+}
+export const openAskAction = (d: AskActOpen) => window.dispatchEvent(new CustomEvent<AskActOpen>(ASK_ACT_EVENT, { detail: d }));

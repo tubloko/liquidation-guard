@@ -4,18 +4,30 @@
 // Pure; unit-tested. Shared by the server (engine) and the eval script; the sheet only renders the marks.
 import type { NumberMark, SourceKind } from "./shared";
 
-export interface Candidate { value: number; kind: Exclude<SourceKind, "estimate">; source: string }
+export interface Candidate { value: number; kind: Exclude<SourceKind, "estimate">; source: string; url?: string }
 
-/** Every finite number in a tool result; values under a "fetched" key are chain reads, the rest our calculator's. */
+/** Values read from chain or a venue API (amounts, prices, USD values): "Fetched now". Everything else a tool returns
+ *  (liquidation prices, distances, buffers, scenarios, liquidation costs, map aggregates) is the calculator's. */
+const FETCHED_KEYS = new Set(["amount", "usd", "price_usd", "sol_price_usd", "mark_price", "entry_price", "size_usd", "collateral_usd", "debt_usd", "pnl_usd", "burn_per_hour_usd"]);
+/** Subtrees that are always the calculator's, even for those keys (a scenario's debt after repaying is computed). */
+const CALC_KEYS = new Set(["calc", "scenario", "after", "if_liquidated", "perps_map", "lending_levels", "recent_liquidations"]);
+
+/** Every finite number in a tool result, with the source kind its place in the result implies. */
 export function candidatesOf(source: string, result: unknown): Candidate[] {
   const out: Candidate[] = [];
-  const walk = (x: unknown, kind: Candidate["kind"]) => {
-    if (typeof x === "number" && Number.isFinite(x)) out.push({ value: x, kind, source });
-    else if (Array.isArray(x)) for (const v of x) walk(v, kind);
-    else if (x && typeof x === "object") for (const [k, v] of Object.entries(x)) walk(v, k === "fetched" ? "fetched" : kind);
+  const walk = (x: unknown, key: string, forced: Candidate["kind"] | null) => {
+    if (typeof x === "number" && Number.isFinite(x)) out.push({ value: x, kind: forced ?? (FETCHED_KEYS.has(key) ? "fetched" : "calc"), source });
+    else if (Array.isArray(x)) for (const v of x) walk(v, key, forced);
+    else if (x && typeof x === "object")
+      for (const [k, v] of Object.entries(x)) walk(v, k, k === "fetched" ? "fetched" : CALC_KEYS.has(k) ? "calc" : forced);
   };
-  walk(result, "calc");
+  walk(result, "", null);
   return out;
+}
+
+/** The numbers of a web page's text the model read (a fetched page, or the text a search citation quotes). */
+export function webCandidates(source: string, url: string, text: string): Candidate[] {
+  return tokens(text.slice(0, 200_000)).map((t) => ({ value: t.value, kind: "web" as const, source, url }));
 }
 
 export interface Token {
@@ -84,9 +96,9 @@ export function guardNumbers(answer: string, candidates: Candidate[], question: 
   const counts = { numbers: 0, tool: 0, user: 0, estimate: 0, unmatched: 0 };
   for (const t of tokens(answer)) {
     counts.numbers++;
-    const hit = candidates.find((c) => c.kind === "calc" && near(t, c.value)) ?? candidates.find((c) => near(t, c.value));
+    const hit = candidates.find((c) => c.kind === "calc" && near(t, c.value)) ?? candidates.find((c) => c.kind === "fetched" && near(t, c.value)) ?? candidates.find((c) => near(t, c.value));
     if (hit) {
-      marks.push({ start: t.start, end: t.end, status: "tool", kind: hit.kind, source: hit.source });
+      marks.push({ start: t.start, end: t.end, status: "tool", kind: hit.kind, source: hit.source, ...(hit.url ? { url: hit.url } : null) });
       counts.tool++;
     } else if (user.some((u) => near(t, u))) {
       marks.push({ start: t.start, end: t.end, status: "user" });

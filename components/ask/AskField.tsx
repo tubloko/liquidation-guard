@@ -17,7 +17,7 @@ interface Props {
   wallet: boolean;
   consent: boolean;
   onConsent: (v: boolean) => void;
-  /** Kamino positions the wallet has (the consent line says what goes with the question). */
+  /** Kamino positions on the board (kept for the caller; the server reads every venue itself). */
   positions: number;
 }
 
@@ -65,7 +65,7 @@ const AskField = forwardRef<HTMLTextAreaElement, Props>(function AskField({ valu
           <input type="checkbox" className="mt-0.5" checked={consent} onChange={(e) => onConsent(e.target.checked)} />
           <span>
             Use this wallet{" "}
-            <span className="text-muted">{positions ? `(its ${positions === 1 ? "Kamino position goes" : `${positions} Kamino positions go`} with this question)` : "(no Kamino position to read)"}</span>
+            <span className="text-muted">(its positions are read for this question)</span>
           </span>
         </label>
       )}

@@ -1,17 +1,13 @@
 // Ask Krok (lib/ask/*, docs/ask.md): config off by default, caps and store commands, the number guard, the advice
-// check, scrubbing, the read-only chain client, the Kamino tool over real reserve bytes (synthetic obligation and
-// owner), and the whole request path with a scripted model (no real API call). The spend-limit path runs the real
-// SDK client against a recorded-shape error response (test/fixtures/ask/anthropic-errors.json, app-only fixture).
+// check, scrubbing, the read-only chain client, and the whole request path with a scripted model (no real API call)
+// over a synthetic Kamino obligation on real reserve bytes (test/askFakes.ts). Tools, router and web numbers:
+// test/askTools.test.ts. The spend-limit path runs the real SDK client against a recorded-shape error response
+// (test/fixtures/ask/anthropic-errors.json, app-only fixture).
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import Anthropic from "@anthropic-ai/sdk";
-import { PublicKey } from "@solana/web3.js";
-import type { BetaMessage, BetaMessageStreamParams } from "@anthropic-ai/sdk/resources/beta/messages/messages";
-import { readFixture } from "./helpers";
-import { syntheticKey } from "./synthetic";
-import { b64ToBytes } from "@kroklabs/core/jupiter/bytes";
-import { KAMINO_MAIN_MARKET } from "@kroklabs/core/lending/kamino";
+import type { BetaMessage } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import { askEnv, DEFAULT_CONFIG, devStoreAllowed, MODELS, type AskConfig } from "../lib/ask/config";
 import { askStream } from "../lib/ask/client";
 import { chipsFor, orderPositions } from "../components/ask/AskPanel";
@@ -19,8 +15,7 @@ import { costMicros, worstMicros } from "../lib/ask/pricing";
 import { normalizeQuestion, scrubQuestion, topicOf } from "../lib/ask/scrub";
 import { adviceSentences, candidatesOf, guardNumbers, tokens } from "../lib/ask/guard";
 import { askRpc, READ_METHODS } from "../lib/ask/rpc";
-import { parseKaminoInput, runKamino } from "../lib/ask/kamino";
-import { anthropicStream, FALLBACK_BETA, isSpendLimit, runAsk, type AskInput, type LogEntry, type StreamFn } from "../lib/ask/engine";
+import { anthropicStream, FALLBACK_BETA, isSpendLimit, runAsk, type AskInput, type LogEntry } from "../lib/ask/engine";
 import { AskMemory, dayId, logKey, precheck, qKey, usdKey } from "../lib/ask/quota";
 import { anonIdentity, userIdentity } from "../lib/ask/identity";
 import { countingStore, memoryStore } from "../lib/ask/store";
@@ -28,79 +23,12 @@ import { parseAskBody } from "../lib/ask/body";
 import { SYSTEM } from "../lib/ask/prompt";
 import { askStats } from "../lib/ask/stats";
 import { askStoreFor } from "../lib/ask/server";
+import { runTool, type ToolCtx } from "../lib/ask/tools";
 import type { AskEvent } from "../lib/ask/shared";
-
-// ---- fixtures: real Kamino reserves (protocol accounts), synthetic obligation and owner -------------------------------
-const fx = readFixture("kamino-actions", "reserves.json") as { reserves: Record<string, { address: string; data: string }> };
-const RES = Object.fromEntries(Object.entries(fx.reserves).map(([k, v]) => [k, v.address])) as Record<"SOL" | "USDC" | "JitoSOL" | "PYUSD", string>;
-const OWNER = syntheticKey("ask/owner-01");
-const OTHER = syntheticKey("ask/owner-02");
-const OBLIGATION = syntheticKey("ask/obligation-01");
-const NOW = Date.UTC(2026, 11, 10, 12, 0, 0);
-
-/** A synthetic 3344-byte obligation (same layout as test/kaminoActions.test.ts). */
-function obligationBytes(o: { owner: string; deposits: [string, bigint][]; borrows: [string, bigint][] }): Uint8Array {
-  const b = new Uint8Array(3344);
-  const dv = new DataView(b.buffer);
-  b.set(new PublicKey(KAMINO_MAIN_MARKET).toBytes(), 32);
-  b.set(new PublicKey(o.owner).toBytes(), 64);
-  o.deposits.forEach(([r, c], k) => {
-    b.set(new PublicKey(r).toBytes(), 96 + 136 * k);
-    dv.setBigUint64(96 + 136 * k + 32, c, true);
-  });
-  o.borrows.forEach(([r, amt], k) => {
-    const at = 1208 + 200 * k;
-    b.set(new PublicKey(r).toBytes(), at);
-    const sf = amt << 60n;
-    dv.setBigUint64(at + 88, sf & ((1n << 64n) - 1n), true);
-    dv.setBigUint64(at + 96, sf >> 64n, true);
-  });
-  return b;
-}
-function chain(owner = OWNER) {
-  const accounts = new Map<string, Uint8Array>([
-    [OBLIGATION, obligationBytes({ owner, deposits: [[RES.JitoSOL, 10_000_000_000n]], borrows: [[RES.USDC, 500_000_000n]] })],
-    [KAMINO_MAIN_MARKET, new Uint8Array(4000)],
-    ...Object.values(fx.reserves).map((r) => [r.address, b64ToBytes(r.data)] as [string, Uint8Array]),
-  ]);
-  return { calls: 0, gma: async (keys: string[]) => keys.map((k) => accounts.get(k) ?? null) };
-}
-
-// ---- a scripted model: each call returns the next message, streamed as the API streams it -----------------------------
-type Block = { type: "text"; text: string } | { type: "tool_use"; id: string; name: string; input: unknown } | { type: "thinking"; thinking: string; signature: string };
-function msg(content: Block[], stop: BetaMessage["stop_reason"], usage = { input_tokens: 900, output_tokens: 120, cache_read_input_tokens: 1600, cache_creation_input_tokens: 0 }, model = MODELS.haiku): BetaMessage {
-  return { id: "msg_test", type: "message", role: "assistant", model, content, stop_reason: stop, stop_sequence: null, usage } as unknown as BetaMessage;
-}
-function scripted(turns: BetaMessage[]): { stream: StreamFn; calls: BetaMessageStreamParams[] } {
-  const calls: BetaMessageStreamParams[] = [];
-  const stream: StreamFn = (params) => {
-    calls.push(JSON.parse(JSON.stringify(params)));
-    const m = turns[calls.length - 1];
-    if (!m) throw new Error("no scripted turn left");
-    const events: unknown[] = [{ type: "message_start", message: { ...m, content: [], stop_reason: null, usage: { ...m.usage, output_tokens: 1 } } }];
-    m.content.forEach((b, index) => {
-      if (b.type === "text") {
-        events.push({ type: "content_block_start", index, content_block: { type: "text", text: "" } });
-        for (const part of b.text.match(/.{1,7}/gs) ?? []) events.push({ type: "content_block_delta", index, delta: { type: "text_delta", text: part } });
-      } else if (b.type === "tool_use") {
-        events.push({ type: "content_block_start", index, content_block: { ...b, input: {} } });
-        events.push({ type: "content_block_delta", index, delta: { type: "input_json_delta", partial_json: JSON.stringify(b.input) } });
-      } else events.push({ type: "content_block_start", index, content_block: b });
-      events.push({ type: "content_block_stop", index });
-    });
-    events.push({ type: "message_delta", delta: { stop_reason: m.stop_reason, stop_sequence: null }, usage: { output_tokens: m.usage.output_tokens } }, { type: "message_stop" });
-    return {
-      async *[Symbol.asyncIterator]() {
-        for (const e of events) yield e as { type: string };
-      },
-      finalMessage: async () => m,
-    };
-  };
-  return { stream, calls };
-}
+import { chain, fakeMarkets, fakePositions, JUP_POSITION, msg, NOW, OBLIGATION, OTHER, OWNER, scripted } from "./askFakes";
 
 const CFG: AskConfig = { ...DEFAULT_CONFIG };
-const WALLET_INPUT: AskInput = { question: "How much must SOL drop before my Kamino loan is liquidated, and what does repaying $200 change?", wallet: OWNER, kamino: [{ account: OBLIGATION, pair: "JitoSOL / USDC" }], page: "w" };
+const WALLET_INPUT: AskInput = { question: "How much must SOL drop before my Kamino loan is liquidated, and what does repaying $200 change?", wallet: OWNER, kamino: null, page: "w" };
 const SALT = "test-salt";
 const anon = (ip = "203.0.113.7", now = NOW) => anonIdentity(ip, SALT, now);
 
@@ -109,23 +37,26 @@ async function ask(input: AskInput, turns: BetaMessage[], o: { store?: ReturnTyp
   const store = countingStore(mem);
   const model = scripted(turns);
   const events: AskEvent[] = [];
-  const run = await runAsk(input, o.id ?? anon(), { store, stream: model.stream, rpc: chain(o.owner), config: o.config ?? CFG, now: () => NOW, memory: o.memory }, (e) => events.push(e));
+  const run = await runAsk(input, o.id ?? anon(), { store, stream: model.stream, rpc: chain(o.owner), config: o.config ?? CFG, now: () => NOW, memory: o.memory, positions: fakePositions(), markets: fakeMarkets() }, (e) => events.push(e));
   return { run, events, store, mem, calls: model.calls };
 }
 
-// The model's two turns for the acceptance question: a tool call, then an answer built from the tool result.
+const toolCtx = (owner = OWNER): ToolCtx => ({ wallet: OWNER, focus: null, rpc: { ...chain(owner), gpa: async () => [], tokenAccounts: async () => [] }, positions: fakePositions(), markets: fakeMarkets(), now: () => NOW });
+
+// The model's turns for the acceptance question: read the positions, run the repay scenario, then answer from both.
 async function acceptanceTurns() {
-  const t = await runKamino({ position: "K1", repay_usd: 200 }, { positions: { K1: OBLIGATION }, wallet: OWNER, rpc: chain() });
+  const t = await runTool("lending_scenario", { position: "L1", action: "repay", amount_usd: 200 }, toolCtx());
   if (!t.ok) throw new Error(t.error);
   const calc = t.result.calc as Record<string, number>;
-  const after = t.result.after_repay as Record<string, number>;
+  const after = (t.result.scenario as { after: Record<string, number> }).after;
   const fetched = t.result.fetched as { sol_price_usd: number };
   const answer =
-    `K1 liquidates if SOL falls to $${calc.liquidates_at_sol_usd.toFixed(2)}, ${calc.distance_pct.toFixed(1)}% below the current $${fetched.sol_price_usd.toFixed(2)}. ` +
+    `L1 liquidates if SOL falls to $${calc.liquidates_at_sol_usd.toFixed(2)}, ${calc.distance_pct.toFixed(1)}% below the current $${fetched.sol_price_usd.toFixed(2)}. ` +
     `Repaying $200 of USDC moves that to $${after.liquidates_at_sol_usd.toFixed(2)} (distance ${after.distance_pct.toFixed(1)}%). ` +
-    `Kamino's liquidation penalty is ≈5%. I don't give advice; the choice is yours.`;
+    `Kamino's liquidation bonus can reach ≈7%. I don't give advice; the choice is yours.`;
   return [
-    msg([{ type: "thinking", thinking: "", signature: "sig" }, { type: "tool_use", id: "toolu_1", name: "kamino_scenario", input: { position: "K1", repay_usd: 200 } }], "tool_use"),
+    msg([{ type: "thinking", thinking: "", signature: "sig" }, { type: "tool_use", id: "toolu_0", name: "get_positions", input: {} }], "tool_use"),
+    msg([{ type: "tool_use", id: "toolu_1", name: "lending_scenario", input: { position: "L1", action: "repay", amount_usd: 200 } }], "tool_use"),
     msg([{ type: "text", text: answer }], "end_turn"),
   ];
 }
@@ -235,47 +166,25 @@ describe("number guard", () => {
 });
 
 describe("read-only chain client", () => {
-  it("can only build getMultipleAccounts requests; no send, simulate or sign path exists", async () => {
-    expect([...READ_METHODS]).toEqual(["getMultipleAccounts"]);
+  it("builds only account reads and discovery scans; no send, simulate or sign path exists", async () => {
+    expect([...READ_METHODS]).toEqual(["getMultipleAccounts", "getProgramAccounts", "getTokenAccountsByOwner"]);
     const sent: string[] = [];
     const rpc = askRpc({ url: "https://rpc.test", fetchImpl: (async (_u: unknown, init?: RequestInit) => {
-      sent.push(JSON.parse(String(init?.body)).method);
-      return new Response(JSON.stringify({ result: { value: [null] } }));
+      const m = JSON.parse(String(init?.body)).method;
+      sent.push(m);
+      return new Response(JSON.stringify({ result: m === "getMultipleAccounts" ? { value: [null] } : m === "getTokenAccountsByOwner" ? { value: [] } : [] }));
     }) as typeof fetch });
     await rpc.gma(["11111111111111111111111111111111"]);
-    expect(sent).toEqual(["getMultipleAccounts"]);
-    expect(Object.keys(rpc).sort()).toEqual(["calls", "gma"]);
+    await rpc.gmo(["11111111111111111111111111111111"]);
+    await rpc.gpa("11111111111111111111111111111111", [], { offset: 0, length: 0 });
+    await rpc.tokenAccounts("11111111111111111111111111111111");
+    expect(sent).toEqual(["getMultipleAccounts", "getMultipleAccounts", "getProgramAccounts", "getTokenAccountsByOwner"]);
+    expect(Object.keys(rpc).sort()).toEqual(["calls", "gma", "gmo", "gpa", "tokenAccounts"]);
     const dir = path.join(process.cwd(), "lib/ask");
     for (const f of fs.readdirSync(dir)) {
       const src = fs.readFileSync(path.join(dir, f), "utf8");
-      expect(src, f).not.toMatch(/sendTransaction|simulateTransaction|sendRawTransaction|signTransaction|Keypair|secretKey/);
+      expect(src, f).not.toMatch(/sendTransaction|simulateTransaction|sendRawTransaction|signTransaction|Keypair|secretKey|buildKamino|buildMarginfi|prepare\w*Action/);
     }
-  });
-});
-
-describe("kamino_scenario tool", () => {
-  it("validates its input", () => {
-    expect(parseKaminoInput({ position: "k1", repay_usd: "200" })).toEqual({ position: "K1", repay_usd: 200 });
-    expect(typeof parseKaminoInput({ position: "obligation" })).toBe("string");
-    expect(typeof parseKaminoInput({ position: "K1", repay_usd: -1 })).toBe("string");
-  });
-  it("reads the position, labels chain values as fetched, and computes the repay scenario with the sheet's math", async () => {
-    const r = await runKamino({ position: "K1", repay_usd: 200 }, { positions: { K1: OBLIGATION }, wallet: OWNER, rpc: chain() });
-    expect(r.ok).toBe(true);
-    if (!r.ok) return;
-    const res = r.result as { fetched: { debt: { token: string; amount: number }[] }; calc: { liquidates_if_sol: string; liquidates_at_sol_usd: number; distance_pct: number }; after_repay: { token: string; repay_usd: number; liquidates_at_sol_usd: number; liq_price_change_usd: number; distance_pct: number } };
-    expect(res.fetched.debt[0]).toMatchObject({ token: "USDC", amount: 500 });
-    expect(res.calc.liquidates_if_sol).toBe("falls");
-    expect(res.after_repay).toMatchObject({ token: "USDC", repay_usd: 200 });
-    expect(res.after_repay.liquidates_at_sol_usd).toBeLessThan(res.calc.liquidates_at_sol_usd);
-    expect(res.after_repay.liq_price_change_usd).toBeLessThan(0);
-    expect(res.after_repay.distance_pct).toBeGreaterThan(res.calc.distance_pct);
-    expect(JSON.stringify(r.result)).not.toContain(OBLIGATION);
-    expect(JSON.stringify(r.result)).not.toContain(OWNER);
-  });
-  it("refuses a position the shared wallet does not own, and unknown labels", async () => {
-    expect(await runKamino({ position: "K1" }, { positions: { K1: OBLIGATION }, wallet: OTHER, rpc: chain() })).toEqual({ ok: false, error: "this position does not belong to the shared wallet" });
-    expect((await runKamino({ position: "K2" }, { positions: { K1: OBLIGATION }, wallet: OWNER, rpc: chain() })).ok).toBe(false);
   });
 });
 
@@ -286,6 +195,9 @@ describe("request body", () => {
     expect(parseAskBody(JSON.stringify({ question: "q", wallet: OWNER, kamino: [{ account: OBLIGATION, pair: "<script>" }] }))!.kamino![0].pair).toBe("");
     expect(parseAskBody(JSON.stringify({ question: "x".repeat(501) }))).toBeNull();
     expect(parseAskBody(JSON.stringify({ question: "q", wallet: "0xabc" }))).toBeNull();
+    expect(parseAskBody(JSON.stringify({ question: "q", wallet: "0x" + "ab".repeat(20) }))!.wallet).toBe("0x" + "ab".repeat(20));
+    expect(parseAskBody(JSON.stringify({ question: "q", wallet: OWNER, focus: `kamino:${OBLIGATION}` }))!.focus).toBe(`kamino:${OBLIGATION}`);
+    expect(parseAskBody(JSON.stringify({ question: "q", wallet: OWNER, focus: "kamino:../x" }))!.focus).toBeNull();
     expect(parseAskBody("{")).toBeNull();
   });
 });
@@ -300,7 +212,8 @@ describe("Ask request path (scripted model, in-memory store)", () => {
     expect(store.trips).toBe(2);
     const kinds = events.map((e) => (e.t === "progress" ? `p:${e.text}` : e.t));
     expect(kinds[0]).toBe("p:Reading the question…");
-    expect(kinds).toContain("p:Reading your Kamino position…");
+    expect(kinds).toContain("p:Reading your positions…");
+    expect(kinds).toContain("p:Working out the scenario…");
     expect(kinds).toContain("source");
     expect(kinds.at(-1)).toBe("done");
     const streamed = events.filter((e): e is Extract<AskEvent, { t: "text" }> => e.t === "text").map((e) => e.d).join("");
@@ -309,20 +222,24 @@ describe("Ask request path (scripted model, in-memory store)", () => {
     expect(run.guard!.ok).toBe(true);
     expect(run.guard!.counts.estimate).toBe(1);
     expect(done.estimate).toBe(true);
-    expect(done.sources[0]).toMatchObject({ id: "s1", kind: "calc", name: "Kamino K1" });
+    expect(done.sources.map((x) => x.name)).toEqual(["Your positions", "Kamino L1"]);
+    expect(done.positions).toContain(`kamino:${OBLIGATION}`);
     expect(run.advice).toEqual([]);
-    // the model got: the frozen cached system prompt, the tool only with a shared wallet, no addresses, Sonnet's fallback
-    expect(calls).toHaveLength(2);
+    // the model got: the frozen cached system prompt, wallet tools (never web tools) with a shared wallet, no
+    // addresses, Sonnet (a repay scenario) with its fallback
+    expect(calls).toHaveLength(3);
+    expect(calls[0].tools!.map((t) => (t as { name: string }).name)).toEqual(["get_positions", "lending_scenario", "liquidation_cost", "propose_action", "market_levels"]);
     expect(calls[0].system).toEqual([{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }]);
     expect(calls[0]).toMatchObject({ model: MODELS.sonnet, output_config: { effort: "low" }, betas: [FALLBACK_BETA], fallbacks: "default", max_tokens: 2000 });
     expect(JSON.stringify(calls)).not.toContain(OWNER);
     expect(JSON.stringify(calls)).not.toContain(OBLIGATION);
+    expect(JSON.stringify(calls)).not.toContain(JUP_POSITION);
     // thinking blocks go back unchanged with the tool result
     expect((calls[1].messages[1].content as { type: string }[])[0].type).toBe("thinking");
     // the log entry: scrubbed, no answer text, no address; cost and tokens recorded
     const log = (mem.dump().get(logKey(dayId(NOW))) as string[]).map((x) => JSON.parse(x) as LogEntry);
     expect(log).toHaveLength(1);
-    expect(log[0]).toMatchObject({ out: "answered", who: "anon", wallet: true, tools: ["kamino_scenario"], calls: 2, topic: "repay-add", guard: { un: 0 }, advice: 0 });
+    expect(log[0]).toMatchObject({ out: "answered", who: "anon", wallet: true, tools: ["get_positions", "lending_scenario"], calls: 3, route: "complex", web: false, topic: "repay-add", guard: { un: 0 }, advice: 0 });
     expect(log[0].usd).toBe(run.costMicros);
     expect(run.costMicros).toBeGreaterThan(0);
     expect(JSON.stringify(log)).not.toContain(OWNER);
@@ -333,11 +250,12 @@ describe("Ask request path (scripted model, in-memory store)", () => {
     expect(Number(mem.dump().get(usdKey(dayId(NOW))))).toBe(run.costMicros);
   });
 
-  it("without a shared wallet no tool is offered and no chain read happens", async () => {
+  it("without a shared wallet only the market tool is offered (a simple question: Haiku, no web)", async () => {
     const { run, calls } = await ask({ question: "How does Kamino liquidate a loan?", wallet: null, kamino: null, page: "w" }, [msg([{ type: "text", text: "Kamino liquidates part of the debt when the buffer reaches 0." }], "end_turn")]);
     expect(run.outcome).toBe("answered");
-    expect(calls[0].tools).toBeUndefined();
-    expect((calls[0].messages[0].content as { text: string }[])[0].text).toBe("No wallet is shared for this question.");
+    expect(run.model).toBe(MODELS.haiku);
+    expect(calls[0].tools!.map((t) => (t as { name: string }).name)).toEqual(["market_levels"]);
+    expect((calls[0].messages[0].content as { text: string }[])[0].text).toBe("Today is 2026-12-10. No wallet is shared for this question. Web search is not available for this question.");
   });
 
   it("one question a day per network without login: the second is refused by the store, then in memory (0 commands)", async () => {
@@ -386,7 +304,7 @@ describe("Ask request path (scripted model, in-memory store)", () => {
   it("store unreachable: Ask is off, the model is never called", async () => {
     const model = scripted([msg([{ type: "text", text: "x" }], "end_turn")]);
     const events: AskEvent[] = [];
-    const run = await runAsk(WALLET_INPUT, anon(), { store: { pipeline: async () => { throw new Error("down"); } }, stream: model.stream, rpc: chain(), config: CFG, now: () => NOW }, (e) => events.push(e));
+    const run = await runAsk(WALLET_INPUT, anon(), { store: { pipeline: async () => { throw new Error("down"); } }, stream: model.stream, rpc: chain(), config: CFG, now: () => NOW, positions: fakePositions(), markets: fakeMarkets() }, (e) => events.push(e));
     expect(run.outcome).toBe("store_error");
     expect(model.calls).toHaveLength(0);
     expect(events).toEqual([{ t: "error", code: "off", message: "Ask Krok is off for now. It is back at 00:00 UTC." }]);
@@ -399,7 +317,7 @@ describe("Ask request path (scripted model, in-memory store)", () => {
   });
 
   it("the last allowed call offers no tool use, so the loop ends with text", async () => {
-    const tool = (i: number) => msg([{ type: "tool_use", id: `toolu_${i}`, name: "kamino_scenario", input: { position: "K1" } }], "tool_use");
+    const tool = (i: number) => msg([{ type: "tool_use", id: `toolu_${i}`, name: "get_positions", input: {} }], "tool_use");
     const { run, calls } = await ask(WALLET_INPUT, [tool(1), tool(2), tool(3), msg([{ type: "text", text: "Done." }], "end_turn")]);
     expect(calls).toHaveLength(4);
     expect(calls[3].tool_choice).toEqual({ type: "none" });
@@ -408,7 +326,7 @@ describe("Ask request path (scripted model, in-memory store)", () => {
   });
 
   it("a tool error goes back to the model as an error result; the position of another wallet is never read for it", async () => {
-    const { calls } = await ask(WALLET_INPUT, [msg([{ type: "tool_use", id: "toolu_1", name: "kamino_scenario", input: { position: "K1" } }], "tool_use"), msg([{ type: "text", text: "I could not read it." }], "end_turn")], { owner: OTHER });
+    const { calls } = await ask(WALLET_INPUT, [msg([{ type: "tool_use", id: "toolu_1", name: "lending_scenario", input: { position: "L1", action: "repay", amount_usd: 100 } }], "tool_use"), msg([{ type: "text", text: "I could not read it." }], "end_turn")], { owner: OTHER });
     const res = (calls[1].messages[2].content as { is_error?: boolean; content: string }[])[0];
     expect(res).toMatchObject({ is_error: true, content: "this position does not belong to the shared wallet" });
   });
@@ -435,7 +353,7 @@ describe("Anthropic spend limit / billing errors (recorded-shape responses throu
       const mem = memoryStore(() => NOW);
       const memory = new AskMemory();
       const events: AskEvent[] = [];
-      const run = await runAsk(WALLET_INPUT, anon(), { store: countingStore(mem), stream: anthropicStream(c), rpc: chain(), config: CFG, now: () => NOW, memory }, (e) => events.push(e));
+      const run = await runAsk(WALLET_INPUT, anon(), { store: countingStore(mem), stream: anthropicStream(c), rpc: chain(), config: CFG, now: () => NOW, memory, positions: fakePositions(), markets: fakeMarkets() }, (e) => events.push(e));
       expect(run.outcome).toBe("spend_limit");
       expect(count()).toBe(1);
       expect(events.at(-1)).toMatchObject({ t: "error", code: "off", message: "Ask Krok is off for now. It is back at 00:00 UTC." });
@@ -453,7 +371,7 @@ describe("Anthropic spend limit / billing errors (recorded-shape responses throu
     const { c, count } = client(fixtures.overloaded);
     const mem = memoryStore(() => NOW);
     const events: AskEvent[] = [];
-    const run = await runAsk(WALLET_INPUT, anon(), { store: mem, stream: anthropicStream(c), rpc: chain(), config: CFG, now: () => NOW }, (e) => events.push(e));
+    const run = await runAsk(WALLET_INPUT, anon(), { store: mem, stream: anthropicStream(c), rpc: chain(), config: CFG, now: () => NOW, positions: fakePositions(), markets: fakeMarkets() }, (e) => events.push(e));
     expect(run.outcome).toBe("error");
     expect(count()).toBe(1);
     expect(isSpendLimit(new Anthropic.APIError(529, undefined, "x", undefined))).toBe(false);

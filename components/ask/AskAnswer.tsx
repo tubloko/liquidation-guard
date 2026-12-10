@@ -14,7 +14,7 @@ const TITLE: Record<NumberMark["status"], string> = {
 export function markTitle(m: NumberMark, sources: AskSource[]): string {
   if (m.status !== "tool") return TITLE[m.status];
   const s = sources.find((x) => x.id === m.source);
-  return [m.kind === "fetched" ? SOURCE_LABEL.fetched : SOURCE_LABEL.calc, s?.name].filter(Boolean).join(" · ");
+  return [SOURCE_LABEL[m.kind ?? "calc"], s?.name].filter(Boolean).join(" · ");
 }
 
 export default function AskAnswer({ text, marks, sources, streaming }: { text: string; marks: NumberMark[] | null; sources: AskSource[]; streaming: boolean }) {

@@ -34,15 +34,19 @@ export interface Identity {
 }
 
 export type Precheck =
-  | { ok: true; model: ModelKey; reserved: number; spentBefore: number; n: number; left: number }
+  | { ok: true; model: ModelKey; web: boolean; reserved: number; spentBefore: number; n: number; left: number }
   | { ok: false; code: "quota" | "off" | "busy"; reserved: number; left: number; why: "quota" | "budget" | "global" };
 
 export const limitOf = (id: Identity, c: AskConfig) => (id.kind === "user" ? c.userPerDay : c.anonPerDay);
 
-/** Round trip 1. `force`: the eval's fixed model (the budget can still refuse). */
-export async function precheck(store: AskStore, id: Identity, now: number, c: AskConfig, force?: ModelKey): Promise<Precheck> {
+/**
+ * Round trip 1. `want`: the router's choice (lib/ask/router.ts); `force`: the eval's fixed model. The reservation is
+ * the worst case of the wanted route on Sonnet. From `degradeAt` of the cap (or ASK_MODEL=haiku) only Haiku answers,
+ * and web tools go with Sonnet only.
+ */
+export async function precheck(store: AskStore, id: Identity, now: number, c: AskConfig, want: { model: ModelKey; web: boolean } = { model: "sonnet", web: false }, force?: ModelKey): Promise<Precheck> {
   const day = dayId(now);
-  const reserve = worstMicros("sonnet", c.maxIterations, c.maxTokens);
+  const reserve = worstMicros("sonnet", c.maxIterations, c.maxTokens, want.web);
   const q = qKey(id.key, day), all = allKey(day), usd = usdKey(day);
   const r = await store.pipeline([
     ["SET", q, "0", "EX", COUNTER_TTL_S, "NX"],
@@ -59,9 +63,10 @@ export async function precheck(store: AskStore, id: Identity, now: number, c: As
   if (n > limit) return { ok: false, code: "quota", reserved: reserve, left, why: "quota" };
   if (g > c.globalPerDay) return { ok: false, code: "busy", reserved: reserve, left, why: "global" };
   const spentBefore = after - reserve;
-  const model: ModelKey = force ?? (c.model === "haiku" || spentBefore >= c.degradeAt * c.dailyMicros ? "haiku" : "sonnet");
-  if (spentBefore + worstMicros(model, c.maxIterations, c.maxTokens) > c.dailyMicros) return { ok: false, code: "off", reserved: reserve, left, why: "budget" };
-  return { ok: true, model, reserved: reserve, spentBefore, n, left };
+  const model: ModelKey = force ?? (c.model === "haiku" || spentBefore >= c.degradeAt * c.dailyMicros ? "haiku" : want.model);
+  const web = want.web && model === "sonnet";
+  if (spentBefore + worstMicros(model, c.maxIterations, c.maxTokens, web) > c.dailyMicros) return { ok: false, code: "off", reserved: reserve, left, why: "budget" };
+  return { ok: true, model, web, reserved: reserve, spentBefore, n, left };
 }
 
 /**

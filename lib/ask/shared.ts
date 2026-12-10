@@ -6,22 +6,35 @@ export const QUESTION_MAX = 500;
 /** Kamino positions a request may name (the consented wallet's own, re-checked on the server). */
 export const MAX_POSITIONS = 8;
 
-/** Where a number in the answer comes from (docs/ask.md "Number guard"). */
-export type SourceKind = "calc" | "fetched" | "estimate";
+/** Where a number in the answer comes from (docs/ask.md "Number guard"). "web": a page found or fetched now. */
+export type SourceKind = "calc" | "fetched" | "web" | "estimate";
 export const SOURCE_LABEL: Record<SourceKind, string> = {
   calc: "Krok Labs calculator",
   fetched: "Fetched now",
+  web: "From the web",
   estimate: "AI estimate",
 };
 
 export interface AskSource {
-  /** "s1", "s2" … in call order. */
+  /** "s1", "s2" … tool calls in order; "w1", "w2" … web pages. */
   id: string;
   kind: Exclude<SourceKind, "estimate">;
-  /** What was read or computed ("Kamino K1"). */
+  /** What was read or computed ("Kamino L1"), or the page title / domain. */
   name: string;
-  /** ISO time of the chain read. */
+  /** ISO time of the read. */
   at: string;
+  /** Web sources: the page. */
+  url?: string;
+}
+
+/** A button under the answer that opens OUR action sheet for a position (propose_action); the user signs there. */
+export interface AskAction {
+  /** P1 / L1 as in the answer. */
+  label: string;
+  /** Venue position id; the board row is "<wallet>|<id>". */
+  id: string;
+  act: "repay" | "add";
+  venue: string;
 }
 
 /** One number of the final answer and where it matched. */
@@ -33,6 +46,8 @@ export interface NumberMark {
   status: "tool" | "user" | "estimate" | "unmatched";
   kind?: SourceKind;
   source?: string;
+  /** Web numbers: the page they came from. */
+  url?: string;
 }
 
 /** Why an answer was not given. "off" covers a closed day (budget, spend limit) and a missing store. */
@@ -42,12 +57,18 @@ export type AskEvent =
   | { t: "progress"; text: string }
   | { t: "text"; d: string }
   | { t: "source"; source: AskSource }
-  | { t: "done"; text: string; marks: NumberMark[]; sources: AskSource[]; estimate: boolean; left: number | null }
+  | { t: "action"; action: AskAction }
+  | { t: "done"; text: string; marks: NumberMark[]; sources: AskSource[]; estimate: boolean; left: number | null; actions?: AskAction[]; positions?: string[] }
   | { t: "error"; code: AskErrorCode; message: string; left?: number | null };
 
 export const PROGRESS = {
   start: "Reading the question…",
   kamino: "Reading your Kamino position…",
+  positions: "Reading your positions…",
+  scenario: "Working out the scenario…",
+  market: "Reading the liquidation map…",
+  search: "Searching the web…",
+  fetch: "Reading a page…",
   writing: "Writing the answer…",
 } as const;
 
@@ -65,6 +86,8 @@ export interface AskBody {
   question: string;
   wallet?: string;
   kamino?: { account: string; pair: string }[];
+  /** The position a card's ✦ asked about (venue id), sent only with the wallet. */
+  focus?: string;
   /** Page section ("w"). */
   page?: string;
 }
